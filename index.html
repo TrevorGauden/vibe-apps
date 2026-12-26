@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4f0">
+    <meta name="description" content="A little corner of the internet for playful, homegrown web apps.">
+    <title>Little Things — tiny apps, big ideas</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="Little Things home">
+        <span class="wordmark-icon" aria-hidden="true">✳</span>
+        <span>little things<span class="wordmark-period">.</span></span>
+      </a>
+      <a class="github-link" href="https://github.com/TrevorGauden/vibe-apps" target="_blank" rel="noreferrer">
+        <span>Made in the margins</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="live-dot"></span> A growing collection of experiments</p>
+          <h1 id="hero-title">Tiny apps.<br><span>Big little ideas.</span></h1>
+          <p class="hero-description">A home for the useful, the curious, and the “I wonder if I can make that” kind of things.</p>
+          <a class="submit-link" href="https://github.com/TrevorGauden/vibe-apps" target="_blank" rel="noreferrer">
+            <span class="submit-icon" aria-hidden="true">＋</span>
+            Add your next idea
+            <span class="submit-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="art-sparkle sparkle-one">✳</span>
+          <span class="art-sparkle sparkle-two">✳</span>
+          <div class="art-card card-back"></div>
+          <div class="art-card card-front">
+            <span class="card-mono">A LITTLE SOMETHING</span>
+            <span class="card-scribble">made with<br>curiosity<span class="scribble-dot">.</span></span>
+            <span class="card-smile">☺</span>
+          </div>
+          <span class="art-caption">001 / and counting</span>
+        </div>
+      </section>
+
+      <section class="collection" aria-labelledby="collection-title">
+        <div class="collection-heading">
+          <div>
+            <p class="eyebrow">The collection <span class="heading-line"></span></p>
+            <h2 id="collection-title">Pick a little something</h2>
+          </div>
+          <div class="collection-tools">
+            <label class="search-box">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <span class="visually-hidden">Search apps</span>
+              <input id="search" type="search" placeholder="Find an app..." autocomplete="off">
+              <kbd>/</kbd>
+            </label>
+            <label class="visually-hidden" for="category">Filter by category</label>
+            <select id="category" class="category-select">
+              <option value="all">All apps</option>
+            </select>
+          </div>
+        </div>
+        <p id="results-count" class="results-count" aria-live="polite"></p>
+        <div id="app-grid" class="app-grid" aria-live="polite"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <span class="empty-doodle" aria-hidden="true">✳</span>
+          <p class="empty-title">Nothing here just yet.</p>
+          <p>Try another search, or make the first move.</p>
+        </div>
+        <p id="load-error" class="load-error" role="alert" hidden>Couldn’t load the app collection. Please refresh to try again.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a class="wordmark footer-mark" href="./">
+        <span class="wordmark-icon" aria-hidden="true">✳</span>
+        <span>little things<span class="wordmark-period">.</span></span>
+      </a>
+      <span>Made for the joy of making <span aria-hidden="true">♥</span></span>
+      <a class="footer-top" href="#hero-title">Back to top ↑</a>
+    </footer>
+  </body>
+</html>

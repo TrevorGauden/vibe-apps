@@ -1,0 +1,11 @@
+[
+  {
+    "name": "Color Mood",
+    "description": "A tiny palette picker for when your brain needs a color nudge.",
+    "category": "Creative",
+    "icon": "◒",
+    "color": "#e4dfff",
+    "path": "./apps/color-mood/",
+    "date": "JUST FOR FUN"
+  }
+]
