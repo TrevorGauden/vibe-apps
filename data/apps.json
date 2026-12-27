@@ -97,5 +97,77 @@
     "color": "#e4dfff",
     "path": "./apps/vibe-stocking-app/",
     "date": "12-26-2026"
+  },
+  {
+    "name": "3D Economic Ecosystem",
+    "description": "Explore a stratified economic ecosystem and its metabolic flows.",
+    "category": "Simulation",
+    "icon": "◉",
+    "color": "#d9efff",
+    "path": "./apps/3d-economic-ecosystem-prototype/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "3D Economic Porous Matrix & Flow Field",
+    "description": "Visualize economic processes flowing through a 3D porous matrix.",
+    "category": "Simulation",
+    "icon": "▦",
+    "color": "#d9efff",
+    "path": "./apps/3d-economic-porous-matrix-flow-field/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Digestive Atlas 3D",
+    "description": "Explore human digestion and the microbiome in an interactive simulation.",
+    "category": "Science",
+    "icon": "✚",
+    "color": "#d9f5e5",
+    "path": "./apps/3d-human-digestion-microbiome-atlas/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Pedosphere 3D",
+    "description": "Explore soil ecosystems and rhizosphere interactions in 3D.",
+    "category": "Science",
+    "icon": "♧",
+    "color": "#d9f5e5",
+    "path": "./apps/3d-soil-ecosystem-rhizosphere-explorer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "AETHER // CHAOS",
+    "description": "Sequence generative music with a fluid mood sequencer and arpeggiator.",
+    "category": "Creative",
+    "icon": "≋",
+    "color": "#e4dfff",
+    "path": "./apps/aether-chaos-fluid-mood-sequencer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "DevCosmos",
+    "description": "Explore an interactive atlas of software engineering concepts.",
+    "category": "Learning",
+    "icon": "✧",
+    "color": "#d9efff",
+    "path": "./apps/devcosmos-software-engineering-universe/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Jim's Stairs",
+    "description": "Design a replacement stairway and review 3D plans and a cost estimate.",
+    "category": "Tools",
+    "icon": "⌂",
+    "color": "#fff0c2",
+    "path": "./apps/jim-s-stairs-3d-replacement-design-estimate/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "The Human Pedon",
+    "description": "Explore a 3D chronostratigraphic timeline of humanity.",
+    "category": "Science",
+    "icon": "⌛",
+    "color": "#d9f5e5",
+    "path": "./apps/the-human-pedon-3d-chronostratigraphy-of-humanity/",
+    "date": "12-26-2026"
   }
 ]

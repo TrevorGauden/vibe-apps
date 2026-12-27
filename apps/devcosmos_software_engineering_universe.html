@@ -1,0 +1,2663 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DevCosmos — Interactive Atlas of Software Engineering</title>
+
+  <!-- Fonts: Inter for UI legibility, JetBrains Mono for specs, RFCs, and technical metadata -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cosmos: {
+              950: '#050811',
+              900: '#0a101f',
+              800: '#11192e',
+              700: '#1b2642',
+              600: '#273659',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle scrollbars and glassmorphism utilities */
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #050811;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.65); }
+
+    .glass-panel {
+      background: rgba(10, 16, 31, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-color: rgba(148, 163, 184, 0.14);
+    }
+
+    .glass-card {
+      background: rgba(17, 25, 46, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      transition: all 0.18s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(148, 163, 184, 0.35);
+      background: rgba(23, 34, 62, 0.88);
+    }
+
+    /* Subtle pulse for active path badges */
+    @keyframes softPulse {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    .animate-soft-pulse {
+      animation: softPulse 2.2s ease-in-out infinite;
+    }
+
+    /* Canvas cursor behaviors */
+    #universeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #universeCanvas.dragging {
+      cursor: grabbing;
+    }
+    #universeCanvas.hovering {
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="glass-panel border-b z-30 shrink-0 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
+    <!-- Left: Mobile Sidebar Toggle + Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="mobileSidebarBtn" class="lg:hidden p-2 rounded-lg bg-cosmos-800/80 border border-slate-700/60 text-slate-300 hover:text-white hover:bg-cosmos-700 transition" aria-label="Toggle Filters">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 via-cyan-400 to-violet-500 p-[1.5px] shrink-0 shadow-lg shadow-cyan-500/20">
+          <div class="w-full h-full bg-cosmos-950 rounded-[10px] flex items-center justify-center">
+            <svg class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+              <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
+            </svg>
+          </div>
+        </div>
+        <div class="leading-tight truncate">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-1.5">
+            DevCosmos
+            <span class="hidden sm:inline-block text-[10px] font-mono font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Atlas</span>
+          </h1>
+          <p class="hidden md:block text-[11px] text-slate-400 truncate">Software Engineering Universe • Standards, Stacks & Paths</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Perspective View Switcher -->
+    <nav class="flex items-center bg-cosmos-900/90 border border-slate-700/50 rounded-xl p-1 gap-0.5 shrink-0" aria-label="Visualization Perspectives">
+      <button data-view="universe" class="view-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path stroke-linecap="round" d="M14.5 9.5L17.5 6.5M9.5 14.5L6.5 17.5"/></svg>
+        <span class="hidden sm:inline">Universe</span>
+      </button>
+      <button data-view="stack" class="view-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <span class="hidden sm:inline">Stack Layers</span>
+      </button>
+      <button data-view="matrix" class="view-tab px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3v18h18M8 15l3-3 3 2 5-6"/></svg>
+        <span class="hidden sm:inline">Dimensions</span>
+      </button>
+    </nav>
+
+    <!-- Right: Search + My Stack Drawer Trigger -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="relative hidden sm:block">
+        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+        <input id="searchInput" type="text" placeholder="Search nouns, RFCs..." class="w-40 md:w-56 bg-cosmos-900/90 border border-slate-700/60 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400/70 focus:ring-1 focus:ring-cyan-400/30 transition" />
+        <button id="clearSearchBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5" title="Clear search">&times;</button>
+      </div>
+
+      <button id="openStackDrawerBtn" class="relative px-3 py-1.5 rounded-xl bg-cosmos-800/90 hover:bg-cosmos-700 border border-slate-700/70 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        <span class="hidden md:inline">My Stack</span>
+        <span id="myStackCount" class="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div class="flex-1 flex relative overflow-hidden">
+
+    <!-- LEFT CONTROL DOCK (Paths, Layouts, Filters) -->
+    <aside id="leftSidebar" class="glass-panel border-r w-72 xl:w-80 shrink-0 flex flex-col overflow-hidden z-20 transition-transform duration-200 absolute lg:relative inset-y-0 left-0 -translate-x-full lg:translate-x-0">
+      <div class="p-3.5 overflow-y-auto flex-1 space-y-5">
+
+        <!-- Mobile Search Box -->
+        <div class="sm:hidden">
+          <div class="relative">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+            <input id="mobileSearchInput" type="text" placeholder="Search nouns, RFCs..." class="w-full bg-cosmos-900 border border-slate-700/60 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          </div>
+        </div>
+
+        <!-- Section 1: Curated Architectural Paths -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              Guided Paths
+            </h2>
+            <button id="clearPathBtn" class="hidden text-[11px] text-cyan-400 hover:text-cyan-300 font-medium">Reset Path</button>
+          </div>
+          <div id="pathsList" class="space-y-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Section 2: Universe Layout Geometry (Visible in Universe View) -->
+        <div id="layoutControlsSection">
+          <h2 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+            Spatial Perspective
+          </h2>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-layout="stratified" class="layout-btn px-2 py-2 rounded-xl text-[11px] font-semibold border transition text-center bg-violet-500/20 border-violet-400/40 text-violet-200">
+              <div class="mb-0.5">Stack</div>
+              <div class="text-[9px] font-normal opacity-75">L0 → L6</div>
+            </button>
+            <button data-layout="orbital" class="layout-btn px-2 py-2 rounded-xl text-[11px] font-semibold border transition text-center bg-cosmos-900/60 border-slate-700/50 text-slate-400 hover:text-slate-200">
+              <div class="mb-0.5">Orbital</div>
+              <div class="text-[9px] font-normal opacity-75">Core → Edge</div>
+            </button>
+            <button data-layout="timeline" class="layout-btn px-2 py-2 rounded-xl text-[11px] font-semibold border transition text-center bg-cosmos-900/60 border-slate-700/50 text-slate-400 hover:text-slate-200">
+              <div class="mb-0.5">Timeline</div>
+              <div class="text-[9px] font-normal opacity-75">1972 → Now</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 3: Architectural Stack Layers Filter -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              Stack Layers
+            </h2>
+            <button id="resetFiltersBtn" class="text-[11px] text-slate-400 hover:text-white transition">Show All</button>
+          </div>
+          <div id="layerFilters" class="space-y-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Section 4: Lifecycle Phase Filter -->
+        <div>
+          <h2 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-2">Lifecycle Stage</h2>
+          <div class="grid grid-cols-2 gap-1.5" id="phaseFilters">
+            <button data-phase="dev" class="phase-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition text-left flex items-center justify-between">
+              <span>Development</span><span class="text-[10px] font-mono text-slate-500">DEV</span>
+            </button>
+            <button data-phase="impl" class="phase-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition text-left flex items-center justify-between">
+              <span>Implementation</span><span class="text-[10px] font-mono text-slate-500">IMP</span>
+            </button>
+            <button data-phase="deploy" class="phase-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition text-left flex items-center justify-between">
+              <span>Deployment</span><span class="text-[10px] font-mono text-slate-500">DEP</span>
+            </button>
+            <button data-phase="ops" class="phase-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition text-left flex items-center justify-between">
+              <span>Operations</span><span class="text-[10px] font-mono text-slate-500">OPS</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 5: Era & Relationship Edges -->
+        <div class="space-y-3">
+          <div>
+            <h2 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-2">Maturity / Era</h2>
+            <div class="flex flex-wrap gap-1.5" id="maturityFilters">
+              <button data-maturity="foundational" class="maturity-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition">Foundational</button>
+              <button data-maturity="mainstream" class="maturity-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition">Mainstream</button>
+              <button data-maturity="modern" class="maturity-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-700/50 bg-cosmos-900/60 text-slate-300 hover:border-slate-500 transition">Modern Wave</button>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 mb-2">Relationship Lines</h2>
+            <div class="space-y-1.5 text-xs">
+              <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-cosmos-800/50">
+                <span class="flex items-center gap-2 text-slate-300">
+                  <span class="w-4 h-0.5 bg-amber-400 inline-block"></span> Implements Standard
+                </span>
+                <input type="checkbox" id="edgeToggleImplements" checked class="accent-amber-400 rounded cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-cosmos-800/50">
+                <span class="flex items-center gap-2 text-slate-300">
+                  <span class="w-4 h-0.5 bg-cyan-400 inline-block"></span> Stacks On / Powers
+                </span>
+                <input type="checkbox" id="edgeToggleStacks" checked class="accent-cyan-400 rounded cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-cosmos-800/50">
+                <span class="flex items-center gap-2 text-slate-300">
+                  <span class="w-4 h-0.5 bg-emerald-400/80 inline-block"></span> Pairs With
+                </span>
+                <input type="checkbox" id="edgeTogglePairs" checked class="accent-emerald-400 rounded cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-cosmos-800/50">
+                <span class="flex items-center gap-2 text-slate-300">
+                  <span class="w-4 border-t border-dashed border-rose-400 inline-block"></span> Alternatives
+                </span>
+                <input type="checkbox" id="edgeToggleAlts" class="accent-rose-400 rounded cursor-pointer" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Stats -->
+      <div class="px-3.5 py-2.5 border-t border-slate-800/80 bg-cosmos-950/60 flex items-center justify-between text-[11px] font-mono text-slate-400">
+        <span id="visibleCountLabel">72 / 72 entities</span>
+        <span class="text-amber-400/90">16 Core Standards</span>
+      </div>
+    </aside>
+
+    <!-- Mobile backdrop for sidebar -->
+    <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-black/60 z-10 lg:hidden"></div>
+
+    <!-- ==================== CENTER INTERACTIVE STAGE ==================== -->
+    <main class="flex-1 relative overflow-hidden bg-cosmos-950 flex flex-col">
+
+      <!-- Active Path Banner (floating over stage when a path is active) -->
+      <div id="activePathBanner" class="hidden absolute top-3 left-3 right-3 z-10 pointer-events-none flex justify-center">
+        <div class="pointer-events-auto glass-panel border border-cyan-500/35 rounded-2xl px-4 py-2.5 max-w-2xl w-full shadow-2xl shadow-cyan-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-soft-pulse shrink-0"></span>
+              <span id="bannerPathTitle" class="text-xs sm:text-sm font-bold text-white truncate"></span>
+              <span id="bannerPathCount" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0"></span>
+            </div>
+            <p id="bannerPathDesc" class="text-[11px] text-slate-300 mt-0.5 leading-snug"></p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="adoptPathBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/35 text-[11px] font-semibold transition">
+              Load to My Stack
+            </button>
+            <button id="dismissPathBtn" class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs transition" title="Exit Path">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 1: INTERACTIVE UNIVERSE CANVAS -->
+      <section id="view-universe" class="relative w-full h-full flex-1">
+        <canvas id="universeCanvas"></canvas>
+
+        <!-- Hover Tooltip (Canvas) -->
+        <div id="canvasTooltip" class="hidden pointer-events-none fixed z-40 glass-panel border border-slate-600/60 rounded-xl px-3 py-2 max-w-xs shadow-2xl">
+          <div class="flex items-center gap-1.5">
+            <span id="ttDot" class="w-2 h-2 rounded-full shrink-0"></span>
+            <span id="ttName" class="text-xs font-bold text-white"></span>
+            <span id="ttYear" class="text-[10px] font-mono text-slate-400 ml-auto"></span>
+          </div>
+          <div id="ttSpec" class="hidden text-[10px] font-mono text-amber-300 mt-0.5"></div>
+          <p id="ttTagline" class="text-[11px] text-slate-300 mt-1 leading-snug"></p>
+          <div class="text-[10px] text-cyan-300/80 mt-1.5 font-mono">Click to inspect stack & lineage →</div>
+        </div>
+
+        <!-- Bottom-Left Geometry Legend -->
+        <div class="hidden sm:flex items-center gap-3 absolute bottom-3 left-3 glass-panel border rounded-xl px-3 py-1.5 text-[11px] text-slate-300 pointer-events-none">
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/></svg>
+            Standard / RFC
+          </span>
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2" transform="rotate(45 12 12)"/></svg>
+            Lang / Runtime
+          </span>
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-violet-400" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>
+            Framework / Engine
+          </span>
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-blue-400" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>
+            Platform / Cloud
+          </span>
+        </div>
+
+        <!-- Bottom-Right Zoom & Navigation Controls -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-1.5 z-10">
+          <button id="zoomOutBtn" class="glass-panel border hover:bg-cosmos-800 text-slate-200 w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition" title="Zoom Out">−</button>
+          <button id="zoomResetBtn" class="glass-panel border hover:bg-cosmos-800 text-slate-300 px-2.5 h-8 rounded-lg flex items-center justify-center text-[11px] font-mono transition" title="Reset Camera">Fit</button>
+          <button id="zoomInBtn" class="glass-panel border hover:bg-cosmos-800 text-slate-200 w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition" title="Zoom In">+</button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: ARCHITECTURAL STACK LAYERS BLUEPRINT -->
+      <section id="view-stack" class="hidden w-full h-full overflow-y-auto p-4 sm:p-6 pt-6">
+        <div class="max-w-6xl mx-auto">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white">Architectural Stack Blueprint</h2>
+              <p class="text-xs sm:text-sm text-slate-400">Hover or click any entity to trace what it <span class="text-amber-300 font-medium">implements</span>, what it <span class="text-cyan-300 font-medium">stacks upon</span>, and what <span class="text-emerald-300 font-medium">sits above it</span>.</p>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] font-mono">
+              <span class="px-2 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">Gold Border = Core Standard</span>
+            </div>
+          </div>
+
+          <div id="stackLayersContainer" class="space-y-3 pb-12">
+            <!-- Populated dynamically from L6 down to L0 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: DIMENSION MATRIX SCATTER PLOT -->
+      <section id="view-matrix" class="hidden w-full h-full flex flex-col overflow-hidden p-4 sm:p-6">
+        <div class="max-w-6xl mx-auto w-full flex flex-col h-full">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4 shrink-0">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white">Dimensional Perspective Matrix</h2>
+              <p class="text-xs text-slate-400">Compare software engineering proper nouns across abstraction, control, ecosystem gravity, and learning curve.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <label class="flex items-center gap-1.5 bg-cosmos-900 border border-slate-700/60 rounded-xl px-2.5 py-1.5">
+                <span class="text-slate-400 font-mono text-[11px]">X:</span>
+                <select id="matrixXSelect" class="bg-transparent text-slate-100 font-medium focus:outline-none cursor-pointer">
+                  <option value="year" class="bg-cosmos-900">Year Introduced</option>
+                  <option value="abstraction" class="bg-cosmos-900" selected>Abstraction Level</option>
+                  <option value="learningCurve" class="bg-cosmos-900">Learning Curve</option>
+                  <option value="control" class="bg-cosmos-900">Low-Level Control</option>
+                  <option value="scale" class="bg-cosmos-900">Ecosystem Gravity</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-1.5 bg-cosmos-900 border border-slate-700/60 rounded-xl px-2.5 py-1.5">
+                <span class="text-slate-400 font-mono text-[11px]">Y:</span>
+                <select id="matrixYSelect" class="bg-transparent text-slate-100 font-medium focus:outline-none cursor-pointer">
+                  <option value="scale" class="bg-cosmos-900" selected>Ecosystem Gravity</option>
+                  <option value="abstraction" class="bg-cosmos-900">Abstraction Level</option>
+                  <option value="learningCurve" class="bg-cosmos-900">Learning Curve</option>
+                  <option value="control" class="bg-cosmos-900">Low-Level Control</option>
+                  <option value="year" class="bg-cosmos-900">Year Introduced</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div id="matrixChartContainer" class="flex-1 relative glass-panel border rounded-2xl overflow-hidden min-h-[340px]">
+            <!-- Interactive SVG + HTML plotted nodes -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== RIGHT INSPECTOR DRAWER ==================== -->
+    <aside id="inspectorDrawer" class="glass-panel border-l w-full sm:w-96 shrink-0 flex flex-col overflow-hidden z-30 transition-transform duration-200 absolute right-0 inset-y-0 translate-x-full shadow-2xl">
+      <div id="inspectorContent" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+        <!-- Populated on node selection -->
+      </div>
+    </aside>
+
+    <!-- ==================== MY STACK BUILDER MODAL / DRAWER ==================== -->
+    <aside id="myStackDrawer" class="glass-panel border-l w-full sm:w-[420px] shrink-0 flex flex-col overflow-hidden z-40 transition-transform duration-200 absolute right-0 inset-y-0 translate-x-full shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            My Custom Stack Analyzer
+          </h2>
+          <p class="text-[11px] text-slate-400">Pin entities to see layer coverage & implicit Core Standards.</p>
+        </div>
+        <button id="closeStackDrawerBtn" class="p-1.5 rounded-lg hover:bg-cosmos-800 text-slate-400 hover:text-white transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="myStackBody" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="p-3.5 border-t border-slate-800 bg-cosmos-950/70 flex items-center gap-2">
+        <button id="highlightMyStackBtn" class="flex-1 py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 text-xs font-semibold transition">
+          Spotlight on Map
+        </button>
+        <button id="copyStackMdBtn" class="py-2 px-3 rounded-xl bg-cosmos-800 hover:bg-cosmos-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+          Copy MD
+        </button>
+        <button id="clearMyStackBtn" class="py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">
+          Clear
+        </button>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Toast Notification Container (No alert() used!) -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. ARCHITECTURAL LAYERS DEFINITION
+      // =========================================================================
+      const LAYERS = [
+        { id: 0, key: 'standards', name: 'L0 · Core Standards & Protocols', short: 'Standards', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.42)', desc: 'Open RFCs, ISO/IEEE/W3C specifications, and wire protocols binding the entire industry.' },
+        { id: 1, key: 'runtimes',  name: 'L1 · OS, Languages & Runtimes',   short: 'Runtimes',  color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.14)',   border: 'rgba(6, 182, 212, 0.42)',   desc: 'Operating system kernels, compilers, virtual machines, and core programming languages.' },
+        { id: 2, key: 'data',      name: 'L2 · Data, Storage & Messaging',  short: 'Data',      color: '#10B981', bg: 'rgba(16, 185, 129, 0.14)',  border: 'rgba(16, 185, 129, 0.42)',  desc: 'Relational & analytical databases, caches, object stores, and event streaming logs.' },
+        { id: 3, key: 'backend',   name: 'L3 · Backend, APIs & Edge Logic', short: 'Backend',   color: '#8B5CF6', bg: 'rgba(139, 92, 246, 0.14)',  border: 'rgba(139, 92, 246, 0.42)',  desc: 'Server frameworks, ORMs, reverse proxies, API gateways, and identity providers.' },
+        { id: 4, key: 'frontend',  name: 'L4 · Frontend, UI & Clients',     short: 'Frontend',  color: '#F43F5E', bg: 'rgba(244, 63, 94, 0.14)',   border: 'rgba(244, 63, 94, 0.42)',   desc: 'Component models, meta-frameworks, bundlers, CSS systems, and cross-platform UIs.' },
+        { id: 5, key: 'devops',    name: 'L5 · Build, Containers & IaC',    short: 'DevOps',    color: '#F97316', bg: 'rgba(249, 115, 22, 0.14)',  border: 'rgba(249, 115, 22, 0.42)',  desc: 'Version control, CI/CD automation, container runtimes, orchestration, and infrastructure-as-code.' },
+        { id: 6, key: 'cloud',     name: 'L6 · Cloud, Edge & Observability',short: 'Cloud/Ops', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.14)',  border: 'rgba(59, 130, 246, 0.42)',  desc: 'Hyperscalers, serverless edge networks, PaaS platforms, telemetry, and data pipelines.' },
+      ];
+
+      const LAYER_MAP = Object.fromEntries(LAYERS.map(l => [l.id, l]));
+
+      // =========================================================================
+      // 2. CURATED SOFTWARE ENGINEERING UNIVERSE DATASET (72 PROPER NOUNS)
+      // =========================================================================
+      const ENTITIES = [
+        // --- LAYER 0: CORE STANDARDS & PROTOCOLS (16) ---
+        { id: 'tcp-ip', name: 'TCP/IP', layer: 0, type: 'standard', year: 1974, phase: ['impl','deploy','ops'], maturity: 'foundational', license: 'Open Standard', spec: 'RFC 791 / RFC 793',
+          tagline: 'Packet routing & reliable byte-stream foundation of the Internet.',
+          description: 'The core Internet Protocol suite governing addressing (IP) and reliable, ordered delivery (TCP). Almost every distributed system, database wire protocol, and web request ultimately rides over TCP/IP or UDP.',
+          dim: { abstraction: 1, control: 10, scale: 10, learningCurve: 7 } },
+        { id: 'dns', name: 'DNS', layer: 0, type: 'standard', year: 1983, phase: ['deploy','ops'], maturity: 'foundational', license: 'Open Standard', spec: 'RFC 1035',
+          tagline: 'Hierarchical distributed naming system mapping hostnames to IPs.',
+          description: 'The Domain Name System translates human-readable domain names into IP addresses and service discovery records (SRV, TXT, CNAME), enabling global traffic routing, CDNs, and zero-downtime failovers.',
+          dim: { abstraction: 2, control: 8, scale: 10, learningCurve: 5 } },
+        { id: 'posix', name: 'POSIX', layer: 0, type: 'standard', year: 1988, phase: ['dev','impl','ops'], maturity: 'foundational', license: 'Open Standard', spec: 'IEEE Std 1003',
+          tagline: 'Portable Operating System Interface for Unix-like environments.',
+          description: 'Defines standard system calls, shell utilities, file permissions, threads (pthreads), and signals so C programs, scripts, and containers behave predictably across Linux, macOS, and BSD.',
+          dim: { abstraction: 2, control: 9, scale: 9, learningCurve: 7 } },
+        { id: 'ansi-sql', name: 'ANSI SQL', layer: 0, type: 'standard', year: 1986, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Standard', spec: 'ISO/IEC 9075',
+          tagline: 'Declarative relational query language standard across RDBMS engines.',
+          description: 'Standardizes relational algebra operations (SELECT, JOIN, CTEs, Window Functions, ACID transactions). While dialects differ slightly, ANSI SQL ensures skills and schemas transfer across engines.',
+          dim: { abstraction: 6, control: 7, scale: 10, learningCurve: 5 } },
+        { id: 'http', name: 'HTTP / 3', layer: 0, type: 'standard', year: 1991, phase: ['dev','impl','deploy'], maturity: 'foundational', license: 'Open Standard', spec: 'RFC 9110 / RFC 9114',
+          tagline: 'Stateless request-response application protocol powering the Web & APIs.',
+          description: 'Evolved from HTTP/1.1 text streams to HTTP/2 binary multiplexing and HTTP/3 over QUIC (UDP). Defines verbs, status codes, headers, caching semantics, and content negotiation.',
+          dim: { abstraction: 4, control: 8, scale: 10, learningCurve: 4 } },
+        { id: 'html-css', name: 'HTML5 & CSS3', layer: 0, type: 'standard', year: 1993, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Standard', spec: 'WHATWG / W3C',
+          tagline: 'Universal document structure, accessibility tree, and visual layout standards.',
+          description: 'The declarative presentation bedrock of the open web. Every frontend framework—React, Vue, Svelte, or htmx—ultimately compiles down to or mutates HTML DOM nodes styled by CSS.',
+          dim: { abstraction: 6, control: 7, scale: 10, learningCurve: 4 } },
+        { id: 'ecmascript', name: 'ECMAScript', layer: 0, type: 'standard', year: 1997, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Standard', spec: 'ECMA-262',
+          tagline: 'The formal specification governing JavaScript across browsers & runtimes.',
+          description: 'Managed by TC39, ECMAScript evolves JavaScript annually with modules, async/await, and standard APIs implemented by V8, JavaScriptCore, and SpiderMonkey.',
+          dim: { abstraction: 6, control: 6, scale: 10, learningCurve: 5 } },
+        { id: 'tls', name: 'TLS 1.3', layer: 0, type: 'standard', year: 1999, phase: ['impl','deploy','ops'], maturity: 'foundational', license: 'Open Standard', spec: 'RFC 8446',
+          tagline: 'Cryptographic protocol securing data in transit (HTTPS, mTLS).',
+          description: 'Provides end-to-end encryption, server/client identity authentication via X.509 certificates, and tamper detection across public networks and zero-trust service meshes.',
+          dim: { abstraction: 3, control: 8, scale: 10, learningCurve: 6 } },
+        { id: 'json', name: 'JSON', layer: 0, type: 'standard', year: 2001, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Standard', spec: 'RFC 8259',
+          tagline: 'Lightweight, human-readable text format for structured data interchange.',
+          description: 'The lingua franca of web APIs, configuration files, and document databases. Pairs with JSON Schema for formal contract validation across polyglot services.',
+          dim: { abstraction: 7, control: 5, scale: 10, learningCurve: 2 } },
+        { id: 'protobuf', name: 'Protobuf / gRPC', layer: 0, type: 'standard', year: 2008, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source / Spec', spec: 'Proto3 / HTTP/2',
+          tagline: 'Compact binary schema serialization & high-performance RPC contract.',
+          description: 'Defines strict `.proto` interface contracts compiled into strongly typed client/server stubs across languages, enabling low-latency streaming over HTTP/2.',
+          dim: { abstraction: 5, control: 8, scale: 8, learningCurve: 6 } },
+        { id: 'openapi', name: 'OpenAPI (REST)', layer: 0, type: 'standard', year: 2011, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Standard', spec: 'OAS 3.1 (Linux Fdn)',
+          tagline: 'Machine-readable interface specification for HTTP/REST APIs.',
+          description: 'Formerly Swagger, OpenAPI describes endpoints, schemas, auth flows, and error shapes—driving automated SDK generation, API gateways, interactive docs, and contract tests.',
+          dim: { abstraction: 7, control: 6, scale: 9, learningCurve: 4 } },
+        { id: 'oauth-oidc', name: 'OAuth 2.0 / OIDC', layer: 0, type: 'standard', year: 2012, phase: ['impl','ops'], maturity: 'mainstream', license: 'Open Standard', spec: 'RFC 6749 / OIDC 1.0',
+          tagline: 'Delegated authorization & federated identity authentication standards.',
+          description: 'OAuth 2.0 handles scoped token authorization (JWTs, PKCE), while OpenID Connect adds an identity layer on top so apps can delegate login safely without handling raw passwords.',
+          dim: { abstraction: 6, control: 6, scale: 9, learningCurve: 7 } },
+        { id: 'oci', name: 'OCI Spec', layer: 0, type: 'standard', year: 2015, phase: ['deploy','ops'], maturity: 'mainstream', license: 'Open Standard', spec: 'Open Container Initiative',
+          tagline: 'Vendor-neutral image, runtime, and registry specification for containers.',
+          description: 'Standardizes container image layers and runtime execution (`runc`), ensuring a container built by Docker or Podman runs identically in Kubernetes, AWS ECS, or Fly.io.',
+          dim: { abstraction: 4, control: 8, scale: 9, learningCurve: 5 } },
+        { id: 'graphql-spec', name: 'GraphQL Spec', layer: 0, type: 'standard', year: 2015, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Standard', spec: 'GraphQL Foundation',
+          tagline: 'Strongly typed query language letting clients request exact data graphs.',
+          description: 'Replaces rigid multi-endpoint REST fetching with a single typed schema graph, preventing over-fetching across complex web and mobile clients.',
+          dim: { abstraction: 7, control: 6, scale: 8, learningCurve: 6 } },
+        { id: 'wasm', name: 'WebAssembly', layer: 0, type: 'standard', year: 2017, phase: ['impl','deploy'], maturity: 'modern', license: 'Open Standard', spec: 'W3C Wasm / WASI',
+          tagline: 'Portable, sandboxed binary instruction format for near-native execution.',
+          description: 'Allows Rust, C++, and Go code to execute safely at near-native speed inside browsers, edge workers, and plugin sandboxes via the WASI system interface.',
+          dim: { abstraction: 3, control: 9, scale: 7, learningCurve: 8 } },
+        { id: 'otel', name: 'OpenTelemetry', layer: 0, type: 'standard', year: 2019, phase: ['impl','ops'], maturity: 'modern', license: 'Open Standard', spec: 'CNCF OTel / OTLP',
+          tagline: 'Unified vendor-neutral standard for traces, metrics, and structured logs.',
+          description: 'Decouples application instrumentation from observability backends, letting teams emit OTLP telemetry once and route it to Prometheus, Grafana, Datadog, or Honeycomb.',
+          dim: { abstraction: 6, control: 7, scale: 8, learningCurve: 6 } },
+
+        // --- LAYER 1: OS, LANGUAGES & RUNTIMES (11) ---
+        { id: 'c-cpp', name: 'C / C++', layer: 1, type: 'runtime', year: 1972, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Standard', spec: 'ISO/IEC 9899 & 14882',
+          tagline: 'Manual-memory systems languages underpinning kernels, browsers & DBs.',
+          description: 'Provides direct hardware access and deterministic performance. Linux, PostgreSQL, SQLite, NGINX, V8, and Python’s interpreter are all written in C or C++.',
+          dim: { abstraction: 2, control: 10, scale: 9, learningCurve: 9 } },
+        { id: 'linux', name: 'Linux Kernel', layer: 1, type: 'runtime', year: 1991, phase: ['deploy','ops'], maturity: 'foundational', license: 'Open Source', spec: 'GPLv2 / POSIX',
+          tagline: 'The open-source OS kernel powering servers, clouds, and containers.',
+          description: 'Linux namespaces, cgroups, epoll, and eBPF make modern containers, Kubernetes orchestration, high-concurrency proxies, and cloud virtual machines possible.',
+          dim: { abstraction: 2, control: 10, scale: 10, learningCurve: 8 } },
+        { id: 'python', name: 'Python', layer: 1, type: 'runtime', year: 1991, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Readable, batteries-included language dominating AI, data & scripting.',
+          description: 'Balances fast prototyping with an unmatched scientific, machine learning, and data-engineering ecosystem, frequently wrapping C/C++/Rust native extensions for speed.',
+          dim: { abstraction: 8, control: 4, scale: 10, learningCurve: 3 } },
+        { id: 'java-jvm', name: 'Java / JVM', layer: 1, type: 'runtime', year: 1995, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Battle-tested JIT runtime powering enterprise backends & Kotlin/Scala.',
+          description: 'Combines strong static typing, mature garbage collectors, virtual threads (Project Loom), and decades of enterprise libraries for high-throughput services.',
+          dim: { abstraction: 6, control: 6, scale: 9, learningCurve: 6 } },
+        { id: 'csharp-dotnet', name: 'C# / .NET', layer: 1, type: 'runtime', year: 2000, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'High-performance unified platform for web APIs, cloud, desktop & games.',
+          description: 'Modern cross-platform .NET runs natively on Linux containers with top-tier throughput, LINQ, async primitives, and rich tooling across enterprise and Unity game dev.',
+          dim: { abstraction: 7, control: 6, scale: 8, learningCurve: 5 } },
+        { id: 'v8-browser', name: 'Browser Engines', layer: 1, type: 'runtime', year: 2008, phase: ['impl'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'V8, WebKit & Gecko runtimes executing HTML, CSS, JS & Wasm on clients.',
+          description: 'The universal client runtime installed on billions of devices. Combines layout/compositor engines, JIT JavaScript execution, WebGPU, and sandboxed storage.',
+          dim: { abstraction: 4, control: 5, scale: 10, learningCurve: 6 } },
+        { id: 'go', name: 'Go (Golang)', layer: 1, type: 'runtime', year: 2009, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Simple, compiled language with goroutines built for cloud infrastructure.',
+          description: 'Compiles rapidly to single static binaries with tiny memory footprints. The native language of Docker, Kubernetes, Terraform, Prometheus, and countless microservices.',
+          dim: { abstraction: 5, control: 8, scale: 9, learningCurve: 4 } },
+        { id: 'nodejs', name: 'Node.js', layer: 1, type: 'runtime', year: 2009, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Event-driven server-side JavaScript runtime built on Chrome V8.',
+          description: 'Unified frontend and backend under JavaScript/TypeScript with non-blocking I/O (`libuv`) and the massive npm package registry.',
+          dim: { abstraction: 7, control: 5, scale: 10, learningCurve: 4 } },
+        { id: 'typescript', name: 'TypeScript', layer: 1, type: 'runtime', year: 2012, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Statically typed superset of ECMAScript enabling safer large-scale JS.',
+          description: 'Adds structural type checking, IDE refactoring, and compile-time contract validation to JavaScript while erasing types cleanly at runtime.',
+          dim: { abstraction: 7, control: 5, scale: 10, learningCurve: 5 } },
+        { id: 'rust', name: 'Rust', layer: 1, type: 'runtime', year: 2015, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Memory-safe systems language with zero-cost abstractions & no GC.',
+          description: 'Enforces memory and thread safety at compile time via its borrow checker. Increasingly powering modern JS bundlers, cloud runtimes, databases, and Wasm modules.',
+          dim: { abstraction: 3, control: 10, scale: 8, learningCurve: 9 } },
+        { id: 'bun', name: 'Bun', layer: 1, type: 'runtime', year: 2022, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'All-in-one fast JS/TS runtime, bundler, test runner & package manager.',
+          description: 'Built in Zig atop JavaScriptCore, Bun targets drop-in Node.js compatibility with drastically faster cold starts, native TypeScript execution, and built-in SQLite.',
+          dim: { abstraction: 7, control: 6, scale: 6, learningCurve: 4 } },
+
+        // --- LAYER 2: DATA, STORAGE & MESSAGING (10) ---
+        { id: 'mysql', name: 'MySQL', layer: 2, type: 'tool', year: 1995, phase: ['impl','ops'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Ubiquitous relational database powering classic & high-read web apps.',
+          description: 'Renowned for straightforward replication, InnoDB transactional reliability, and massive adoption across WordPress, e-commerce, and scaled Vitess/PlanetScale fleets.',
+          dim: { abstraction: 6, control: 7, scale: 9, learningCurve: 4 } },
+        { id: 'postgresql', name: 'PostgreSQL', layer: 2, type: 'tool', year: 1996, phase: ['impl','ops'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Extensible, standards-compliant relational DB often used as a Swiss Army knife.',
+          description: 'Combines rock-solid MVCC ACID transactions with JSONB documents, full-text search, PostGIS geospatial indexing, and pgvector AI embeddings in one engine.',
+          dim: { abstraction: 6, control: 8, scale: 10, learningCurve: 6 } },
+        { id: 'sqlite', name: 'SQLite', layer: 2, type: 'tool', year: 2000, phase: ['dev','impl'], maturity: 'foundational', license: 'Public Domain',
+          tagline: 'Zero-config, single-file embedded SQL engine deployed everywhere.',
+          description: 'Runs in-process inside your application with zero network hop. Ideal for mobile apps, desktop tools, local-first architectures, and edge read replicas (Litestream/Turso).',
+          dim: { abstraction: 6, control: 8, scale: 9, learningCurve: 3 } },
+        { id: 's3', name: 'Object Storage (S3)', layer: 2, type: 'platform', year: 2006, phase: ['impl','deploy','ops'], maturity: 'foundational', license: 'Commercial / Open API',
+          tagline: 'Infinitely durable HTTP blob storage & de facto data-lake protocol.',
+          description: 'Originated by AWS S3 and mirrored by Cloudflare R2, MinIO, and GCS. Stores media assets, static sites, backups, and Parquet analytical tables cheaply at planetary scale.',
+          dim: { abstraction: 8, control: 5, scale: 10, learningCurve: 3 } },
+        { id: 'redis', name: 'Redis / Valkey', layer: 2, type: 'tool', year: 2009, phase: ['impl','ops'], maturity: 'mainstream', license: 'Open Source / Dual',
+          tagline: 'Sub-millisecond in-memory data structure store for caching & queues.',
+          description: 'Accelerates applications with key-value caching, rate limiters, distributed locks, pub/sub channels, and session storage.',
+          dim: { abstraction: 6, control: 7, scale: 9, learningCurve: 4 } },
+        { id: 'mongodb', name: 'MongoDB', layer: 2, type: 'tool', year: 2009, phase: ['impl','ops'], maturity: 'mainstream', license: 'Source-Available',
+          tagline: 'Schema-flexible JSON/BSON document database built for horizontal sharding.',
+          description: 'Stores nested domain objects directly as documents, appealing to teams with rapidly evolving schemas or unstructured catalog records.',
+          dim: { abstraction: 7, control: 6, scale: 8, learningCurve: 4 } },
+        { id: 'kafka', name: 'Apache Kafka', layer: 2, type: 'tool', year: 2011, phase: ['impl','ops'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Distributed append-only commit log for high-throughput event streaming.',
+          description: 'Decouples microservices and analytical pipelines by persisting ordered event streams that multiple independent consumer groups can replay reliably.',
+          dim: { abstraction: 5, control: 8, scale: 8, learningCurve: 8 } },
+        { id: 'clickhouse', name: 'ClickHouse', layer: 2, type: 'tool', year: 2016, phase: ['impl','ops'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Column-oriented OLAP database built for real-time analytics at billion-row scale.',
+          description: 'Compresses columnar data aggressively and executes vectorized SQL aggregations in milliseconds—widely used for product analytics, logs, and telemetry.',
+          dim: { abstraction: 6, control: 8, scale: 7, learningCurve: 7 } },
+        { id: 'duckdb', name: 'DuckDB', layer: 2, type: 'tool', year: 2019, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'In-process analytical SQL database (“the SQLite of OLAP analytics”).',
+          description: 'Queries Parquet, CSV, and JSON files directly on disk or S3 at blazing vectorized speeds without spinning up a distributed cluster.',
+          dim: { abstraction: 7, control: 7, scale: 7, learningCurve: 4 } },
+        { id: 'pgvector', name: 'Vector DBs (pgvector)', layer: 2, type: 'tool', year: 2021, phase: ['impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'High-dimensional nearest-neighbor indexing for semantic search & RAG.',
+          description: 'Stores ML embeddings and runs fast cosine/HNSW similarity queries either directly inside PostgreSQL (`pgvector`) or in dedicated stores like Qdrant and Pinecone.',
+          dim: { abstraction: 7, control: 6, scale: 7, learningCurve: 5 } },
+
+        // --- LAYER 3: BACKEND, APIS & EDGE LOGIC (10) ---
+        { id: 'nginx', name: 'NGINX / Envoy', layer: 3, type: 'tool', year: 2004, phase: ['deploy','ops'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'High-concurrency reverse proxy, load balancer & TLS termination edge.',
+          description: 'Sits in front of application servers to terminate HTTPS, serve static assets, route traffic, enforce rate limits, and power Kubernetes ingress & service meshes.',
+          dim: { abstraction: 5, control: 9, scale: 10, learningCurve: 6 } },
+        { id: 'rails', name: 'Ruby on Rails', layer: 3, type: 'framework', year: 2004, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Convention-over-configuration full-stack monolith framework.',
+          description: 'Pioneered modern web MVC, database migrations, and rapid solo/small-team product shipping with ActiveRecord and integrated background jobs.',
+          dim: { abstraction: 9, control: 4, scale: 8, learningCurve: 5 } },
+        { id: 'django', name: 'Django', layer: 3, type: 'framework', year: 2005, phase: ['dev','impl'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Batteries-included Python web framework with ORM, auth & admin UI.',
+          description: 'Emphasizes security defaults, relational schema modeling, and rapid CRUD delivery for content platforms, internal tools, and data-backed SaaS.',
+          dim: { abstraction: 8, control: 5, scale: 8, learningCurve: 5 } },
+        { id: 'express', name: 'Express.js', layer: 3, type: 'framework', year: 2010, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Minimalist, unopinionated HTTP middleware router for Node.js.',
+          description: 'Provides thin routing and middleware composition over Node’s HTTP module—serving as the historical blueprint for dozens of JS backend frameworks.',
+          dim: { abstraction: 7, control: 7, scale: 9, learningCurve: 3 } },
+        { id: 'keycloak-auth0', name: 'Auth0 / Keycloak', layer: 3, type: 'platform', year: 2013, phase: ['impl','ops'], maturity: 'mainstream', license: 'Commercial / OSS',
+          tagline: 'Turnkey identity providers implementing OAuth 2.0, OIDC & SSO.',
+          description: 'Offloads MFA, passkeys, enterprise SAML/OIDC federation, and token lifecycle management so product teams avoid rolling fragile custom auth.',
+          dim: { abstraction: 9, control: 4, scale: 8, learningCurve: 5 } },
+        { id: 'spring-boot', name: 'Spring Boot', layer: 3, type: 'framework', year: 2014, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Opinionated Java enterprise framework for resilient microservices.',
+          description: 'Automates dependency injection, embedded servers, observability, security filters, and data access across large enterprise engineering organizations.',
+          dim: { abstraction: 8, control: 6, scale: 9, learningCurve: 7 } },
+        { id: 'apollo', name: 'Apollo / tRPC', layer: 3, type: 'framework', year: 2016, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Typed API client-server layers bridging frontend & backend contracts.',
+          description: 'Apollo powers federated GraphQL APIs across polyglot services, while tRPC shares end-to-end TypeScript types directly between server and client with zero codegen.',
+          dim: { abstraction: 8, control: 5, scale: 7, learningCurve: 5 } },
+        { id: 'fastapi', name: 'FastAPI', layer: 3, type: 'framework', year: 2018, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Async Python API framework generating OpenAPI docs from type hints.',
+          description: 'Combines Starlette async performance with Pydantic runtime validation—now the default gateway for exposing Python ML models and data services.',
+          dim: { abstraction: 8, control: 6, scale: 8, learningCurve: 3 } },
+        { id: 'prisma-drizzle', name: 'Drizzle / Prisma', layer: 3, type: 'framework', year: 2019, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Type-safe TypeScript ORMs & schema migration toolkits for SQL.',
+          description: 'Translates relational schemas into autocomplete-friendly TypeScript queries, preventing SQL mismatches while keeping SQL migrations version-controlled.',
+          dim: { abstraction: 8, control: 6, scale: 8, learningCurve: 4 } },
+        { id: 'hono', name: 'Hono', layer: 3, type: 'framework', year: 2021, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Ultrafast Web-Standard router running on Cloudflare, Bun, Deno & Node.',
+          description: 'Built strictly on standard Fetch Request/Response APIs with zero dependencies, letting one TypeScript backend deploy seamlessly to edge workers or containers.',
+          dim: { abstraction: 7, control: 7, scale: 7, learningCurve: 3 } },
+
+        // --- LAYER 4: FRONTEND, UI & CLIENTS (8) ---
+        { id: 'react', name: 'React', layer: 4, type: 'framework', year: 2013, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Declarative UI component library driving the largest frontend ecosystem.',
+          description: 'Models user interfaces as pure functions of state (`UI = f(state)`), enabling composable component trees across web, server components, and native mobile.',
+          dim: { abstraction: 8, control: 6, scale: 10, learningCurve: 5 } },
+        { id: 'vue', name: 'Vue.js / Nuxt', layer: 4, type: 'framework', year: 2014, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Approachable reactive UI framework with single-file templates.',
+          description: 'Blends HTML-centric templates with fine-grained reactivity and cohesive official tooling (Pinia, Vue Router, Nuxt SSR).',
+          dim: { abstraction: 8, control: 6, scale: 8, learningCurve: 4 } },
+        { id: 'react-native', name: 'React Native / Flutter', layer: 4, type: 'framework', year: 2015, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Cross-platform mobile UI frameworks targeting iOS & Android from one codebase.',
+          description: 'React Native bridges JS/TS to native platform widgets; Flutter renders high-FPS custom widgets via Impeller/Skia in Dart.',
+          dim: { abstraction: 8, control: 5, scale: 8, learningCurve: 6 } },
+        { id: 'nextjs', name: 'Next.js', layer: 4, type: 'framework', year: 2016, phase: ['dev','impl','deploy'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Full-stack React meta-framework unifying SSR, routing & edge rendering.',
+          description: 'Combines file-based routing, React Server Components, static generation, and API routes to bridge frontend UX and backend data fetching.',
+          dim: { abstraction: 9, control: 4, scale: 9, learningCurve: 6 } },
+        { id: 'svelte', name: 'Svelte / SvelteKit', layer: 4, type: 'framework', year: 2016, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Compiler-first UI framework emitting minimal surgical DOM updates.',
+          description: 'Shifts framework overhead from browser runtime to build time, producing tiny bundles with clean, minimal reactivity syntax.',
+          dim: { abstraction: 8, control: 6, scale: 7, learningCurve: 4 } },
+        { id: 'tailwind', name: 'Tailwind CSS', layer: 4, type: 'framework', year: 2017, phase: ['dev','impl'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Utility-first CSS design-token compiler eliminating style sprawl.',
+          description: 'Scans markup to generate only the exact CSS utility classes used, co-locating layout and responsive states right alongside component structure.',
+          dim: { abstraction: 8, control: 7, scale: 9, learningCurve: 3 } },
+        { id: 'vite', name: 'Vite', layer: 4, type: 'tool', year: 2020, phase: ['dev'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Instant native-ESM frontend dev server & production Rollup/Rolldown bundler.',
+          description: 'Replaced slow legacy webpack rebuilds with near-instant Hot Module Replacement, serving as the build engine behind Vue, Svelte, Solid, and modern React apps.',
+          dim: { abstraction: 7, control: 6, scale: 9, learningCurve: 3 } },
+        { id: 'htmx', name: 'htmx', layer: 4, type: 'framework', year: 2020, phase: ['dev','impl'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Hypermedia extension letting HTML elements trigger AJAX swaps directly.',
+          description: 'Embraces original REST/hypermedia principles: the server returns HTML fragments instead of JSON, dramatically reducing client-side JavaScript complexity.',
+          dim: { abstraction: 7, control: 7, scale: 6, learningCurve: 2 } },
+
+        // --- LAYER 5: BUILD, CONTAINERS & IAC (8) ---
+        { id: 'nix', name: 'Nix / NixOS', layer: 5, type: 'tool', year: 2003, phase: ['dev','deploy'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Purely functional package manager for bit-for-bit reproducible builds.',
+          description: 'Hashes every dependency into an immutable store, eliminating “works on my machine” drift across dev shells, CI pipelines, and Linux server configs.',
+          dim: { abstraction: 5, control: 10, scale: 6, learningCurve: 9 } },
+        { id: 'git', name: 'Git', layer: 5, type: 'tool', year: 2005, phase: ['dev','deploy'], maturity: 'foundational', license: 'Open Source',
+          tagline: 'Distributed content-addressed version control system.',
+          description: 'Tracks source history as a cryptographic Merkle DAG of commits, forming the universal trigger for code review, branching workflows, and GitOps deployments.',
+          dim: { abstraction: 5, control: 9, scale: 10, learningCurve: 5 } },
+        { id: 'docker', name: 'Docker', layer: 5, type: 'tool', year: 2013, phase: ['dev','deploy'], maturity: 'mainstream', license: 'Open Source / Commercial',
+          tagline: 'Developer-friendly container build & packaging engine built on Linux + OCI.',
+          description: 'Packages code, runtime, and OS libraries into immutable `Dockerfile` OCI images so development and production share the exact same filesystem.',
+          dim: { abstraction: 6, control: 8, scale: 10, learningCurve: 5 } },
+        { id: 'kubernetes', name: 'Kubernetes (K8s)', layer: 5, type: 'platform', year: 2014, phase: ['deploy','ops'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Declarative container orchestrator for scheduling, scaling & self-healing.',
+          description: 'Reconciles desired YAML cluster state against actual running OCI pods across fleets of Linux nodes—providing service discovery, rollouts, and autoscaling.',
+          dim: { abstraction: 6, control: 9, scale: 9, learningCurve: 9 } },
+        { id: 'terraform', name: 'Terraform / OpenTofu', layer: 5, type: 'tool', year: 2014, phase: ['deploy','ops'], maturity: 'mainstream', license: 'Open Source / BSL',
+          tagline: 'Declarative Infrastructure-as-Code (IaC) provisioning across clouds.',
+          description: 'Maintains a dependency graph and state file to safely plan and apply VPCs, databases, DNS records, and IAM policies across AWS, GCP, Azure, and Cloudflare.',
+          dim: { abstraction: 7, control: 8, scale: 9, learningCurve: 6 } },
+        { id: 'helm', name: 'Helm / ArgoCD', layer: 5, type: 'tool', year: 2016, phase: ['deploy','ops'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Kubernetes package templating (Helm) & GitOps continuous sync (ArgoCD).',
+          description: 'Manages complex multi-manifest Kubernetes releases and continuously reconciles cluster state directly from a Git repository.',
+          dim: { abstraction: 7, control: 7, scale: 8, learningCurve: 7 } },
+        { id: 'github-actions', name: 'GitHub Actions', layer: 5, type: 'platform', year: 2019, phase: ['dev','deploy'], maturity: 'mainstream', license: 'Commercial',
+          tagline: 'Event-driven CI/CD automation pipelines embedded directly in Git repos.',
+          description: 'Runs automated tests, linters, container builds, and cloud deployments on every push or pull request using composable YAML workflows.',
+          dim: { abstraction: 8, control: 6, scale: 9, learningCurve: 3 } },
+        { id: 'playwright', name: 'Playwright / Vitest', layer: 5, type: 'tool', year: 2020, phase: ['dev'], maturity: 'modern', license: 'Open Source',
+          tagline: 'Fast unit testing (Vitest) & cross-browser E2E automation (Playwright).',
+          description: 'Verifies application behavior before deployment—Vitest executes rapid unit tests via Vite, while Playwright drives real Chromium, WebKit, and Firefox browsers.',
+          dim: { abstraction: 8, control: 6, scale: 8, learningCurve: 4 } },
+
+        // --- LAYER 6: CLOUD, EDGE & OBSERVABILITY (9) ---
+        { id: 'aws', name: 'AWS', layer: 6, type: 'platform', year: 2006, phase: ['deploy','ops'], maturity: 'foundational', license: 'Commercial',
+          tagline: 'Largest hyperscale cloud provider (EC2, RDS, Lambda, EKS, S3).',
+          description: 'Pioneered on-demand infrastructure APIs, offering 200+ primitives spanning bare-metal compute, managed databases, serverless functions, and global networking.',
+          dim: { abstraction: 7, control: 8, scale: 10, learningCurve: 8 } },
+        { id: 'gcp', name: 'Google Cloud (GCP)', layer: 6, type: 'platform', year: 2008, phase: ['deploy','ops'], maturity: 'mainstream', license: 'Commercial',
+          tagline: 'Hyperscale cloud known for Kubernetes (GKE), BigQuery & AI/TPU infra.',
+          description: 'Excels in data warehousing, global fiber networking, Cloud Run serverless containers, and managed Kubernetes.',
+          dim: { abstraction: 8, control: 7, scale: 9, learningCurve: 7 } },
+        { id: 'azure', name: 'Microsoft Azure', layer: 6, type: 'platform', year: 2010, phase: ['deploy','ops'], maturity: 'mainstream', license: 'Commercial',
+          tagline: 'Enterprise hyperscale cloud deeply integrated with .NET & Entra ID.',
+          description: 'Dominant across Fortune 500 enterprises for hybrid cloud deployments, Active Directory identity integration, and managed AI/database services.',
+          dim: { abstraction: 8, control: 7, scale: 9, learningCurve: 7 } },
+        { id: 'datadog', name: 'Datadog / Sentry', layer: 6, type: 'platform', year: 2010, phase: ['ops'], maturity: 'mainstream', license: 'Commercial',
+          tagline: 'Managed SaaS APM, error tracking, log aggregation & incident alerting.',
+          description: 'Sentry pinpoints exact frontend/backend exceptions with stack traces, while Datadog correlates traces, infrastructure metrics, and logs into unified dashboards.',
+          dim: { abstraction: 9, control: 4, scale: 8, learningCurve: 4 } },
+        { id: 'prometheus', name: 'Prometheus & Grafana', layer: 6, type: 'tool', year: 2012, phase: ['ops'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'Open-source time-series metrics scraping & visual telemetry dashboards.',
+          description: 'The CNCF observability cornerstone: Prometheus scrapes `/metrics` endpoints and evaluates PromQL alerts; Grafana visualizes metrics, logs, and traces.',
+          dim: { abstraction: 6, control: 8, scale: 9, learningCurve: 6 } },
+        { id: 'vercel', name: 'Vercel / Netlify', layer: 6, type: 'platform', year: 2015, phase: ['deploy'], maturity: 'mainstream', license: 'Commercial',
+          tagline: 'Git-push frontend cloud & serverless edge deployment platforms.',
+          description: 'Zero-config global CDNs with instant PR preview URLs, automatic HTTPS, and serverless/edge function routing optimized for web frameworks.',
+          dim: { abstraction: 10, control: 3, scale: 8, learningCurve: 2 } },
+        { id: 'dbt', name: 'dbt / Airflow', layer: 6, type: 'tool', year: 2016, phase: ['dev','ops'], maturity: 'mainstream', license: 'Open Source',
+          tagline: 'SQL transformation modeling (dbt) & DAG workflow orchestration (Airflow).',
+          description: 'Brings software engineering rigor—version control, modular SQL models, lineage graphs, and automated data quality tests—to analytics engineering.',
+          dim: { abstraction: 8, control: 6, scale: 8, learningCurve: 5 } },
+        { id: 'cloudflare', name: 'Cloudflare Workers', layer: 6, type: 'platform', year: 2017, phase: ['deploy','ops'], maturity: 'modern', license: 'Commercial',
+          tagline: 'Global edge network running V8/Wasm isolates in 300+ cities.',
+          description: 'Combines Anycast DNS, DDoS/WAF protection, R2 object storage, D1 SQLite, and zero-cold-start serverless compute directly at the network edge.',
+          dim: { abstraction: 9, control: 5, scale: 9, learningCurve: 4 } },
+        { id: 'flyio', name: 'Fly.io / Railway', layer: 6, type: 'platform', year: 2017, phase: ['deploy','ops'], maturity: 'modern', license: 'Commercial',
+          tagline: 'Developer-centric PaaS running Docker containers globally without K8s.',
+          description: 'Takes a standard `Dockerfile` and boots Firecracker microVMs close to users with built-in Anycast routing, persistent volumes, and simple CLI deploys.',
+          dim: { abstraction: 9, control: 5, scale: 7, learningCurve: 3 } },
+      ];
+
+      const ENTITY_MAP = Object.fromEntries(ENTITIES.map(e => [e.id, e]));
+
+      // =========================================================================
+      // 3. TYPED RELATIONSHIPS (EDGES) — STACKING, STANDARDS, PAIRINGS, ALTS
+      // =========================================================================
+      // Types: 'implements' (to L0), 'stacks_on' (up->down dependency), 'pairs_with', 'alternative_to'
+      const EDGES = [
+        // L0 Internal protocol stacking
+        { from: 'http', to: 'tcp-ip', type: 'stacks_on' },
+        { from: 'http', to: 'tls', type: 'pairs_with' },
+        { from: 'tls', to: 'tcp-ip', type: 'stacks_on' },
+        { from: 'dns', to: 'tcp-ip', type: 'stacks_on' },
+        { from: 'openapi', to: 'http', type: 'stacks_on' },
+        { from: 'openapi', to: 'json', type: 'stacks_on' },
+        { from: 'graphql-spec', to: 'http', type: 'stacks_on' },
+        { from: 'graphql-spec', to: 'json', type: 'stacks_on' },
+        { from: 'protobuf', to: 'http', type: 'stacks_on' },
+        { from: 'oauth-oidc', to: 'http', type: 'stacks_on' },
+        { from: 'oauth-oidc', to: 'json', type: 'stacks_on' },
+        { from: 'oauth-oidc', to: 'tls', type: 'stacks_on' },
+        { from: 'otel', to: 'protobuf', type: 'stacks_on' },
+
+        // L1 -> L0 & L1
+        { from: 'linux', to: 'posix', type: 'implements' },
+        { from: 'linux', to: 'tcp-ip', type: 'implements' },
+        { from: 'linux', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'v8-browser', to: 'ecmascript', type: 'implements' },
+        { from: 'v8-browser', to: 'html-css', type: 'implements' },
+        { from: 'v8-browser', to: 'wasm', type: 'implements' },
+        { from: 'v8-browser', to: 'http', type: 'implements' },
+        { from: 'v8-browser', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'nodejs', to: 'ecmascript', type: 'implements' },
+        { from: 'nodejs', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'nodejs', to: 'posix', type: 'stacks_on' },
+        { from: 'bun', to: 'ecmascript', type: 'implements' },
+        { from: 'bun', to: 'posix', type: 'stacks_on' },
+        { from: 'typescript', to: 'ecmascript', type: 'implements' },
+        { from: 'typescript', to: 'nodejs', type: 'pairs_with' },
+        { from: 'typescript', to: 'bun', type: 'pairs_with' },
+        { from: 'rust', to: 'wasm', type: 'implements' },
+        { from: 'rust', to: 'posix', type: 'stacks_on' },
+        { from: 'go', to: 'posix', type: 'stacks_on' },
+        { from: 'go', to: 'http', type: 'implements' },
+        { from: 'python', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'java-jvm', to: 'posix', type: 'stacks_on' },
+        { from: 'csharp-dotnet', to: 'linux', type: 'stacks_on' },
+
+        // L2 -> L0 & L1
+        { from: 'postgresql', to: 'ansi-sql', type: 'implements' },
+        { from: 'postgresql', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'postgresql', to: 'linux', type: 'stacks_on' },
+        { from: 'sqlite', to: 'ansi-sql', type: 'implements' },
+        { from: 'sqlite', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'mysql', to: 'ansi-sql', type: 'implements' },
+        { from: 'mysql', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'duckdb', to: 'ansi-sql', type: 'implements' },
+        { from: 'duckdb', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'clickhouse', to: 'ansi-sql', type: 'implements' },
+        { from: 'clickhouse', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'mongodb', to: 'json', type: 'implements' },
+        { from: 'redis', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'redis', to: 'tcp-ip', type: 'stacks_on' },
+        { from: 'kafka', to: 'java-jvm', type: 'stacks_on' },
+        { from: 'kafka', to: 'tcp-ip', type: 'stacks_on' },
+        { from: 's3', to: 'http', type: 'implements' },
+        { from: 's3', to: 'tls', type: 'implements' },
+        { from: 'pgvector', to: 'postgresql', type: 'stacks_on' },
+        { from: 'duckdb', to: 's3', type: 'pairs_with' },
+
+        // L3 -> L0, L1, L2
+        { from: 'nginx', to: 'http', type: 'implements' },
+        { from: 'nginx', to: 'tls', type: 'implements' },
+        { from: 'nginx', to: 'linux', type: 'stacks_on' },
+        { from: 'fastapi', to: 'python', type: 'stacks_on' },
+        { from: 'fastapi', to: 'openapi', type: 'implements' },
+        { from: 'fastapi', to: 'json', type: 'implements' },
+        { from: 'fastapi', to: 'pgvector', type: 'pairs_with' },
+        { from: 'django', to: 'python', type: 'stacks_on' },
+        { from: 'django', to: 'postgresql', type: 'pairs_with' },
+        { from: 'spring-boot', to: 'java-jvm', type: 'stacks_on' },
+        { from: 'spring-boot', to: 'openapi', type: 'implements' },
+        { from: 'spring-boot', to: 'postgresql', type: 'pairs_with' },
+        { from: 'spring-boot', to: 'kafka', type: 'pairs_with' },
+        { from: 'express', to: 'nodejs', type: 'stacks_on' },
+        { from: 'express', to: 'http', type: 'implements' },
+        { from: 'hono', to: 'typescript', type: 'stacks_on' },
+        { from: 'hono', to: 'http', type: 'implements' },
+        { from: 'hono', to: 'bun', type: 'pairs_with' },
+        { from: 'rails', to: 'postgresql', type: 'pairs_with' },
+        { from: 'rails', to: 'http', type: 'implements' },
+        { from: 'prisma-drizzle', to: 'typescript', type: 'stacks_on' },
+        { from: 'prisma-drizzle', to: 'ansi-sql', type: 'implements' },
+        { from: 'prisma-drizzle', to: 'postgresql', type: 'pairs_with' },
+        { from: 'prisma-drizzle', to: 'sqlite', type: 'pairs_with' },
+        { from: 'keycloak-auth0', to: 'oauth-oidc', type: 'implements' },
+        { from: 'apollo', to: 'graphql-spec', type: 'implements' },
+        { from: 'apollo', to: 'typescript', type: 'stacks_on' },
+
+        // L4 -> L0, L1, L3
+        { from: 'react', to: 'ecmascript', type: 'stacks_on' },
+        { from: 'react', to: 'html-css', type: 'stacks_on' },
+        { from: 'react', to: 'v8-browser', type: 'stacks_on' },
+        { from: 'react', to: 'typescript', type: 'pairs_with' },
+        { from: 'nextjs', to: 'react', type: 'stacks_on' },
+        { from: 'nextjs', to: 'nodejs', type: 'stacks_on' },
+        { from: 'nextjs', to: 'prisma-drizzle', type: 'pairs_with' },
+        { from: 'nextjs', to: 'tailwind', type: 'pairs_with' },
+        { from: 'vue', to: 'html-css', type: 'stacks_on' },
+        { from: 'vue', to: 'vite', type: 'pairs_with' },
+        { from: 'svelte', to: 'html-css', type: 'stacks_on' },
+        { from: 'svelte', to: 'vite', type: 'stacks_on' },
+        { from: 'tailwind', to: 'html-css', type: 'implements' },
+        { from: 'vite', to: 'nodejs', type: 'stacks_on' },
+        { from: 'vite', to: 'ecmascript', type: 'implements' },
+        { from: 'htmx', to: 'html-css', type: 'implements' },
+        { from: 'htmx', to: 'http', type: 'implements' },
+        { from: 'htmx', to: 'go', type: 'pairs_with' },
+        { from: 'htmx', to: 'django', type: 'pairs_with' },
+        { from: 'react-native', to: 'react', type: 'stacks_on' },
+
+        // L5 -> L0, L1, L4
+        { from: 'git', to: 'posix', type: 'stacks_on' },
+        { from: 'git', to: 'c-cpp', type: 'stacks_on' },
+        { from: 'docker', to: 'oci', type: 'implements' },
+        { from: 'docker', to: 'linux', type: 'stacks_on' },
+        { from: 'docker', to: 'go', type: 'stacks_on' },
+        { from: 'kubernetes', to: 'oci', type: 'implements' },
+        { from: 'kubernetes', to: 'linux', type: 'stacks_on' },
+        { from: 'kubernetes', to: 'go', type: 'stacks_on' },
+        { from: 'kubernetes', to: 'docker', type: 'pairs_with' },
+        { from: 'kubernetes', to: 'nginx', type: 'pairs_with' },
+        { from: 'terraform', to: 'go', type: 'stacks_on' },
+        { from: 'helm', to: 'kubernetes', type: 'stacks_on' },
+        { from: 'helm', to: 'git', type: 'pairs_with' },
+        { from: 'github-actions', to: 'git', type: 'stacks_on' },
+        { from: 'github-actions', to: 'docker', type: 'pairs_with' },
+        { from: 'nix', to: 'linux', type: 'stacks_on' },
+        { from: 'playwright', to: 'v8-browser', type: 'stacks_on' },
+        { from: 'playwright', to: 'github-actions', type: 'pairs_with' },
+
+        // L6 -> L0..L5
+        { from: 'aws', to: 'linux', type: 'stacks_on' },
+        { from: 'aws', to: 's3', type: 'pairs_with' },
+        { from: 'aws', to: 'kubernetes', type: 'pairs_with' },
+        { from: 'aws', to: 'terraform', type: 'pairs_with' },
+        { from: 'gcp', to: 'kubernetes', type: 'pairs_with' },
+        { from: 'gcp', to: 'terraform', type: 'pairs_with' },
+        { from: 'azure', to: 'csharp-dotnet', type: 'pairs_with' },
+        { from: 'azure', to: 'terraform', type: 'pairs_with' },
+        { from: 'cloudflare', to: 'dns', type: 'implements' },
+        { from: 'cloudflare', to: 'http', type: 'implements' },
+        { from: 'cloudflare', to: 'wasm', type: 'implements' },
+        { from: 'cloudflare', to: 'v8-browser', type: 'stacks_on' },
+        { from: 'cloudflare', to: 'hono', type: 'pairs_with' },
+        { from: 'vercel', to: 'nextjs', type: 'pairs_with' },
+        { from: 'vercel', to: 'github-actions', type: 'pairs_with' },
+        { from: 'vercel', to: 'dns', type: 'stacks_on' },
+        { from: 'flyio', to: 'docker', type: 'stacks_on' },
+        { from: 'flyio', to: 'oci', type: 'implements' },
+        { from: 'flyio', to: 'sqlite', type: 'pairs_with' },
+        { from: 'prometheus', to: 'otel', type: 'implements' },
+        { from: 'prometheus', to: 'go', type: 'stacks_on' },
+        { from: 'prometheus', to: 'kubernetes', type: 'pairs_with' },
+        { from: 'datadog', to: 'otel', type: 'implements' },
+        { from: 'dbt', to: 'ansi-sql', type: 'implements' },
+        { from: 'dbt', to: 'python', type: 'stacks_on' },
+        { from: 'dbt', to: 'duckdb', type: 'pairs_with' },
+        { from: 'dbt', to: 'clickhouse', type: 'pairs_with' },
+
+        // Alternatives (Direct peers/competitors — toggled via checkbox)
+        { from: 'openapi', to: 'graphql-spec', type: 'alternative_to' },
+        { from: 'openapi', to: 'protobuf', type: 'alternative_to' },
+        { from: 'nodejs', to: 'bun', type: 'alternative_to' },
+        { from: 'go', to: 'rust', type: 'alternative_to' },
+        { from: 'java-jvm', to: 'csharp-dotnet', type: 'alternative_to' },
+        { from: 'postgresql', to: 'mysql', type: 'alternative_to' },
+        { from: 'postgresql', to: 'mongodb', type: 'alternative_to' },
+        { from: 'postgresql', to: 'sqlite', type: 'alternative_to' },
+        { from: 'clickhouse', to: 'duckdb', type: 'alternative_to' },
+        { from: 'fastapi', to: 'django', type: 'alternative_to' },
+        { from: 'express', to: 'hono', type: 'alternative_to' },
+        { from: 'react', to: 'vue', type: 'alternative_to' },
+        { from: 'react', to: 'svelte', type: 'alternative_to' },
+        { from: 'nextjs', to: 'htmx', type: 'alternative_to' },
+        { from: 'kubernetes', to: 'flyio', type: 'alternative_to' },
+        { from: 'aws', to: 'gcp', type: 'alternative_to' },
+        { from: 'aws', to: 'azure', type: 'alternative_to' },
+        { from: 'vercel', to: 'cloudflare', type: 'alternative_to' },
+        { from: 'prometheus', to: 'datadog', type: 'alternative_to' },
+      ];
+
+      // =========================================================================
+      // 4. CURATED ARCHITECTURAL PATHWAYS ("JOURNEYS THROUGH THE UNIVERSE")
+      // =========================================================================
+      const PATHS = [
+        {
+          id: 'modern-ts',
+          name: 'Modern TypeScript Full-Stack',
+          badge: 'SaaS / Web',
+          color: '#06B6D4',
+          description: 'Unified language from database schema to React UI, backed by Postgres and zero-config Git-push deployment.',
+          nodes: ['http', 'html-css', 'ecmascript', 'ansi-sql', 'oauth-oidc', 'typescript', 'nodejs', 'postgresql', 'prisma-drizzle', 'keycloak-auth0', 'react', 'nextjs', 'tailwind', 'git', 'github-actions', 'vercel']
+        },
+        {
+          id: 'cloud-native',
+          name: 'Cloud-Native Enterprise',
+          badge: 'High Scale',
+          color: '#8B5CF6',
+          description: 'Distributed microservices using strict Protobuf/OpenAPI contracts, Kafka streams, OCI containers, Kubernetes, and OpenTelemetry.',
+          nodes: ['tcp-ip', 'tls', 'protobuf', 'oci', 'otel', 'linux', 'go', 'java-jvm', 'postgresql', 'redis', 'kafka', 'spring-boot', 'nginx', 'docker', 'kubernetes', 'terraform', 'helm', 'aws', 'prometheus']
+        },
+        {
+          id: 'indie-minimal',
+          name: 'Pragmatic Indie / Local-First',
+          badge: 'Low Complexity',
+          color: '#10B981',
+          description: 'Single-binary Go server + embedded SQLite + server-rendered htmx deployed in a tiny Docker container on Fly.io.',
+          nodes: ['http', 'html-css', 'ansi-sql', 'posix', 'oci', 'linux', 'go', 'sqlite', 'htmx', 'tailwind', 'git', 'docker', 'flyio']
+        },
+        {
+          id: 'edge-native',
+          name: 'Global Edge-Native Speed',
+          badge: 'Sub-50ms',
+          color: '#F43F5E',
+          description: 'Zero-cold-start V8 & WebAssembly isolates running Hono & Svelte globally at the CDN edge.',
+          nodes: ['dns', 'tls', 'http', 'ecmascript', 'wasm', 'typescript', 'rust', 'bun', 'v8-browser', 'sqlite', 'hono', 'vite', 'svelte', 'cloudflare']
+        },
+        {
+          id: 'ai-data',
+          name: 'AI & Modern Data Platform',
+          badge: 'ML / Analytics',
+          color: '#3B82F6',
+          description: 'Python FastAPI serving vector RAG embeddings alongside DuckDB/ClickHouse analytical lakes orchestrated by dbt.',
+          nodes: ['ansi-sql', 'json', 'openapi', 'http', 'python', 'postgresql', 'pgvector', 's3', 'duckdb', 'clickhouse', 'fastapi', 'docker', 'dbt', 'gcp']
+        },
+        {
+          id: 'standards-spine',
+          name: 'The Core Standards Spine',
+          badge: 'Bedrock',
+          color: '#F59E0B',
+          description: 'Strip away frameworks to view the open RFCs, ISO/W3C specifications, and foundational engines upholding modern computing.',
+          nodes: ['tcp-ip', 'dns', 'tls', 'http', 'posix', 'ansi-sql', 'ecmascript', 'html-css', 'json', 'protobuf', 'openapi', 'oauth-oidc', 'oci', 'graphql-spec', 'wasm', 'otel', 'linux', 'c-cpp', 'git']
+        }
+      ];
+
+      // =========================================================================
+      // 5. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        view: 'universe',            // 'universe' | 'stack' | 'matrix'
+        layout: 'stratified',        // 'stratified' | 'orbital' | 'timeline'
+        search: '',
+        activeLayers: new Set(LAYERS.map(l => l.id)),
+        activePhases: new Set(),     // empty = all
+        activeMaturities: new Set(), // empty = all
+        activePathId: null,
+        selectedId: null,
+        hoveredId: null,
+        myStack: new Set(['postgresql', 'typescript', 'react', 'docker']), // pre-seeded small example so users see it works immediately
+        spotlightMyStack: false,
+        showEdges: {
+          implements: true,
+          stacks_on: true,
+          pairs_with: true,
+          alternative_to: false,
+        },
+        matrixX: 'abstraction',
+        matrixY: 'scale',
+      };
+
+      // Precompute adjacency lookup for rapid lineage & highlighting
+      const adjacency = {};
+      ENTITIES.forEach(e => {
+        adjacency[e.id] = {
+          implements: [],
+          implementedBy: [],
+          stacksOn: [],
+          powers: [],
+          pairsWith: [],
+          alternatives: [],
+          allNeighbors: new Set(),
+        };
+      });
+
+      EDGES.forEach(edge => {
+        if (!adjacency[edge.from] || !adjacency[edge.to]) return;
+        adjacency[edge.from].allNeighbors.add(edge.to);
+        adjacency[edge.to].allNeighbors.add(edge.from);
+        if (edge.type === 'implements') {
+          adjacency[edge.from].implements.push(edge.to);
+          adjacency[edge.to].implementedBy.push(edge.from);
+        } else if (edge.type === 'stacks_on') {
+          adjacency[edge.from].stacksOn.push(edge.to);
+          adjacency[edge.to].powers.push(edge.from);
+        } else if (edge.type === 'pairs_with') {
+          adjacency[edge.from].pairsWith.push(edge.to);
+          adjacency[edge.to].pairsWith.push(edge.from);
+        } else if (edge.type === 'alternative_to') {
+          adjacency[edge.from].alternatives.push(edge.to);
+          adjacency[edge.to].alternatives.push(edge.from);
+        }
+      });
+
+      // Compute transitive underlying standards for any set of node IDs
+      function getImplicitStandards(nodeIds) {
+        const visited = new Set();
+        const standards = new Set();
+        const queue = [...nodeIds];
+
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          if (visited.has(curr)) continue;
+          visited.add(curr);
+          const ent = ENTITY_MAP[curr];
+          if (!ent) continue;
+          if (ent.layer === 0) standards.add(curr);
+
+          const adj = adjacency[curr];
+          if (adj) {
+            adj.implements.forEach(t => { if (!visited.has(t)) queue.push(t); });
+            adj.stacksOn.forEach(t => { if (!visited.has(t)) queue.push(t); });
+          }
+        }
+        return Array.from(standards).map(id => ENTITY_MAP[id]).sort((a, b) => a.year - b.year);
+      }
+
+      // Filter check for an entity
+      function matchesFilters(e) {
+        if (!state.activeLayers.has(e.layer)) return false;
+        if (state.activePhases.size > 0 && !e.phase.some(p => state.activePhases.has(p))) return false;
+        if (state.activeMaturities.size > 0 && !state.activeMaturities.has(e.maturity)) return false;
+        if (state.search.trim()) {
+          const q = state.search.trim().toLowerCase();
+          const hay = `${e.name} ${e.tagline} ${e.spec || ''} ${e.license} ${LAYER_MAP[e.layer].name}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }
+
+      // Compute highlighted focus set (from Path, My Stack spotlight, or Selected/Hovered node)
+      function getHighlightContext() {
+        if (state.spotlightMyStack && state.myStack.size > 0) {
+          const stds = getImplicitStandards(state.myStack).map(s => s.id);
+          return { mode: 'mystack', primary: new Set(state.myStack), secondary: new Set(stds) };
+        }
+        if (state.activePathId) {
+          const path = PATHS.find(p => p.id === state.activePathId);
+          if (path) {
+            return { mode: 'path', primary: new Set(path.nodes), secondary: new Set() };
+          }
+        }
+        const focusId = state.hoveredId || state.selectedId;
+        if (focusId && adjacency[focusId]) {
+          return { mode: 'node', primary: new Set([focusId]), secondary: adjacency[focusId].allNeighbors };
+        }
+        return { mode: 'none', primary: new Set(), secondary: new Set() };
+      }
+
+      // =========================================================================
+      // 6. TOAST UTILITY (SAFE ALTERNATIVE TO alert())
+      // =========================================================================
+      function showToast(message, tone = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const toneClasses = tone === 'success'
+          ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200'
+          : tone === 'warn'
+          ? 'border-amber-500/40 bg-amber-950/90 text-amber-200'
+          : 'border-cyan-500/40 bg-cosmos-900/95 text-cyan-100';
+
+        el.className = `pointer-events-auto px-4 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-2 ${toneClasses}`;
+        el.textContent = message;
+        container.appendChild(el);
+        requestAnimationFrame(() => {
+          el.classList.remove('opacity-0', 'translate-y-2');
+        });
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      // =========================================================================
+      // 7. UNIVERSE CANVAS ENGINE (HIGH-DPI, SMOOTH INTERPOLATION, PAN & ZOOM)
+      // =========================================================================
+      const canvas = document.getElementById('universeCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // Node runtime physics/position state
+      const nodePos = {};
+      ENTITIES.forEach(e => {
+        nodePos[e.id] = { x: 0, y: 0, tx: 0, ty: 0, radius: e.type === 'standard' ? 14 : 11 };
+      });
+
+      // Decorative subtle background stars
+      const stars = Array.from({ length: 130 }, () => ({
+        x: Math.random() * 2600 - 1300,
+        y: Math.random() * 1800 - 900,
+        r: Math.random() * 1.2 + 0.3,
+        a: Math.random() * 0.4 + 0.1,
+      }));
+
+      // Camera transform
+      const camera = {
+        x: 0, y: 0, zoom: 1,
+        tx: 0, ty: 0, tzoom: 1,
+      };
+
+      let canvasW = 1000, canvasH = 700, dpr = 1;
+      let animTime = 0;
+
+      // Compute target coordinates for the active spatial layout
+      function computeLayoutTargets() {
+        const byLayer = {};
+        LAYERS.forEach(l => byLayer[l.id] = []);
+        ENTITIES.forEach(e => byLayer[e.layer].push(e));
+
+        if (state.layout === 'stratified') {
+          // Y-axis = Architectural Stack (L0 at bottom, L6 at top)
+          // X-axis = Spread evenly across each stratum, ordered chronologically
+          const layerGap = 112;
+          const totalH = (LAYERS.length - 1) * layerGap;
+
+          LAYERS.forEach(l => {
+            const list = byLayer[l.id].slice().sort((a, b) => a.year - b.year);
+            const y = totalH / 2 - l.id * layerGap;
+            const spread = Math.max(920, list.length * 88);
+            const startX = -spread / 2;
+            const step = list.length > 1 ? spread / (list.length - 1) : 0;
+
+            list.forEach((e, idx) => {
+              // Slight alternating vertical stagger on dense rows for crisp label separation
+              const stagger = (list.length > 11 && idx % 2 === 1) ? 18 : 0;
+              nodePos[e.id].tx = list.length === 1 ? 0 : startX + idx * step;
+              nodePos[e.id].ty = y + stagger;
+            });
+          });
+        } else if (state.layout === 'orbital') {
+          // Radial galaxy: Core Standards at the gravitational inner rings, radiating out to Cloud/UI
+          LAYERS.forEach(l => {
+            const list = byLayer[l.id].slice().sort((a, b) => a.year - b.year);
+            const baseR = 115 + l.id * 76;
+            const angleOffset = l.id * 0.42;
+            list.forEach((e, idx) => {
+              const angle = angleOffset + (idx / list.length) * Math.PI * 2;
+              const r = l.id === 0 ? baseR + (idx % 2) * 28 : baseR;
+              nodePos[e.id].tx = Math.cos(angle) * r;
+              nodePos[e.id].ty = Math.sin(angle) * r;
+            });
+          });
+        } else if (state.layout === 'timeline') {
+          // X-axis = Historical Year (1972 -> 2024), Y-axis = Architectural Layer
+          const minYear = 1972, maxYear = 2024;
+          const spanX = 1180;
+          const layerGap = 104;
+          const totalH = (LAYERS.length - 1) * layerGap;
+
+          // Track occupied slots to nudge overlapping same-year/same-layer items cleanly
+          const placed = [];
+          ENTITIES.forEach(e => {
+            const normX = (e.year - minYear) / (maxYear - minYear);
+            let tx = -spanX / 2 + normX * spanX;
+            let ty = totalH / 2 - e.layer * layerGap;
+
+            for (const p of placed) {
+              if (Math.abs(p.tx - tx) < 58 && Math.abs(p.ty - ty) < 28) {
+                ty += (p.ty >= ty ? -26 : 26);
+              }
+            }
+            placed.push({ tx, ty });
+            nodePos[e.id].tx = tx;
+            nodePos[e.id].ty = ty;
+          });
+        }
+      }
+
+      function resetCameraToFit() {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        ENTITIES.forEach(e => {
+          const p = nodePos[e.id];
+          if (p.tx < minX) minX = p.tx;
+          if (p.tx > maxX) maxX = p.tx;
+          if (p.ty < minY) minY = p.ty;
+          if (p.ty > maxY) maxY = p.ty;
+        });
+        const padX = 180, padY = 170;
+        const worldW = (maxX - minX) + padX;
+        const worldH = (maxY - minY) + padY;
+        const zx = canvasW / worldW;
+        const zy = canvasH / worldH;
+        camera.tzoom = Math.max(0.42, Math.min(1.12, Math.min(zx, zy)));
+        camera.tx = -(minX + maxX) / 2;
+        camera.ty = -(minY + maxY) / 2 + (state.activePathId ? 18 : 0);
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvasW = Math.max(300, rect.width);
+        canvasH = Math.max(300, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+      }
+
+      // World <-> Screen conversions
+      function worldToScreen(wx, wy) {
+        return {
+          x: (wx + camera.x) * camera.zoom + canvasW / 2,
+          y: (wy + camera.y) * camera.zoom + canvasH / 2,
+        };
+      }
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - canvasW / 2) / camera.zoom - camera.x,
+          y: (sy - canvasH / 2) / camera.zoom - camera.y,
+        };
+      }
+
+      // Draw distinct geometric glyphs for node types
+      function drawNodeShape(ctx, type, x, y, r) {
+        ctx.beginPath();
+        if (type === 'standard') {
+          // Hexagon for Core Named Standards
+          for (let i = 0; i < 6; i++) {
+            const ang = (Math.PI / 3) * i - Math.PI / 6;
+            const px = x + Math.cos(ang) * r;
+            const py = y + Math.sin(ang) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        } else if (type === 'runtime') {
+          // Diamond for Languages / OS / Runtimes
+          ctx.moveTo(x, y - r * 1.12);
+          ctx.lineTo(x + r * 1.12, y);
+          ctx.lineTo(x, y + r * 1.12);
+          ctx.lineTo(x - r * 1.12, y);
+          ctx.closePath();
+        } else if (type === 'platform') {
+          // Rounded square for Platforms / Clouds
+          const s = r * 0.92;
+          const cr = 4;
+          ctx.moveTo(x - s + cr, y - s);
+          ctx.lineTo(x + s - cr, y - s);
+          ctx.quadraticCurveTo(x + s, y - s, x + s, y - s + cr);
+          ctx.lineTo(x + s, y + s - cr);
+          ctx.quadraticCurveTo(x + s, y + s, x + s - cr, y + s);
+          ctx.lineTo(x - s + cr, y + s);
+          ctx.quadraticCurveTo(x - s, y + s, x - s, y + s - cr);
+          ctx.lineTo(x - s, y - s + cr);
+          ctx.quadraticCurveTo(x - s, y - s, x - s + cr, y - s);
+          ctx.closePath();
+        } else {
+          // Circle for Frameworks & Tools
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+      }
+
+      function renderUniverse() {
+        if (state.view !== 'universe') {
+          requestAnimationFrame(renderUniverse);
+          return;
+        }
+
+        animTime += 0.016;
+
+        // Smooth camera & node spring interpolation
+        camera.x += (camera.tx - camera.x) * 0.14;
+        camera.y += (camera.ty - camera.y) * 0.14;
+        camera.zoom += (camera.tzoom - camera.zoom) * 0.14;
+
+        ENTITIES.forEach(e => {
+          const p = nodePos[e.id];
+          p.x += (p.tx - p.x) * 0.12;
+          p.y += (p.ty - p.y) * 0.12;
+        });
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Background radial nebula gradient
+        const grad = ctx.createRadialGradient(canvasW * 0.5, canvasH * 0.5, 40, canvasW * 0.5, canvasH * 0.5, Math.max(canvasW, canvasH) * 0.78);
+        grad.addColorStop(0, '#0b1428');
+        grad.addColorStop(0.6, '#070c18');
+        grad.addColorStop(1, '#04070f');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // Enter World Coordinates
+        ctx.save();
+        ctx.translate(canvasW / 2, canvasH / 2);
+        ctx.scale(camera.zoom, camera.zoom);
+        ctx.translate(camera.x, camera.y);
+
+        // Subtle starfield
+        for (const s of stars) {
+          ctx.fillStyle = `rgba(186, 210, 255, ${s.a})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Spatial perspective backdrop guides (Strata bands / Orbital rings / Decade lines)
+        drawSpatialGuides(ctx);
+
+        const hl = getHighlightContext();
+        const hasFocus = hl.mode !== 'none';
+        const visibleSet = new Set(ENTITIES.filter(matchesFilters).map(e => e.id));
+
+        // --- DRAW EDGES ---
+        for (const edge of EDGES) {
+          if (!state.showEdges[edge.type]) continue;
+          if (!visibleSet.has(edge.from) || !visibleSet.has(edge.to)) continue;
+
+          const p1 = nodePos[edge.from];
+          const p2 = nodePos[edge.to];
+
+          let isHighlighted = false;
+          if (hl.mode === 'path' || hl.mode === 'mystack') {
+            const setAll = new Set([...hl.primary, ...hl.secondary]);
+            isHighlighted = setAll.has(edge.from) && setAll.has(edge.to);
+          } else if (hl.mode === 'node') {
+            isHighlighted = hl.primary.has(edge.from) || hl.primary.has(edge.to);
+          }
+
+          if (hasFocus && !isHighlighted) {
+            ctx.strokeStyle = 'rgba(100, 116, 139, 0.05)';
+            ctx.lineWidth = 0.75;
+            ctx.setLineDash([]);
+          } else {
+            let strokeColor = 'rgba(56, 189, 248, 0.25)';
+            if (edge.type === 'implements') strokeColor = isHighlighted ? 'rgba(245, 158, 11, 0.85)' : 'rgba(245, 158, 11, 0.24)';
+            else if (edge.type === 'stacks_on') strokeColor = isHighlighted ? 'rgba(34, 211, 238, 0.82)' : 'rgba(34, 211, 238, 0.18)';
+            else if (edge.type === 'pairs_with') strokeColor = isHighlighted ? 'rgba(52, 211, 153, 0.72)' : 'rgba(52, 211, 153, 0.16)';
+            else if (edge.type === 'alternative_to') strokeColor = isHighlighted ? 'rgba(251, 113, 133, 0.75)' : 'rgba(251, 113, 133, 0.18)';
+
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = isHighlighted ? 1.9 : 1;
+            ctx.setLineDash(edge.type === 'alternative_to' ? [5, 5] : edge.type === 'implements' ? [3, 3] : []);
+          }
+
+          // Gentle quadratic curve for visual elegance
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const curveFactor = edge.type === 'alternative_to' ? 0.14 : 0.06;
+          const cx = mx - dy * curveFactor;
+          const cy = my + dx * curveFactor;
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.quadraticCurveTo(cx, cy, p2.x, p2.y);
+          ctx.stroke();
+
+          // Animated directional pulse particles on highlighted stacking/standard links
+          if (isHighlighted && edge.type !== 'alternative_to') {
+            const t = (animTime * 0.45 + (p1.x * 0.001)) % 1;
+            // Flow from foundation (to) upward to dependent (from) or along link
+            const inv = 1 - t;
+            const px = inv * inv * p2.x + 2 * inv * t * cx + t * t * p1.x;
+            const py = inv * inv * p2.y + 2 * inv * t * cy + t * t * p1.y;
+
+            ctx.setLineDash([]);
+            ctx.fillStyle = edge.type === 'implements' ? '#FCD34D' : edge.type === 'pairs_with' ? '#6EE7B7' : '#67E8F9';
+            ctx.beginPath();
+            ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.setLineDash([]);
+
+        // --- DRAW NODES ---
+        for (const e of ENTITIES) {
+          const isVisible = visibleSet.has(e.id);
+          if (!isVisible) continue;
+
+          const p = nodePos[e.id];
+          const layerInfo = LAYER_MAP[e.layer];
+          const isPrimary = hl.primary.has(e.id);
+          const isSecondary = hl.secondary.has(e.id);
+          const isSelected = state.selectedId === e.id;
+          const isHovered = state.hoveredId === e.id;
+          const inMyStack = state.myStack.has(e.id);
+
+          const alpha = !hasFocus ? 1 : (isPrimary ? 1 : isSecondary ? 0.88 : 0.16);
+          const r = p.radius * (isHovered || isSelected ? 1.24 : isPrimary ? 1.12 : 1);
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+
+          // Glow halo for active / standard / selected nodes
+          if (isPrimary || isHovered || isSelected || (e.type === 'standard' && !hasFocus)) {
+            const glowR = r * (isSelected || isHovered ? 2.6 : 2.1);
+            const g = ctx.createRadialGradient(p.x, p.y, r * 0.3, p.x, p.y, glowR);
+            g.addColorStop(0, layerInfo.color + '66');
+            g.addColorStop(1, layerInfo.color + '00');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Outer double-ring accent for Core Named Standards
+          if (e.type === 'standard') {
+            drawNodeShape(ctx, 'standard', p.x, p.y, r + 4);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
+
+          // Main Node Body
+          drawNodeShape(ctx, e.type, p.x, p.y, r);
+          ctx.fillStyle = isSelected || isHovered ? layerInfo.color : '#0d1527';
+          ctx.fill();
+          ctx.lineWidth = isSelected || isHovered ? 2.5 : isPrimary ? 2.2 : 1.7;
+          ctx.strokeStyle = isSelected || isHovered ? '#ffffff' : layerInfo.color;
+          ctx.stroke();
+
+          // Inner core dot
+          if (!isSelected && !isHovered) {
+            ctx.fillStyle = layerInfo.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Pinned "My Stack" indicator badge
+          if (inMyStack) {
+            ctx.fillStyle = '#10B981';
+            ctx.strokeStyle = '#050811';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(p.x + r * 0.78, p.y - r * 0.78, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // Crisp Label rendering
+          const showLabel = camera.zoom > 0.56 || isPrimary || isSecondary || isHovered || isSelected;
+          if (showLabel) {
+            ctx.font = `${isPrimary || isSelected || isHovered ? '600' : '500'} ${11}px Inter, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            const labelY = p.y + r + 5;
+            // Subtle text backing for effortless legibility
+            const textW = ctx.measureText(e.name).width;
+            ctx.fillStyle = 'rgba(5, 8, 17, 0.72)';
+            ctx.fillRect(p.x - textW / 2 - 4, labelY - 1, textW + 8, 14);
+
+            ctx.fillStyle = isPrimary || isSelected || isHovered ? '#ffffff' : '#cbd5e1';
+            ctx.fillText(e.name, p.x, labelY);
+          }
+
+          ctx.restore();
+        }
+
+        ctx.restore(); // Exit World Coordinates
+        ctx.restore(); // Exit DPR scale
+
+        requestAnimationFrame(renderUniverse);
+      }
+
+      // Draw contextual architectural bands, rings, or decade markers in world space
+      function drawSpatialGuides(ctx) {
+        ctx.save();
+        if (state.layout === 'stratified') {
+          const layerGap = 112;
+          const totalH = (LAYERS.length - 1) * layerGap;
+          LAYERS.forEach(l => {
+            const y = totalH / 2 - l.id * layerGap;
+            // Subtle horizontal stratum band
+            ctx.fillStyle = l.id % 2 === 0 ? 'rgba(148, 163, 184, 0.025)' : 'rgba(148, 163, 184, 0.01)';
+            ctx.fillRect(-760, y - 48, 1520, 96);
+
+            ctx.strokeStyle = l.color + '24';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-760, y - 48);
+            ctx.lineTo(760, y - 48);
+            ctx.stroke();
+
+            // Left stratum label
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = l.color + 'cc';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(l.name.toUpperCase(), -745, y - 41);
+          });
+        } else if (state.layout === 'orbital') {
+          LAYERS.forEach(l => {
+            const r = 115 + l.id * 76;
+            ctx.strokeStyle = l.color + '26';
+            ctx.lineWidth = l.id === 0 ? 1.5 : 1;
+            ctx.setLineDash(l.id === 0 ? [4, 4] : []);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = l.color + 'bb';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(l.short.toUpperCase(), 0, -r - 4);
+          });
+
+          // Gravitational center badge
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.75)';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('OPEN STANDARDS', 0, -6);
+          ctx.font = '500 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+          ctx.fillText('GRAVITATIONAL CORE', 0, 8);
+        } else if (state.layout === 'timeline') {
+          const minYear = 1972, maxYear = 2024;
+          const spanX = 1180;
+          const decades = [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2024];
+
+          decades.forEach(yr => {
+            const x = -spanX / 2 + ((yr - minYear) / (maxYear - minYear)) * spanX;
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 6]);
+            ctx.beginPath();
+            ctx.moveTo(x, -390);
+            ctx.lineTo(x, 380);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.font = '600 11px "JetBrains Mono", monospace';
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(yr), x, 392);
+          });
+
+          // Subtle horizontal layer guides
+          const layerGap = 104;
+          const totalH = (LAYERS.length - 1) * layerGap;
+          LAYERS.forEach(l => {
+            const y = totalH / 2 - l.id * layerGap;
+            ctx.font = '600 9px "JetBrains Mono", monospace';
+            ctx.fillStyle = l.color + 'aa';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(l.short.toUpperCase(), -spanX / 2 - 26, y);
+          });
+        }
+        ctx.restore();
+      }
+
+      // Hit test in world space
+      function hitTestCanvas(sx, sy) {
+        const w = screenToWorld(sx, sy);
+        const visibleSet = new Set(ENTITIES.filter(matchesFilters).map(e => e.id));
+        let best = null, bestDist = Infinity;
+        for (const e of ENTITIES) {
+          if (!visibleSet.has(e.id)) continue;
+          const p = nodePos[e.id];
+          const d = Math.hypot(w.x - p.x, w.y - p.y);
+          const hitR = Math.max(p.radius + 7, 18 / camera.zoom);
+          if (d < hitR && d < bestDist) {
+            best = e;
+            bestDist = d;
+          }
+        }
+        return best;
+      }
+
+      // Canvas Mouse & Touch Interactions
+      let isDragging = false;
+      let dragStart = { x: 0, y: 0, camX: 0, camY: 0, moved: false };
+      let lastPinchDist = null;
+      const tooltipEl = document.getElementById('canvasTooltip');
+
+      function updateTooltip(entity, clientX, clientY) {
+        if (!entity) {
+          tooltipEl.classList.add('hidden');
+          return;
+        }
+        const layerInfo = LAYER_MAP[entity.layer];
+        document.getElementById('ttDot').style.backgroundColor = layerInfo.color;
+        document.getElementById('ttName').textContent = entity.name;
+        document.getElementById('ttYear').textContent = entity.year;
+        const specEl = document.getElementById('ttSpec');
+        if (entity.spec) {
+          specEl.textContent = entity.spec;
+          specEl.classList.remove('hidden');
+        } else {
+          specEl.classList.add('hidden');
+        }
+        document.getElementById('ttTagline').textContent = entity.tagline;
+
+        tooltipEl.classList.remove('hidden');
+        const tw = tooltipEl.offsetWidth || 240;
+        const th = tooltipEl.offsetHeight || 90;
+        const left = Math.min(window.innerWidth - tw - 14, clientX + 16);
+        const top = Math.min(window.innerHeight - th - 14, clientY + 16);
+        tooltipEl.style.left = `${Math.max(10, left)}px`;
+        tooltipEl.style.top = `${Math.max(10, top)}px`;
+      }
+
+      canvas.addEventListener('mousedown', (ev) => {
+        isDragging = true;
+        dragStart = { x: ev.clientX, y: ev.clientY, camX: camera.tx, camY: camera.ty, moved: false };
+        canvas.classList.add('dragging');
+      });
+
+      window.addEventListener('mousemove', (ev) => {
+        if (state.view !== 'universe') return;
+        const rect = canvas.getBoundingClientRect();
+        const sx = ev.clientX - rect.left;
+        const sy = ev.clientY - rect.top;
+
+        if (isDragging) {
+          const dx = ev.clientX - dragStart.x;
+          const dy = ev.clientY - dragStart.y;
+          if (Math.hypot(dx, dy) > 4) dragStart.moved = true;
+          camera.tx = dragStart.camX + dx / camera.zoom;
+          camera.ty = dragStart.camY + dy / camera.zoom;
+          updateTooltip(null);
+          return;
+        }
+
+        if (sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+          const hit = hitTestCanvas(sx, sy);
+          state.hoveredId = hit ? hit.id : null;
+          canvas.classList.toggle('hovering', !!hit);
+          updateTooltip(hit, ev.clientX, ev.clientY);
+        } else {
+          state.hoveredId = null;
+          updateTooltip(null);
+        }
+      });
+
+      window.addEventListener('mouseup', (ev) => {
+        if (!isDragging) return;
+        isDragging = false;
+        canvas.classList.remove('dragging');
+        if (!dragStart.moved) {
+          const rect = canvas.getBoundingClientRect();
+          const hit = hitTestCanvas(ev.clientX - rect.left, ev.clientY - rect.top);
+          if (hit) {
+            selectEntity(hit.id);
+          } else if (ev.target === canvas) {
+            closeInspector();
+          }
+        }
+      });
+
+      canvas.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const factor = ev.deltaY < 0 ? 1.13 : 0.885;
+        const newZoom = Math.max(0.32, Math.min(2.6, camera.tzoom * factor));
+        // Zoom toward cursor
+        const rect = canvas.getBoundingClientRect();
+        const sx = ev.clientX - rect.left;
+        const sy = ev.clientY - rect.top;
+        const before = screenToWorld(sx, sy);
+        camera.tzoom = newZoom;
+        const afterX = (sx - canvasW / 2) / newZoom - camera.tx;
+        const afterY = (sy - canvasH / 2) / newZoom - camera.ty;
+        camera.tx += (afterX - before.x);
+        camera.ty += (afterY - before.y);
+      }, { passive: false });
+
+      // Touch drag + pinch zoom support
+      canvas.addEventListener('touchstart', (ev) => {
+        if (ev.touches.length === 1) {
+          const t = ev.touches[0];
+          isDragging = true;
+          dragStart = { x: t.clientX, y: t.clientY, camX: camera.tx, camY: camera.ty, moved: false };
+        } else if (ev.touches.length === 2) {
+          isDragging = false;
+          lastPinchDist = Math.hypot(
+            ev.touches[0].clientX - ev.touches[1].clientX,
+            ev.touches[0].clientY - ev.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (ev) => {
+        if (ev.touches.length === 1 && isDragging) {
+          const t = ev.touches[0];
+          const dx = t.clientX - dragStart.x;
+          const dy = t.clientY - dragStart.y;
+          if (Math.hypot(dx, dy) > 6) dragStart.moved = true;
+          camera.tx = dragStart.camX + dx / camera.zoom;
+          camera.ty = dragStart.camY + dy / camera.zoom;
+        } else if (ev.touches.length === 2 && lastPinchDist) {
+          const dist = Math.hypot(
+            ev.touches[0].clientX - ev.touches[1].clientX,
+            ev.touches[0].clientY - ev.touches[1].clientY
+          );
+          const scale = dist / lastPinchDist;
+          camera.tzoom = Math.max(0.35, Math.min(2.5, camera.tzoom * scale));
+          lastPinchDist = dist;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', (ev) => {
+        if (ev.touches.length < 2) lastPinchDist = null;
+        if (isDragging && !dragStart.moved && ev.changedTouches.length === 1) {
+          const t = ev.changedTouches[0];
+          const rect = canvas.getBoundingClientRect();
+          const hit = hitTestCanvas(t.clientX - rect.left, t.clientY - rect.top);
+          if (hit) selectEntity(hit.id);
+        }
+        isDragging = false;
+      });
+
+      // =========================================================================
+      // 8. VIEW 2: ARCHITECTURAL STACK BLUEPRINT RENDERER
+      // =========================================================================
+      function renderStackView() {
+        const container = document.getElementById('stackLayersContainer');
+        const hl = getHighlightContext();
+        const hasFocus = hl.mode !== 'none';
+
+        container.innerHTML = '';
+
+        // Render L6 down to L0 so Core Standards form the bedrock foundation at the bottom
+        LAYERS.slice().reverse().forEach(layer => {
+          const items = ENTITIES.filter(e => e.layer === layer.id && matchesFilters(e))
+            .sort((a, b) => a.year - b.year);
+
+          const band = document.createElement('div');
+          band.className = 'rounded-2xl border p-3.5 sm:p-4 transition';
+          band.style.backgroundColor = 'rgba(10, 16, 31, 0.78)';
+          band.style.borderColor = layer.id === 0 ? 'rgba(245, 158, 11, 0.35)' : 'rgba(148, 163, 184, 0.14)';
+
+          const header = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${layer.color}"></span>
+                <h3 class="text-xs sm:text-sm font-bold text-white tracking-tight">${layer.name}</h3>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400">${items.length}</span>
+              </div>
+              <p class="text-[11px] text-slate-400">${layer.desc}</p>
+            </div>
+          `;
+
+          if (items.length === 0) {
+            band.innerHTML = header + `<div class="text-xs text-slate-500 italic py-2">No entities match current filters in this layer.</div>`;
+            container.appendChild(band);
+            return;
+          }
+
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2';
+
+          items.forEach(e => {
+            const isPrimary = hl.primary.has(e.id);
+            const isSecondary = hl.secondary.has(e.id);
+            const isDimmed = hasFocus && !isPrimary && !isSecondary;
+            const isSelected = state.selectedId === e.id;
+            const inMyStack = state.myStack.has(e.id);
+
+            // Check relationship label relative to selected/hovered entity
+            let relBadge = '';
+            const refId = state.hoveredId || state.selectedId;
+            if (refId && refId !== e.id && adjacency[refId]) {
+              if (adjacency[refId].implements.includes(e.id)) relBadge = `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Standard</span>`;
+              else if (adjacency[refId].stacksOn.includes(e.id)) relBadge = `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">Foundation</span>`;
+              else if (adjacency[refId].powers.includes(e.id) || adjacency[refId].implementedBy.includes(e.id)) relBadge = `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/40">Builds On</span>`;
+              else if (adjacency[refId].pairsWith.includes(e.id)) relBadge = `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Pairs</span>`;
+              else if (adjacency[refId].alternatives.includes(e.id)) relBadge = `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">Alt</span>`;
+            }
+
+            const card = document.createElement('button');
+            card.className = `text-left rounded-xl p-2.5 border transition relative flex flex-col justify-between gap-1.5 ${
+              isSelected ? 'ring-2 ring-white bg-cosmos-800' :
+              isPrimary ? 'bg-cosmos-800/95' :
+              'bg-cosmos-900/75 hover:bg-cosmos-800/90'
+            }`;
+            card.style.opacity = isDimmed ? '0.24' : '1';
+            card.style.borderColor = isSelected ? '#ffffff' : (e.type === 'standard' ? 'rgba(245, 158, 11, 0.45)' : isPrimary ? layer.color : 'rgba(148, 163, 184, 0.16)');
+
+            card.innerHTML = `
+              <div class="flex items-start justify-between gap-1">
+                <span class="text-xs font-semibold text-white leading-tight">${e.name}</span>
+                <span class="text-[10px] font-mono text-slate-400 shrink-0">${e.year}</span>
+              </div>
+              <p class="text-[10px] text-slate-400 line-clamp-2 leading-snug">${e.tagline}</p>
+              <div class="flex items-center justify-between gap-1 pt-0.5">
+                ${e.spec ? `<span class="text-[9px] font-mono text-amber-300/90 truncate">${e.spec}</span>` : `<span class="text-[9px] font-mono text-slate-500 uppercase">${e.type}</span>`}
+                <div class="flex items-center gap-1 shrink-0">
+                  ${relBadge}
+                  ${inMyStack ? `<span class="w-2 h-2 rounded-full bg-emerald-400" title="In My Stack"></span>` : ''}
+                </div>
+              </div>
+            `;
+
+            card.addEventListener('click', () => selectEntity(e.id));
+            card.addEventListener('mouseenter', () => {
+              state.hoveredId = e.id;
+              updateStackCardHighlights();
+            });
+            card.addEventListener('mouseleave', () => {
+              state.hoveredId = null;
+              updateStackCardHighlights();
+            });
+            card.dataset.entityId = e.id;
+            grid.appendChild(card);
+          });
+
+          band.innerHTML = header;
+          band.appendChild(grid);
+          container.appendChild(band);
+        });
+      }
+
+      // Fast highlight update without full DOM rebuild on hover in Stack View
+      function updateStackCardHighlights() {
+        if (state.view !== 'stack') return;
+        const hl = getHighlightContext();
+        const hasFocus = hl.mode !== 'none';
+        document.querySelectorAll('#stackLayersContainer [data-entity-id]').forEach(card => {
+          const id = card.dataset.entityId;
+          const isPrimary = hl.primary.has(id);
+          const isSecondary = hl.secondary.has(id);
+          card.style.opacity = (!hasFocus || isPrimary || isSecondary) ? '1' : '0.24';
+        });
+      }
+
+      // =========================================================================
+      // 9. VIEW 3: DIMENSION MATRIX SCATTER PLOT RENDERER
+      // =========================================================================
+      const DIM_LABELS = {
+        year:          { name: 'Year Introduced', min: 1970, max: 2025, low: '1970s Classics', high: '2020s Wave' },
+        abstraction:   { name: 'Abstraction Level', min: 0.5, max: 10.5, low: 'Close to Metal / Wire', high: 'High-Level Managed' },
+        learningCurve: { name: 'Learning Curve', min: 0.5, max: 10.5, low: 'Gentle Onboarding', high: 'Deep Mastery' },
+        control:       { name: 'Low-Level Control', min: 0.5, max: 10.5, low: 'Opinionated / Turnkey', high: 'Full Manual Control' },
+        scale:         { name: 'Ecosystem Gravity', min: 4.5, max: 10.5, low: 'Focused Niche', high: 'Universal Ubiquity' },
+      };
+
+      function getDimVal(e, key) {
+        return key === 'year' ? e.year : e.dim[key];
+      }
+
+      function renderMatrixView() {
+        const container = document.getElementById('matrixChartContainer');
+        const xMeta = DIM_LABELS[state.matrixX];
+        const yMeta = DIM_LABELS[state.matrixY];
+        const hl = getHighlightContext();
+        const hasFocus = hl.mode !== 'none';
+        const items = ENTITIES.filter(matchesFilters);
+
+        // Deterministic slight jitter so identical integer coordinates don't stack invisibly
+        function hashJitter(str, salt) {
+          let h = salt;
+          for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000;
+          return ((h / 1000) - 0.5) * 0.42;
+        }
+
+        let dotsHtml = '';
+        items.forEach(e => {
+          const rawX = getDimVal(e, state.matrixX);
+          const rawY = getDimVal(e, state.matrixY);
+          const jx = state.matrixX === 'year' ? 0 : hashJitter(e.id, 17);
+          const jy = state.matrixY === 'year' ? 0 : hashJitter(e.id, 53);
+
+          const pctX = Math.max(4, Math.min(96, ((rawX + jx - xMeta.min) / (xMeta.max - xMeta.min)) * 100));
+          const pctY = Math.max(6, Math.min(94, 100 - ((rawY + jy - yMeta.min) / (yMeta.max - yMeta.min)) * 100));
+
+          const layer = LAYER_MAP[e.layer];
+          const isPrimary = hl.primary.has(e.id);
+          const isSecondary = hl.secondary.has(e.id);
+          const isSelected = state.selectedId === e.id;
+          const opacity = (!hasFocus || isPrimary || isSecondary) ? 1 : 0.16;
+
+          dotsHtml += `
+            <button data-matrix-id="${e.id}"
+              class="matrix-dot group absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-medium transition-all duration-200 hover:z-30 hover:scale-110"
+              style="left:${pctX}%; top:${pctY}%; opacity:${opacity}; background:${isSelected ? layer.color : 'rgba(10,16,31,0.88)'}; border-color:${isSelected ? '#fff' : layer.color}; color:${isSelected ? '#050811' : '#f1f5f9'}; z-index:${isSelected ? 25 : isPrimary ? 15 : 5};">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${isSelected ? '#050811' : layer.color}"></span>
+              <span class="whitespace-nowrap">${e.name}</span>
+            </button>
+          `;
+        });
+
+        container.innerHTML = `
+          <!-- Quadrant Grid Lines -->
+          <div class="absolute inset-0 pointer-events-none">
+            <div class="absolute left-1/2 top-0 bottom-0 border-l border-dashed border-slate-700/50"></div>
+            <div class="absolute top-1/2 left-0 right-0 border-t border-dashed border-slate-700/50"></div>
+
+            <!-- Axis Corner Captions -->
+            <div class="absolute top-3 left-3 text-[10px] font-mono uppercase tracking-wider text-slate-500">↑ ${yMeta.high}</div>
+            <div class="absolute bottom-3 left-3 text-[10px] font-mono uppercase tracking-wider text-slate-500">↓ ${yMeta.low} • ← ${xMeta.low}</div>
+            <div class="absolute bottom-3 right-3 text-[10px] font-mono uppercase tracking-wider text-slate-500">${xMeta.high} →</div>
+            <div class="absolute top-3 right-3 text-[10px] font-mono text-cyan-400/80">${items.length} plotted</div>
+          </div>
+
+          <!-- Interactive Plotted Entities -->
+          <div class="absolute inset-4 sm:inset-7">
+            ${dotsHtml}
+          </div>
+        `;
+
+        container.querySelectorAll('[data-matrix-id]').forEach(btn => {
+          btn.addEventListener('click', () => selectEntity(btn.dataset.matrixId));
+        });
+      }
+
+      // =========================================================================
+      // 10. RIGHT INSPECTOR DRAWER (DEEP DOSSIER & LINEAGE)
+      // =========================================================================
+      function selectEntity(id) {
+        if (!ENTITY_MAP[id]) return;
+        state.selectedId = id;
+        renderInspector();
+        document.getElementById('inspectorDrawer').classList.remove('translate-x-full');
+        // Close My Stack drawer if open so they don't overlap
+        document.getElementById('myStackDrawer').classList.add('translate-x-full');
+        refreshActiveView();
+      }
+
+      function closeInspector() {
+        state.selectedId = null;
+        document.getElementById('inspectorDrawer').classList.add('translate-x-full');
+        refreshActiveView();
+      }
+
+      function renderInspector() {
+        const e = ENTITY_MAP[state.selectedId];
+        if (!e) return;
+
+        const layer = LAYER_MAP[e.layer];
+        const adj = adjacency[e.id];
+        const inMyStack = state.myStack.has(e.id);
+        const implicitStds = getImplicitStandards([e.id]).filter(s => s.id !== e.id);
+
+        const renderChipList = (ids, toneClass, emptyText) => {
+          if (!ids || ids.length === 0) return `<p class="text-[11px] text-slate-500 italic">${emptyText}</p>`;
+          const unique = [...new Set(ids)];
+          return `<div class="flex flex-wrap gap-1.5">` + unique.map(cid => {
+            const target = ENTITY_MAP[cid];
+            if (!target) return '';
+            const tl = LAYER_MAP[target.layer];
+            return `
+              <button data-jump-id="${cid}" class="px-2 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 hover:brightness-125 transition ${toneClass}">
+                <span class="w-1.5 h-1.5 rounded-full" style="background:${tl.color}"></span>
+                <span>${target.name}</span>
+              </button>
+            `;
+          }).join('') + `</div>`;
+        };
+
+        const renderBar = (label, val, color) => `
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-400">${label}</span>
+              <span class="font-mono text-slate-200">${val}/10</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${val * 10}%; background:${color}"></div>
+            </div>
+          </div>
+        `;
+
+        const container = document.getElementById('inspectorContent');
+        container.innerHTML = `
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-md border" style="background:${layer.bg}; color:${layer.color}; border-color:${layer.border}">
+                  ${layer.short}
+                </span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 border border-slate-700/60">
+                  Est. ${e.year}
+                </span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-400">
+                  ${e.license}
+                </span>
+              </div>
+              <h2 class="text-xl font-bold text-white leading-tight">${e.name}</h2>
+              ${e.spec ? `<div class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-md">★ Spec: ${e.spec}</div>` : ''}
+            </div>
+            <button id="closeInspectorBtn" class="p-1.5 rounded-lg hover:bg-cosmos-800 text-slate-400 hover:text-white transition shrink-0" aria-label="Close Inspector">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- Essence & Description -->
+          <div class="rounded-xl bg-cosmos-900/80 border border-slate-800 p-3.5 space-y-2">
+            <p class="text-xs font-semibold text-cyan-200 leading-relaxed">${e.tagline}</p>
+            <p class="text-xs text-slate-300 leading-relaxed">${e.description}</p>
+            <div class="flex flex-wrap gap-1 pt-1">
+              ${e.phase.map(p => `<span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${p}</span>`).join('')}
+              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${e.maturity}</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex gap-2">
+            <button id="togglePinStackBtn" class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
+              inMyStack
+                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30'
+                : 'bg-cosmos-800 border-slate-700 text-slate-200 hover:border-emerald-400/50 hover:text-white'
+            }">
+              <span>${inMyStack ? '✓ Pinned in My Stack' : '+ Add to My Stack'}</span>
+            </button>
+            <button id="centerOnNodeBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-cosmos-800 hover:bg-cosmos-700 border border-slate-700 text-slate-200 transition" title="Center camera on this entity">
+              Focus
+            </button>
+          </div>
+
+          <!-- Dimensional Profile -->
+          <div class="space-y-2.5">
+            <h3 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">Dimensional Profile</h3>
+            <div class="rounded-xl bg-cosmos-900/60 border border-slate-800/90 p-3.5 space-y-2.5">
+              ${renderBar('Abstraction Level', e.dim.abstraction, '#8B5CF6')}
+              ${renderBar('Low-Level Control', e.dim.control, '#06B6D4')}
+              ${renderBar('Ecosystem Gravity', e.dim.scale, '#10B981')}
+              ${renderBar('Learning Curve', e.dim.learningCurve, '#F59E0B')}
+            </div>
+          </div>
+
+          <!-- Stacking & Core Standards Lineage -->
+          <div class="space-y-3.5">
+            <h3 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">Stacking & Standards Lineage</h3>
+
+            ${adj.implements.length > 0 ? `
+              <div>
+                <div class="text-[11px] font-medium text-amber-300 mb-1.5">Directly Implements Core Standards</div>
+                ${renderChipList(adj.implements, 'bg-amber-500/10 border-amber-500/35 text-amber-200', '—')}
+              </div>
+            ` : ''}
+
+            ${adj.stacksOn.length > 0 ? `
+              <div>
+                <div class="text-[11px] font-medium text-cyan-300 mb-1.5">Stacks On Top Of (Dependencies)</div>
+                ${renderChipList(adj.stacksOn, 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200', '—')}
+              </div>
+            ` : ''}
+
+            ${(adj.powers.length > 0 || adj.implementedBy.length > 0) ? `
+              <div>
+                <div class="text-[11px] font-medium text-violet-300 mb-1.5">Powers / Implemented By (Higher Layers)</div>
+                ${renderChipList([...adj.implementedBy, ...adj.powers], 'bg-violet-500/10 border-violet-500/30 text-violet-200', '—')}
+              </div>
+            ` : ''}
+
+            ${adj.pairsWith.length > 0 ? `
+              <div>
+                <div class="text-[11px] font-medium text-emerald-300 mb-1.5">Commonly Pairs With</div>
+                ${renderChipList(adj.pairsWith, 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200', '—')}
+              </div>
+            ` : ''}
+
+            ${adj.alternatives.length > 0 ? `
+              <div>
+                <div class="text-[11px] font-medium text-rose-300 mb-1.5">Notable Alternatives / Peers</div>
+                ${renderChipList(adj.alternatives, 'bg-rose-500/10 border-rose-500/30 text-rose-200', '—')}
+              </div>
+            ` : ''}
+
+            ${implicitStds.length > 0 ? `
+              <div class="rounded-xl bg-amber-500/5 border border-amber-500/20 p-3">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-400/90 mb-1.5">Full Transitive Standards Bedrock</div>
+                <p class="text-[11px] text-slate-400 mb-2">Tracing all dependencies downward reveals reliance on these open standards:</p>
+                ${renderChipList(implicitStds.map(s => s.id), 'bg-amber-500/10 border-amber-500/30 text-amber-200', 'None')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        // Bind Inspector listeners
+        document.getElementById('closeInspectorBtn').addEventListener('click', closeInspector);
+
+        document.getElementById('togglePinStackBtn').addEventListener('click', () => {
+          if (state.myStack.has(e.id)) {
+            state.myStack.delete(e.id);
+            showToast(`Removed ${e.name} from My Stack`);
+          } else {
+            state.myStack.add(e.id);
+            showToast(`Pinned ${e.name} to My Stack`, 'success');
+          }
+          updateMyStackBadge();
+          renderInspector();
+          renderMyStackDrawer();
+          refreshActiveView();
+        });
+
+        document.getElementById('centerOnNodeBtn').addEventListener('click', () => {
+          if (state.view !== 'universe') switchView('universe');
+          const p = nodePos[e.id];
+          camera.tx = -p.tx;
+          camera.ty = -p.ty;
+          camera.tzoom = 1.25;
+        });
+
+        container.querySelectorAll('[data-jump-id]').forEach(btn => {
+          btn.addEventListener('click', () => selectEntity(btn.dataset.jumpId));
+        });
+      }
+
+      // =========================================================================
+      // 11. MY STACK BUILDER DRAWER (COVERAGE + IMPLICIT STANDARDS + EXPORT)
+      // =========================================================================
+      function updateMyStackBadge() {
+        document.getElementById('myStackCount').textContent = String(state.myStack.size);
+      }
+
+      function renderMyStackDrawer() {
+        const body = document.getElementById('myStackBody');
+        const pinned = Array.from(state.myStack).map(id => ENTITY_MAP[id]).filter(Boolean);
+
+        if (pinned.length === 0) {
+          body.innerHTML = `
+            <div class="text-center py-10 px-4 space-y-2">
+              <div class="text-2xl">🧭</div>
+              <p class="text-sm font-semibold text-white">Your custom stack is empty</p>
+              <p class="text-xs text-slate-400">Click any entity in the universe and press <strong>+ Add to My Stack</strong>, or load one of the Guided Paths to experiment.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const implicitStandards = getImplicitStandards(state.myStack);
+
+        // Layer Coverage Checklist (L6 down to L1)
+        const coverageHtml = LAYERS.slice().reverse().map(l => {
+          const items = pinned.filter(p => p.layer === l.id);
+          return `
+            <div class="rounded-xl border border-slate-800 bg-cosmos-900/70 p-2.5">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-semibold flex items-center gap-1.5" style="color:${l.color}">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:${l.color}"></span>
+                  ${l.name}
+                </span>
+                <span class="text-[10px] font-mono ${items.length ? 'text-emerald-400' : 'text-slate-600'}">${items.length ? `${items.length} selected` : '—'}</span>
+              </div>
+              ${items.length ? `
+                <div class="flex flex-wrap gap-1.5">
+                  ${items.map(item => `
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cosmos-800 border border-slate-700 text-[11px] text-slate-100">
+                      <button data-stack-jump="${item.id}" class="hover:text-cyan-300 transition">${item.name}</button>
+                      <button data-stack-remove="${item.id}" class="text-slate-500 hover:text-rose-400 ml-0.5" title="Remove">&times;</button>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : `<div class="text-[10px] text-slate-500 italic">No explicit choice pinned at this layer</div>`}
+            </div>
+          `;
+        }).join('');
+
+        // Implicit Standards Bedrock
+        const stdHtml = implicitStandards.length > 0 ? `
+          <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <h3 class="text-[11px] font-mono font-semibold uppercase text-amber-300">Implicit Standards Reliance (${implicitStandards.length})</h3>
+            </div>
+            <p class="text-[11px] text-slate-400 mb-2">Even if not pinned directly, your chosen tools rely transitively on these Core Named Standards:</p>
+            <div class="flex flex-wrap gap-1.5">
+              ${implicitStandards.map(s => `
+                <button data-stack-jump="${s.id}" class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[10px] font-mono hover:bg-amber-500/25 transition">
+                  ${s.name}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        body.innerHTML = stdHtml + `<div class="space-y-2">${coverageHtml}</div>`;
+
+        body.querySelectorAll('[data-stack-jump]').forEach(btn => {
+          btn.addEventListener('click', () => selectEntity(btn.dataset.stackJump));
+        });
+        body.querySelectorAll('[data-stack-remove]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.myStack.delete(btn.dataset.stackRemove);
+            updateMyStackBadge();
+            renderMyStackDrawer();
+            refreshActiveView();
+          });
+        });
+      }
+
+      // Copy custom stack summary as clean Markdown using execCommand fallback
+      function copyMyStackMarkdown() {
+        const pinned = Array.from(state.myStack).map(id => ENTITY_MAP[id]).filter(Boolean);
+        if (pinned.length === 0) {
+          showToast('Pin at least one entity before exporting.', 'warn');
+          return;
+        }
+        const stds = getImplicitStandards(state.myStack);
+        let md = `# Architecture Stack Blueprint\n\n`;
+        LAYERS.slice().reverse().forEach(l => {
+          const items = pinned.filter(p => p.layer === l.id);
+          if (items.length) {
+            md += `## ${l.name}\n`;
+            items.forEach(i => { md += `- **${i.name}** (${i.year}) — ${i.tagline}\n`; });
+            md += `\n`;
+          }
+        });
+        if (stds.length) {
+          md += `## Underlying Core Named Standards\n`;
+          stds.forEach(s => { md += `- **${s.name}** (${s.spec || 'Standard'})\n`; });
+        }
+
+        const ta = document.createElement('textarea');
+        ta.value = md;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Stack architecture copied as Markdown!', 'success');
+        } catch (err) {
+          showToast('Could not copy automatically.', 'warn');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // =========================================================================
+      // 12. LEFT SIDEBAR CONTROLS & PATH SELECTION
+      // =========================================================================
+      function renderSidebarControls() {
+        // Guided Paths
+        const pathsEl = document.getElementById('pathsList');
+        pathsEl.innerHTML = PATHS.map(p => {
+          const active = state.activePathId === p.id;
+          return `
+            <button data-path-id="${p.id}" class="w-full text-left p-2.5 rounded-xl border transition group ${
+              active
+                ? 'bg-cyan-500/15 border-cyan-400/50 shadow-lg shadow-cyan-950/30'
+                : 'bg-cosmos-900/60 border-slate-800 hover:border-slate-600/80 hover:bg-cosmos-800/60'
+            }">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-xs font-semibold ${active ? 'text-white' : 'text-slate-200 group-hover:text-white'} flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${p.color}"></span>
+                  ${p.name}
+                </span>
+                <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 shrink-0">${p.badge}</span>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1 line-clamp-2 leading-snug">${p.description}</p>
+            </button>
+          `;
+        }).join('');
+
+        pathsEl.querySelectorAll('[data-path-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const pid = btn.dataset.pathId;
+            state.spotlightMyStack = false;
+            if (state.activePathId === pid) {
+              setActivePath(null);
+            } else {
+              setActivePath(pid);
+            }
+          });
+        });
+
+        // Layer Filters
+        const layerEl = document.getElementById('layerFilters');
+        layerEl.innerHTML = LAYERS.slice().reverse().map(l => {
+          const active = state.activeLayers.has(l.id);
+          const count = ENTITIES.filter(e => e.layer === l.id).length;
+          return `
+            <button data-layer-id="${l.id}" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs transition ${
+              active ? 'bg-cosmos-900/90 text-slate-100' : 'bg-cosmos-950/40 border-slate-800/60 text-slate-500 opacity-60 hover:opacity-90'
+            }" style="border-color:${active ? l.border : 'rgba(30,41,59,0.7)'}">
+              <span class="flex items-center gap-2 truncate">
+                <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${l.color}; opacity:${active ? 1 : 0.35}"></span>
+                <span class="truncate">${l.name}</span>
+              </span>
+              <span class="text-[10px] font-mono text-slate-400 ml-1">${count}</span>
+            </button>
+          `;
+        }).join('');
+
+        layerEl.querySelectorAll('[data-layer-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const lid = Number(btn.dataset.layerId);
+            if (state.activeLayers.has(lid)) {
+              if (state.activeLayers.size > 1) state.activeLayers.delete(lid);
+              else {
+                // Clicking last remaining active layer restores all
+                LAYERS.forEach(l => state.activeLayers.add(l.id));
+              }
+            } else {
+              state.activeLayers.add(lid);
+            }
+            renderSidebarControls();
+            refreshActiveView();
+          });
+        });
+      }
+
+      function setActivePath(pathId) {
+        state.activePathId = pathId;
+        const banner = document.getElementById('activePathBanner');
+        const clearBtn = document.getElementById('clearPathBtn');
+
+        if (pathId) {
+          const path = PATHS.find(p => p.id === pathId);
+          // Ensure all layers are enabled when exploring a full path
+          LAYERS.forEach(l => state.activeLayers.add(l.id));
+          state.activePhases.clear();
+          state.activeMaturities.clear();
+          syncFilterButtonStyles();
+
+          document.getElementById('bannerPathTitle').textContent = path.name;
+          document.getElementById('bannerPathCount').textContent = `${path.nodes.length} entities`;
+          document.getElementById('bannerPathDesc').textContent = path.description;
+          banner.classList.remove('hidden');
+          clearBtn.classList.remove('hidden');
+          resetCameraToFit();
+        } else {
+          banner.classList.add('hidden');
+          clearBtn.classList.add('hidden');
+        }
+        renderSidebarControls();
+        refreshActiveView();
+      }
+
+      function syncFilterButtonStyles() {
+        document.querySelectorAll('.phase-btn').forEach(btn => {
+          const active = state.activePhases.has(btn.dataset.phase);
+          btn.classList.toggle('bg-cyan-500/20', active);
+          btn.classList.toggle('border-cyan-400/50', active);
+          btn.classList.toggle('text-cyan-100', active);
+          btn.classList.toggle('bg-cosmos-900/60', !active);
+          btn.classList.toggle('border-slate-700/50', !active);
+          btn.classList.toggle('text-slate-300', !active);
+        });
+        document.querySelectorAll('.maturity-btn').forEach(btn => {
+          const active = state.activeMaturities.has(btn.dataset.maturity);
+          btn.classList.toggle('bg-amber-500/20', active);
+          btn.classList.toggle('border-amber-400/50', active);
+          btn.classList.toggle('text-amber-100', active);
+          btn.classList.toggle('bg-cosmos-900/60', !active);
+          btn.classList.toggle('border-slate-700/50', !active);
+          btn.classList.toggle('text-slate-300', !active);
+        });
+      }
+
+      function switchView(newView) {
+        state.view = newView;
+        ['universe', 'stack', 'matrix'].forEach(v => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== newView);
+        });
+        document.getElementById('layoutControlsSection').classList.toggle('hidden', newView !== 'universe');
+
+        document.querySelectorAll('.view-tab').forEach(btn => {
+          const active = btn.dataset.view === newView;
+          btn.classList.toggle('bg-cyan-500/20', active);
+          btn.classList.toggle('text-cyan-200', active);
+          btn.classList.toggle('border-cyan-400/30', active);
+          btn.classList.toggle('text-slate-400', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
+
+        if (newView === 'universe') {
+          resizeCanvas();
+        }
+        refreshActiveView();
+      }
+
+      function refreshActiveView() {
+        const visibleCount = ENTITIES.filter(matchesFilters).length;
+        document.getElementById('visibleCountLabel').textContent = `${visibleCount} / ${ENTITIES.length} entities`;
+
+        if (state.view === 'stack') renderStackView();
+        else if (state.view === 'matrix') renderMatrixView();
+      }
+
+      // =========================================================================
+      // 13. GLOBAL EVENT WIRING & BOOTSTRAP
+      // =========================================================================
+      function initEvents() {
+        // View switcher tabs
+        document.querySelectorAll('.view-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchView(btn.dataset.view));
+        });
+
+        // Layout switcher buttons
+        document.querySelectorAll('.layout-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.layout = btn.dataset.layout;
+            document.querySelectorAll('.layout-btn').forEach(b => {
+              const active = b.dataset.layout === state.layout;
+              b.classList.toggle('bg-violet-500/20', active);
+              b.classList.toggle('border-violet-400/40', active);
+              b.classList.toggle('text-violet-200', active);
+              b.classList.toggle('bg-cosmos-900/60', !active);
+              b.classList.toggle('border-slate-700/50', !active);
+              b.classList.toggle('text-slate-400', !active);
+            });
+            computeLayoutTargets();
+            resetCameraToFit();
+          });
+        });
+
+        // Search inputs (Desktop + Mobile)
+        const searchInput = document.getElementById('searchInput');
+        const mobileSearch = document.getElementById('mobileSearchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+        function handleSearch(val) {
+          state.search = val;
+          searchInput.value = val;
+          mobileSearch.value = val;
+          clearSearchBtn.classList.toggle('hidden', !val);
+          refreshActiveView();
+        }
+        searchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+        mobileSearch.addEventListener('input', (e) => handleSearch(e.target.value));
+        clearSearchBtn.addEventListener('click', () => handleSearch(''));
+
+        // Keyboard shortcut '/' for search & 'Escape' to close panels
+        window.addEventListener('keydown', (e) => {
+          if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== mobileSearch) {
+            e.preventDefault();
+            searchInput.focus();
+          } else if (e.key === 'Escape') {
+            closeInspector();
+            document.getElementById('myStackDrawer').classList.add('translate-x-full');
+          }
+        });
+
+        // Phase & Maturity filters
+        document.querySelectorAll('.phase-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = btn.dataset.phase;
+            if (state.activePhases.has(p)) state.activePhases.delete(p);
+            else state.activePhases.add(p);
+            syncFilterButtonStyles();
+            refreshActiveView();
+          });
+        });
+
+        document.querySelectorAll('.maturity-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const m = btn.dataset.maturity;
+            if (state.activeMaturities.has(m)) state.activeMaturities.delete(m);
+            else state.activeMaturities.add(m);
+            syncFilterButtonStyles();
+            refreshActiveView();
+          });
+        });
+
+        // Reset all filters
+        document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+          LAYERS.forEach(l => state.activeLayers.add(l.id));
+          state.activePhases.clear();
+          state.activeMaturities.clear();
+          state.spotlightMyStack = false;
+          handleSearch('');
+          syncFilterButtonStyles();
+          renderSidebarControls();
+          refreshActiveView();
+          showToast('All filters reset');
+        });
+
+        // Edge toggles
+        document.getElementById('edgeToggleImplements').addEventListener('change', (e) => { state.showEdges.implements = e.target.checked; });
+        document.getElementById('edgeToggleStacks').addEventListener('change', (e) => { state.showEdges.stacks_on = e.target.checked; });
+        document.getElementById('edgeTogglePairs').addEventListener('change', (e) => { state.showEdges.pairs_with = e.target.checked; });
+        document.getElementById('edgeToggleAlts').addEventListener('change', (e) => { state.showEdges.alternative_to = e.target.checked; });
+
+        // Path banner buttons
+        document.getElementById('clearPathBtn').addEventListener('click', () => setActivePath(null));
+        document.getElementById('dismissPathBtn').addEventListener('click', () => setActivePath(null));
+        document.getElementById('adoptPathBtn').addEventListener('click', () => {
+          const path = PATHS.find(p => p.id === state.activePathId);
+          if (!path) return;
+          state.myStack = new Set(path.nodes);
+          updateMyStackBadge();
+          renderMyStackDrawer();
+          document.getElementById('myStackDrawer').classList.remove('translate-x-full');
+          document.getElementById('inspectorDrawer').classList.add('translate-x-full');
+          showToast(`Loaded "${path.name}" into My Stack`, 'success');
+        });
+
+        // Zoom controls
+        document.getElementById('zoomInBtn').addEventListener('click', () => { camera.tzoom = Math.min(2.5, camera.tzoom * 1.25); });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => { camera.tzoom = Math.max(0.35, camera.tzoom * 0.8); });
+        document.getElementById('zoomResetBtn').addEventListener('click', resetCameraToFit);
+
+        // Matrix axis selectors
+        document.getElementById('matrixXSelect').addEventListener('change', (e) => { state.matrixX = e.target.value; renderMatrixView(); });
+        document.getElementById('matrixYSelect').addEventListener('change', (e) => { state.matrixY = e.target.value; renderMatrixView(); });
+
+        // My Stack Drawer Controls
+        document.getElementById('openStackDrawerBtn').addEventListener('click', () => {
+          renderMyStackDrawer();
+          document.getElementById('myStackDrawer').classList.toggle('translate-x-full');
+          document.getElementById('inspectorDrawer').classList.add('translate-x-full');
+        });
+        document.getElementById('closeStackDrawerBtn').addEventListener('click', () => {
+          document.getElementById('myStackDrawer').classList.add('translate-x-full');
+        });
+        document.getElementById('highlightMyStackBtn').addEventListener('click', () => {
+          if (state.myStack.size === 0) {
+            showToast('Add entities to My Stack first.', 'warn');
+            return;
+          }
+          setActivePath(null);
+          state.spotlightMyStack = !state.spotlightMyStack;
+          document.getElementById('myStackDrawer').classList.add('translate-x-full');
+          refreshActiveView();
+          showToast(state.spotlightMyStack ? 'Spotlighting My Stack & its Core Standards' : 'Cleared My Stack spotlight', 'info');
+        });
+        document.getElementById('copyStackMdBtn').addEventListener('click', copyMyStackMarkdown);
+        document.getElementById('clearMyStackBtn').addEventListener('click', () => {
+          state.myStack.clear();
+          state.spotlightMyStack = false;
+          updateMyStackBadge();
+          renderMyStackDrawer();
+          refreshActiveView();
+          showToast('Cleared My Stack');
+        });
+
+        // Mobile Sidebar drawer toggle
+        const sidebar = document.getElementById('leftSidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        function toggleMobileSidebar(forceClose = false) {
+          const isOpen = !sidebar.classList.contains('-translate-x-full');
+          if (isOpen || forceClose) {
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+          } else {
+            sidebar.classList.remove('-translate-x-full');
+            backdrop.classList.remove('hidden');
+          }
+        }
+        document.getElementById('mobileSidebarBtn').addEventListener('click', () => toggleMobileSidebar(false));
+        backdrop.addEventListener('click', () => toggleMobileSidebar(true));
+
+        // Responsive Canvas Resize Observer
+        window.addEventListener('resize', () => {
+          resizeCanvas();
+          if (state.view === 'universe') resetCameraToFit();
+        });
+      }
+
+      // Initialize app on window load
+      window.onload = function () {
+        try {
+          resizeCanvas();
+          computeLayoutTargets();
+          // Snap initial positions immediately so there's no jarring jump from (0,0)
+          ENTITIES.forEach(e => {
+            nodePos[e.id].x = nodePos[e.id].tx;
+            nodePos[e.id].y = nodePos[e.id].ty;
+          });
+          resetCameraToFit();
+          camera.x = camera.tx;
+          camera.y = camera.ty;
+          camera.zoom = camera.tzoom;
+
+          renderSidebarControls();
+          updateMyStackBadge();
+          renderMyStackDrawer();
+          initEvents();
+          refreshActiveView();
+          requestAnimationFrame(renderUniverse);
+        } catch (err) {
+          console.error('DevCosmos initialization error:', err);
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

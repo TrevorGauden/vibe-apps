@@ -1,0 +1,3227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jim's Stairs — 3D Replacement Design, Plans &amp; Cost Estimate</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    /* Responsive 3D Canvas Container */
+    #viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      touch-action: none;
+      user-select: none;
+    }
+    @media (min-width: 1024px) {
+      #viewport-wrap {
+        height: calc(100vh - 340px);
+        min-height: 390px;
+        max-height: 590px;
+      }
+    }
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #three-canvas:active {
+      cursor: grabbing;
+    }
+    /* Projected 3D Dimension Labels */
+    .dim-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 10;
+      transition: opacity 0.15s ease;
+    }
+    /* Custom Range Sliders */
+    input[type="range"] {
+      accent-color: #0284c7;
+    }
+    #anim-scrubber {
+      accent-color: #38bdf8;
+    }
+    /* Blueprint Grid Background */
+    .blueprint-bg {
+      background-color: #0f172a;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    /* Print Friendly Styles */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      #viewport-wrap {
+        height: 340px !important;
+      }
+      .lg\:sticky {
+        position: static !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <!-- Toast Notification (replaces alert) -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-4 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white opacity-0 shadow-xl transition-all duration-200"></div>
+
+  <!-- Main Responsive Split-Screen Container -->
+  <div class="mx-auto max-w-[1620px] space-y-4 px-3 py-4 sm:px-5">
+
+    <!-- Compact Page Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <div class="space-y-0.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+            Jim's Stairs — 3D Construction Plans &amp; Estimate
+          </h1>
+          <span id="header-code-badge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+            IRC 2021 Compliant
+          </span>
+        </div>
+        <p class="text-xs text-slate-500">
+          Calibrated to site photos: 9'-8" rise (16 risers / 15 treads @ 33.4°), 58"&times;44" landing &bull; Engineered DTT2Z guardrail &bull; Instructional 8-phase build
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <button id="btn-copy-bom" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+          Copy Plans &amp; BOM
+        </button>
+        <button id="btn-print" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition">
+          Print Construction Plans
+        </button>
+      </div>
+    </header>
+
+    <!-- Two-Column Workspace: Left = Sticky 3D Model + Animation Scrubber, Right = Options + BOM + Blueprints -->
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+
+      <!-- LEFT COLUMN: Sticky 3D Viewport, Construction Sequence Scrubber & Live Cost Strip -->
+      <div class="space-y-3 lg:sticky lg:top-4 lg:col-span-7">
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-md">
+          <!-- Viewport Top Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/90 px-3 py-2 no-print">
+            <!-- Camera Presets -->
+            <div class="flex flex-wrap items-center gap-1 text-[11px]">
+              <button data-cam="iso" class="cam-btn rounded-lg bg-sky-600 px-2 py-1 font-medium text-white transition">Photo</button>
+              <button data-cam="side" class="cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">Side</button>
+              <button data-cam="front" class="cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">Front</button>
+              <button data-cam="top" class="cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">Top</button>
+              <button data-cam="under" class="cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">Under</button>
+              <button data-cam="attach" class="cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">Ledger</button>
+              <button data-cam="railjoint" class="cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">Rail Joint</button>
+            </div>
+
+            <!-- View Mode Toggles -->
+            <div class="flex flex-wrap items-center gap-1 text-[11px]">
+              <button id="toggle-dims" type="button" class="rounded-lg bg-sky-600/90 px-2 py-1 font-medium text-white hover:bg-sky-500 transition">
+                Dims: ON
+              </button>
+              <button id="toggle-xray" type="button" class="rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">
+                X-Ray: OFF
+              </button>
+              <button id="toggle-house" type="button" class="rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition">
+                House: ON
+              </button>
+              <button id="toggle-wall-photo" type="button" class="rounded-lg bg-emerald-600 px-2 py-1 font-medium text-white hover:bg-emerald-500 transition">
+                Wall Photo: ON
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive 3D Canvas & Projected Dimension Overlay -->
+          <div id="viewport-wrap" class="relative w-full overflow-hidden bg-slate-900">
+            <canvas id="three-canvas"></canvas>
+            <div id="dim-overlay" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+            <!-- Reused vs. New Legend (shown in Cheapest Reuse mode) -->
+            <div id="reuse-legend" class="pointer-events-none absolute left-3 top-3 hidden rounded-xl border border-slate-700/80 bg-slate-950/85 px-2.5 py-1.5 text-[10.5px] text-slate-200 backdrop-blur-xs">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-xs bg-slate-400"></span>Existing Kept ($0)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-xs bg-amber-500"></span>New PT Lumber</span>
+              </div>
+            </div>
+
+            <!-- Controls Hint -->
+            <div class="pointer-events-none absolute bottom-2.5 left-3 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-300 backdrop-blur-xs no-print">
+              Drag: Orbit &bull; Right-Drag / Shift+Drag: Pan &bull; Scroll / Pinch: Zoom
+            </div>
+
+            <!-- WebGL Fallback Notice -->
+            <div id="webgl-error" class="hidden absolute inset-0 flex items-center justify-center bg-slate-900/95 p-6 text-center text-xs text-slate-300"></div>
+          </div>
+
+          <!-- Scrubbable 8-Phase Instructional Construction Animation Bar -->
+          <div class="border-t border-slate-800 bg-slate-950 px-3 py-2.5 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="anim-play" type="button" class="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500 transition">
+                  <span id="anim-play-icon">&#9654;</span>
+                  <span id="anim-play-label">Replay</span>
+                </button>
+                <button id="anim-prev" type="button" title="Previous Build Phase" class="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 transition">&#9664;</button>
+                <button id="anim-next" type="button" title="Next Build Phase" class="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 transition">&#9654;</button>
+                <button id="anim-reset-end" type="button" class="rounded-lg bg-slate-800 px-2 py-1 text-[10.5px] font-medium text-slate-300 hover:bg-slate-700 transition">100%</button>
+                <button id="anim-autocam" type="button" class="rounded-lg bg-emerald-700/80 px-2 py-1 text-[10.5px] font-medium text-emerald-100 hover:bg-emerald-600 transition" title="Automatically pan camera to highlight each build phase during playback">
+                  Auto-Cam: ON
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="anim-phase-badge" class="rounded-md bg-sky-950/90 border border-sky-700/60 px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-sky-300">
+                  Phase 8/8 &bull; 1.5" Grip Rail
+                </span>
+                <span id="anim-pct" class="font-mono-tech text-[11px] font-bold text-slate-200 w-9 text-right">100%</span>
+              </div>
+            </div>
+
+            <!-- Scrubber + Quick Phase Jump Pills -->
+            <div class="mt-2 flex items-center gap-2">
+              <input id="anim-scrubber" type="range" min="0" max="100" step="0.5" value="100" class="w-full cursor-pointer h-1.5 rounded-lg bg-slate-800" />
+            </div>
+            <div id="phase-jump-bar" class="mt-2 grid grid-cols-4 gap-1 sm:grid-cols-8">
+              <button data-phase="1" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">1. Piers</button>
+              <button data-phase="2" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">2. Ledger</button>
+              <button data-phase="3" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">3. Landing</button>
+              <button data-phase="4" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">4. Stringers</button>
+              <button data-phase="5" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">5. Risers</button>
+              <button data-phase="6" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">6. Treads</button>
+              <button data-phase="7" type="button" class="phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-300 hover:bg-slate-700 transition">7. Rail+DTT</button>
+              <button data-phase="8" type="button" class="phase-pill rounded bg-sky-700 px-1.5 py-0.5 text-[9.5px] font-semibold text-white transition">8. Grip</button>
+            </div>
+
+            <!-- Detailed Instructional Carpenter Card for Active Phase -->
+            <div class="mt-2.5 rounded-xl border border-slate-800 bg-slate-900/90 p-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <p id="anim-step-title" class="text-[11px] font-bold text-sky-300">Step 8: Continuous 1.5" Graspable Handrail &amp; Final Inspection</p>
+                <span id="anim-step-check" class="rounded bg-emerald-950/90 border border-emerald-700/50 px-1.5 py-0.5 font-mono-tech text-[9.5px] text-emerald-300">IRC R311.7.8 • 34"–38" H</span>
+              </div>
+              <ul id="anim-step-bullets" class="mt-1.5 space-y-1 text-[10.5px] leading-snug text-slate-300 list-disc pl-4">
+                <li>Mount continuous 1.5" round rail 35" above tread nosings along the inside of the outer guardrail posts.</li>
+              </ul>
+              <p id="anim-step-hardware" class="mt-1.5 border-t border-slate-800 pt-1.5 font-mono-tech text-[9.5px] text-amber-300/90">
+                Fasteners: 1.5" brackets @ 4'–5' O.C. + 90° code-compliant wall/post returns
+              </p>
+            </div>
+          </div>
+
+          <!-- Quick Geometry KPI Strip -->
+          <div class="grid grid-cols-3 gap-px border-t border-slate-800 bg-slate-800 sm:grid-cols-6">
+            <div class="bg-slate-950 px-2.5 py-2">
+              <p class="text-[10px] font-medium text-slate-400">Total Rise</p>
+              <p id="kpi-rise" class="mt-0.5 text-xs font-bold text-white">9' 8"</p>
+            </div>
+            <div class="bg-slate-950 px-2.5 py-2">
+              <p class="text-[10px] font-medium text-slate-400">Risers</p>
+              <p id="kpi-risers" class="mt-0.5 text-xs font-bold text-white">16 @ 7.25"</p>
+            </div>
+            <div class="bg-slate-950 px-2.5 py-2">
+              <p class="text-[10px] font-medium text-slate-400">Treads / Run</p>
+              <p id="kpi-run" class="mt-0.5 text-xs font-bold text-white">15 (13' 9")</p>
+            </div>
+            <div class="bg-slate-950 px-2.5 py-2">
+              <p class="text-[10px] font-medium text-slate-400">Fixed Landing</p>
+              <p id="kpi-landing" class="mt-0.5 text-xs font-bold text-sky-300">58"&times;44"</p>
+            </div>
+            <div class="bg-slate-950 px-2.5 py-2">
+              <p class="text-[10px] font-medium text-slate-400">Stringers</p>
+              <p id="kpi-stringers" class="mt-0.5 text-xs font-bold text-white">4&times; 2&times;12 (14.2")</p>
+            </div>
+            <div class="bg-slate-950 px-2.5 py-2">
+              <p class="text-[10px] font-medium text-slate-400">DIY Materials</p>
+              <p id="kpi-cost" class="mt-0.5 text-xs font-bold text-emerald-400">$0</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Persistent Live Cost & Savings Bar Directly Under 3D Canvas -->
+        <div class="grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-3">
+          <div class="flex flex-col justify-center rounded-xl bg-emerald-50/80 px-3 py-2 border border-emerald-200/80">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">DIY Materials (Waste + Tax)</span>
+            <span id="live-diy-total" class="text-xl font-extrabold text-emerald-900">$0</span>
+          </div>
+          <div class="flex flex-col justify-center rounded-xl bg-sky-50/80 px-3 py-2 border border-sky-200/80">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-800">Est. Contractor Turnkey</span>
+            <span id="live-pro-range" class="text-base font-extrabold text-sky-900">$0 – $0</span>
+          </div>
+          <div class="flex flex-col justify-center rounded-xl bg-slate-50 px-3 py-2 border border-slate-200">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">vs. Standard PT Rebuild</span>
+            <span id="live-savings-badge" class="text-sm font-bold text-slate-800">Baseline Build</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Options, Live Materials List, Real Construction Plans & House Attachment -->
+      <div class="space-y-4 lg:col-span-5">
+
+        <!-- 1. Design Options & Field Measurements -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Design Options &amp; Field Measurements</h2>
+              <p class="text-[11px] text-slate-500">Model, blueprint, cut sheet &amp; estimate follow every selection.</p>
+            </div>
+            <button id="btn-reset" type="button" class="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 transition no-print">
+              Reset
+            </button>
+          </div>
+
+          <!-- Build Specification Tier -->
+          <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p class="text-[11px] font-semibold text-slate-800">Build Specification Tier</p>
+            <div class="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-slate-200 p-0.5 text-[11px] font-semibold">
+              <button id="spec-standard" type="button" class="rounded-md bg-white px-2 py-1.5 text-slate-900 shadow-xs transition">
+                Standard
+              </button>
+              <button id="spec-minimal" type="button" class="rounded-md px-2 py-1.5 text-slate-600 hover:text-slate-900 transition">
+                Minimal IRC
+              </button>
+              <button id="spec-cheapest" type="button" class="rounded-md px-2 py-1.5 text-slate-600 hover:text-slate-900 transition">
+                Cheapest (Reuse)
+              </button>
+            </div>
+            <p id="spec-mode-note" class="mt-2 text-[10.5px] leading-snug text-slate-600">
+              Standard full replacement: new 58"&times;44" landing, 18" piers, 6&times;6 posts, closed risers &amp; engineered DTT2Z outer rail.
+            </p>
+            <div id="cheapest-options-box" class="mt-2 hidden rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-2">
+              <label class="flex cursor-pointer items-start gap-2 text-[11px] text-emerald-950">
+                <input id="input-reuse-stringers" type="checkbox" class="mt-0.5 rounded border-emerald-400 accent-emerald-600" />
+                <span><strong>Also keep existing 3 stringers (re-tread only)</strong> — only if screwdriver probe confirms solid wood at bottom pad.</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Fixed Door/Rise/Landing Notice + Material Selector -->
+          <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <!-- Fixed Door, Rise & Landing Footprint (Locked) -->
+            <div class="rounded-xl border border-sky-200 bg-sky-50/60 p-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-sky-900">Door, Rise &amp; Landing</span>
+                <span class="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-800">Photo-Calibrated</span>
+              </div>
+              <p class="mt-1 font-mono-tech text-xs font-bold text-slate-900">
+                <span id="val-rise">116" (9' 8")</span> Rise &bull; 58"&times;44"
+              </p>
+              <p class="mt-0.5 text-[10px] text-slate-600">16 risers @ 7.25" &bull; 15 treads @ 11.0" (33.4° pitch) matching photos.</p>
+            </div>
+
+            <!-- Material Selector -->
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <label for="input-material" class="block text-[11px] font-semibold text-slate-700">Treads / Decking</label>
+              <select id="input-material" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 focus:border-sky-500 focus:outline-none">
+                <option value="pt" selected>PT #1 Pine (2&times;6 — Default)</option>
+                <option value="cedar">Western Red Cedar (5/4&times;6)</option>
+                <option value="composite">Charcoal Composite (1&times;5.5)</option>
+              </select>
+              <p id="material-note" class="mt-1 text-[9.5px] leading-tight text-slate-500">2&times;6 PT spans up to 24" O.C. (3 stringers legal).</p>
+            </div>
+          </div>
+
+          <!-- Side Wall Texture Mode (3D Siding vs. Clean Stairs-Removed Photo) -->
+          <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-semibold text-slate-800">Building Side Wall Texture</p>
+                <p id="wall-photo-status" class="text-[10px] text-slate-500">Orthographic clean wall texture active (20.2'&times;18.0')</p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-medium">
+                <button id="wall-tex-3d" type="button" class="rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition">3D Siding</button>
+                <button id="wall-tex-photo" type="button" class="rounded-md bg-emerald-600 px-2.5 py-1 text-white shadow-xs transition">Photo Wall</button>
+              </div>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
+              <span class="text-[10px] text-slate-500">Load your flat cleaned elevation JPG (maps 1:1 edge-to-edge):</span>
+              <div class="flex items-center gap-1.5">
+                <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[10.5px] font-semibold text-slate-700 hover:bg-slate-100 transition">
+                  Load Clean Photo
+                  <input id="input-wall-photo" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="btn-clear-photo" type="button" class="hidden rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-medium text-slate-600 hover:bg-slate-100 transition">
+                  Built-in
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stringer Count Selector -->
+          <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-semibold text-slate-800">Stringer Count (2&times;12 PT)</p>
+                <p id="stringer-oc-note" class="text-[10px] text-slate-500">4 stringers = 14.2" O.C.</p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-medium">
+                <button id="str-auto" type="button" class="rounded-md bg-white px-2.5 py-1 text-slate-900 shadow-xs transition">Auto</button>
+                <button id="str-3" type="button" class="rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition">3</button>
+                <button id="str-4" type="button" class="rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition">4</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guardrail & Handrail Options -->
+          <div class="mt-3 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-slate-800">Outer Guardrail</span>
+              <span class="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                Required &amp; Included (36" H)
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+              <span class="text-[11px] font-semibold text-slate-800">1.5" Grip Handrail</span>
+              <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-medium">
+                <button id="rail-outer" type="button" class="rounded-md bg-white px-2 py-1 text-slate-900 shadow-xs transition">
+                  Outer Side
+                </button>
+                <button id="rail-wall" type="button" class="rounded-md px-2 py-1 text-slate-600 hover:text-slate-900 transition">
+                  House Wall
+                </button>
+                <button id="rail-none" type="button" class="rounded-md px-2 py-1 text-slate-600 hover:text-slate-900 transition">
+                  None
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live IRC Warning Box -->
+          <div id="code-warning-box" class="mt-3 hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-900"></div>
+        </section>
+
+        <!-- 2. Itemized Materials List & Cost Estimate -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Itemized Materials &amp; Cost (Dallas, TX)</h2>
+              <p class="text-[11px] text-slate-500">Updates live with every option above.</p>
+            </div>
+            <span id="bom-tier-pill" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+              Standard &bull; PT Pine
+            </span>
+          </div>
+
+          <!-- Reused Components Banner -->
+          <div id="reused-banner" class="mt-3 hidden rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-[11px] text-slate-700"></div>
+
+          <!-- Compact BOM Table -->
+          <div class="mt-3 overflow-hidden rounded-xl border border-slate-100">
+            <table class="w-full border-collapse text-left text-[11px]">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th class="px-2.5 py-2">Material / Component</th>
+                  <th class="px-2 py-2 text-right">Qty</th>
+                  <th class="px-2.5 py-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody id="bom-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+            </table>
+          </div>
+
+          <!-- Subtotal, Waste, Tax & Totals -->
+          <div class="mt-3 space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div class="flex justify-between text-slate-600">
+              <span>Materials Subtotal</span>
+              <span id="est-subtotal" class="font-semibold text-slate-800">$0</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>10% Cut Waste &amp; Misc. Hardware</span>
+              <span id="est-waste" class="font-semibold text-slate-800">$0</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Est. TX Sales Tax (8.25%)</span>
+              <span id="est-tax" class="font-semibold text-slate-800">$0</span>
+            </div>
+            <div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-emerald-900">
+              <span>DIY Materials Total</span>
+              <span id="est-diy-total">$0</span>
+            </div>
+            <div class="flex justify-between text-[11px] font-semibold text-sky-900">
+              <span>Est. Dallas Contractor Turnkey (Labor + Materials)</span>
+              <span id="est-pro-range">$0 – $0</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Real Construction Plans (Live 2D Blueprints + Lumber Cut Sheet) -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Real Construction Plans &amp; Cut Sheet</h2>
+              <p class="text-[11px] text-slate-500">Auto-generated drawings &amp; lumber cuts locked to selected options.</p>
+            </div>
+            <div class="inline-flex rounded-lg bg-slate-200 p-0.5 text-[11px] font-medium no-print">
+              <button id="bp-tab-elev" type="button" class="rounded-md bg-white px-2.5 py-1 text-slate-900 shadow-xs transition">Elevation</button>
+              <button id="bp-tab-plan" type="button" class="rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition">Framing Plan</button>
+            </div>
+          </div>
+
+          <!-- Live 2D Blueprint SVG -->
+          <div class="mt-3 overflow-hidden rounded-xl border border-slate-800 blueprint-bg p-2">
+            <svg id="blueprint-svg" viewBox="0 0 640 330" class="h-auto w-full"></svg>
+          </div>
+
+          <!-- Exact Lumber Cut Sheet -->
+          <div class="mt-3">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <h3 class="text-xs font-bold text-slate-800">Exact Lumber Cut Sheet</h3>
+              <span id="cut-angle-badge" class="rounded-md bg-slate-100 px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-slate-700">
+                Plumb 33.4° &bull; Seat 56.6° &bull; Throat 5.20"
+              </span>
+            </div>
+            <div class="mt-2 overflow-hidden rounded-xl border border-slate-100">
+              <table class="w-full border-collapse text-left text-[11px]">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="px-2.5 py-1.5">Member</th>
+                    <th class="px-2 py-1.5">Stock</th>
+                    <th class="px-2 py-1.5 text-right">Qty</th>
+                    <th class="px-2.5 py-1.5 text-right">Cut Spec / Angle</th>
+                  </tr>
+                </thead>
+                <tbody id="cutsheet-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Engineered Guardrail Attachment & Structural Load Analysis -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Engineered Guardrail Attachment (IRC R301.5 / DCA6)</h2>
+              <p class="text-[11px] text-slate-500">Why reduced horizontal ties fail &mdash; and how this rail holds 200 lb.</p>
+            </div>
+            <button id="btn-view-railjoint" type="button" class="rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-500 transition no-print">
+              Inspect Rail Joint in 3D
+            </button>
+          </div>
+
+          <!-- Force Math Strip -->
+          <div class="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-center">
+            <div>
+              <p class="text-[9.5px] font-semibold uppercase text-amber-800">IRC Top Load</p>
+              <p class="font-mono-tech text-xs font-extrabold text-amber-950">200 lb</p>
+              <p class="text-[9px] text-amber-700">Any direction @ 36"</p>
+            </div>
+            <div>
+              <p class="text-[9.5px] font-semibold uppercase text-amber-800">Base Moment</p>
+              <p class="font-mono-tech text-xs font-extrabold text-amber-950">7,200 in-lb</p>
+              <p class="text-[9px] text-amber-700">600 ft-lb lever arm</p>
+            </div>
+            <div>
+              <p class="text-[9.5px] font-semibold uppercase text-amber-800">Top Bolt Tension</p>
+              <p class="font-mono-tech text-xs font-extrabold text-amber-950">~1,600 lb</p>
+              <p class="text-[9px] text-amber-700">4,000 lb test (2.5&times; SF)</p>
+            </div>
+          </div>
+
+          <div class="mt-3 grid grid-cols-1 gap-2.5 text-[11px] sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">1. Max 6'-0" Post Spacing (4 Stair Posts)</p>
+              <p class="mt-1 leading-relaxed text-slate-600">On a 13'-9" run (16'-6" slope), only 2&ndash;3 posts creates an 8'+ span that flexes and fails. This design places <strong>4 posts</strong> (Bottom, Mid-Low, Mid-High, Top) at <strong>5'-6" diagonal (4'-7" horiz.)</strong> O.C.</p>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">2. Inter-Stringer Anti-Twist Blocking</p>
+              <p class="mt-1 leading-relaxed text-slate-600">Bolting a post only to the outer 2&times;12 twists that single stringer outward. Full-depth <strong>2&times;10 solid blocking</strong> spans horizontally between stringers #1 &amp; #2 behind every stair post to form a rigid torsion box.</p>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">3. Simpson DTT2Z Ties &amp; Unnotched 4&times;4s</p>
+              <p class="mt-1 leading-relaxed text-slate-600">Never notch a 4&times;4 post (cuts strength &gt;50%). Pass <strong>two ½" galv. through-bolts</strong> (5" apart) through post &amp; stringer, with the top bolt anchored to a <strong>Simpson DTT2Z</strong> (1,825 lb rated) screwed straight into the blocking.</p>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">4. Continuous Top Rail &amp; Landing Diaphragm</p>
+              <p class="mt-1 leading-relaxed text-slate-600">A continuous 2&times;4/2&times;6 top cap miter-locked into the corner-braced landing rail (which returns to the house wall at the rear) shares lateral push loads across all 6 posts instead of isolating a single post.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Structural House Attachment Guide -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">How It Attaches to the House</h2>
+              <p class="text-[11px] text-slate-500">Gravity load attaches ONLY at the top landing &amp; concrete pad.</p>
+            </div>
+            <button id="btn-view-attach" type="button" class="rounded-lg bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 transition no-print">
+              3D X-Ray View
+            </button>
+          </div>
+
+          <div class="mt-3 grid grid-cols-1 gap-2.5 text-[11px] sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">1. Flashed 2&times;10 Landing Ledger</p>
+              <p class="mt-1 leading-relaxed text-slate-600">Only structural vertical tie to the house: cut siding out so ledger bears on rim joist. Add butyl membrane, Z-flashing &amp; staggered ½" LedgerLOKs.</p>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">2. Lateral Ties (2&times; DTT2Z)</p>
+              <p class="mt-1 leading-relaxed text-slate-600">Simpson DTT2Z tension ties anchor landing rim joists into interior floor joists (IRC R507.9.2) to stop pull-away.</p>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">3. Drop Header &amp; ½" Wall Air Gap</p>
+              <p class="mt-1 leading-relaxed text-slate-600">Stringers hang from a bolted drop-down header under the front rim joist via LSCZ connectors. Keep ½" PVC air gap along siding (optional anti-sway spacers into studs only — never load-bearing).</p>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <p class="font-bold text-slate-900">4. Concrete Pad Kicker Cleat</p>
+              <p class="mt-1 leading-relaxed text-slate-600">Anchor a 2&times;4 PT cleat directly behind the stringer heels with ⅜" galvanized wedge anchors over sill gasket so the stairs cannot slide out.</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <footer class="pb-3 text-center text-[11px] text-slate-400">
+      Verify exact vertical rise from concrete pad to upper door threshold with a tape measure &amp; confirm City of Dallas permit requirements before cutting lumber.
+    </footer>
+  </div>
+
+  <!-- Interactive 3D Staircase, Construction Scrubber, Blueprint & Estimator Script -->
+  <script>
+    // =========================================================================
+    // 1. FIXED ARCHITECTURAL CONSTANTS & APPLICATION STATE (PHOTO-CALIBRATED)
+    // =========================================================================
+    const FIXED = {
+      totalRiseIn: 116,        // Calibrated 9'-8" vertical rise (16 risers @ 7.25" to fixed upper door threshold)
+      landingLenIn: 58,        // Calibrated 4'-10" fixed landing length matching side elevation photo
+      landingWidthIn: 44,      // Fixed 3'-8" landing & stair width matching walkway/door
+      wallWidthFt: 20.20,      // Orthographic building side wall width corner-to-corner (ft)
+      wallHeightFt: 18.00,     // Orthographic building side wall height foundation-to-eave (ft)
+      wallBaseY: -0.35,        // Bottom of concrete stem wall relative to concrete pad Y=0 (ft)
+      houseFrontX: 0.00,       // Left corner trim edge X = 0.00 (ft)
+      landingX0: 14.45,        // Fixed front edge of landing (u = 0.715, just left of door trim)
+      downspoutX: 0.18,        // Fixed X coordinate of downspout beside left corner trim (ft)
+      windowX: 10.70,          // Fixed X center of upper 2-pane sliding window (u = 0.530)
+      lowerSconceX: 3.23,      // Fixed X of lower gooseneck wall sconce (u = 0.160)
+      upperSconceX: 13.94,     // Fixed X of upper wall sconce (u = 0.690)
+    };
+
+    const state = {
+      treadRunIn: 11.0,         // Horizontal run per tread (15 treads × 11.0" = 13'-9", 33.4° pitch matching photo)
+      nosingIn: 1.0,            // Tread overhang nosing beyond riser face
+      guardHeightIn: 36,        // Guardrail height (IRC min 36" residential)
+      material: 'pt',           // Default: Pressure-Treated #1 Pine ('pt' | 'cedar' | 'composite')
+      handrailMode: 'outer',    // Default: No rail on house wall ('outer' | 'wall' | 'none')
+      buildTier: 'standard',    // 'standard' | 'minimal' | 'cheapest'
+      reuseStringers: false,    // In 'cheapest' mode: keep existing 3 stringers too
+      stringerChoice: 'auto',   // 'auto' | '3' | '4'
+      useWallPhoto: true,       // Default ON: Orthographic clean stairs-removed elevation texture
+      hasCustomPhoto: false,    // True when user uploads their saved clean elevation photo
+      blueprintTab: 'elev',     // 'elev' | 'plan'
+      showDims: true,
+      xrayMode: false,
+      showHouse: true,
+    };
+
+    // Construction Sequence Animation State
+    const animState = {
+      progress: 100,            // 0..100 (% complete; starts at 100% finished view)
+      isPlaying: false,
+      autoCam: true,            // Automatically glides camera to inspect each phase during playback
+      lastPhaseStep: 8,
+      lastFrameTime: 0,
+      parts: [],                // Tagged meshes for scrub animation
+    };
+
+    const BUILD_PHASES = [
+      {
+        step: 0, start: 0, end: 0, label: 'Site Prep', camPreset: 'iso',
+        title: 'Step 0: Site Preparation & Field Verification',
+        hardware: 'Tools: Laser level, 25\' tape, chalk line, framing square + stair gauges',
+        check: 'Verify Exact Rise (Pad to Door Sill)',
+        bullets: [
+          'Measure exact vertical drop from the upper door threshold down to the concrete pad (calibrated to 116" / 9\'-8").',
+          'Inspect the concrete walkway for cracks and confirm the house rim joist behind the upper siding is dry and solid.',
+          'In Cheapest Reuse mode, probe the bottom ends of existing stringers and landing posts with an awl/screwdriver for rot.'
+        ],
+      },
+      {
+        step: 1, start: 0, end: 12, label: 'Footings & Bases', camPreset: 'under',
+        title: 'Step 1: Concrete Piers & Galvanized Standoff Bases',
+        hardware: 'Hardware: 2× 18"Ø (or 12"Ø) SonoTubes, #4 rebar, 2× Simpson ABU66Z + 5/8" anchor bolts',
+        check: 'IRC R403 • 24" Min Pier Depth',
+        bullets: [
+          'Layout pier centers directly beneath the outer carrying beam (44" from house wall, aligned with front & rear of 58" landing).',
+          'Dig piers 24" deep into firm soil (below Dallas expansive clay surface layer), set forms 2"–3" above grade to shed water.',
+          'Pour concrete, consolidate to remove air pockets, and wet-set or epoxy-anchor Simpson ABU66Z 1" standoff post bases.'
+        ],
+      },
+      {
+        step: 2, start: 12, end: 24, label: 'Posts & Ledger', camPreset: 'attach',
+        title: 'Step 2: 6×6 Posts, Flashed 2×10 Ledger & House Ties',
+        hardware: 'Hardware: Butyl membrane, galv. Z-flashing, 8× 1/2"×4.5" LedgerLOKs, 2× Simpson BC60Z caps',
+        check: 'IRC R507.9 • Direct Bearing on Rim Joist',
+        bullets: [
+          'Cut lap siding cleanly in the exact 58"×9.25" ledger footprint so the 2×10 PT ledger bears straight on structural sheathing/rim joist—never over siding.',
+          'Apply self-adhering butyl tape, tuck galvanized Z-flashing up behind the siding course above, and drive staggered 1/2" LedgerLOKs in a W-pattern.',
+          'Cut 6×6 ground-contact PT posts plumb to the underside of the carrying beam and secure in ABU66Z bases with Simpson SDS screws.'
+        ],
+      },
+      {
+        step: 3, start: 24, end: 38, label: 'Landing Frame', camPreset: 'attach',
+        title: 'Step 3: Double 2×10 Beam, Joists, DTT2Z Ties & Drop Header',
+        hardware: 'Hardware: 8× Simpson LUS210Z hangers, 2× DTT2Z house tension ties, 2×8 drop header + 3/4" ply gusset',
+        check: 'IRC R507.9.2 • Lateral Load Ties',
+        bullets: [
+          'Laminate two 2×10×58" PT boards for the outer carrying beam, seat flush on 6×6 post caps (BC60Z), and frame 2×10 joists @ ~16" O.C.',
+          'Install two Simpson DTT2Z lateral tension ties linking the landing rim joists through the house rim into interior floor joists.',
+          'Bolt the drop-down 2×8 PT stringer backing header + 3/4" exterior plywood gusset beneath the front landing rim so stringers have full bearing.'
+        ],
+      },
+      {
+        step: 4, start: 38, end: 52, label: 'Stringers & Blocking', camPreset: 'side',
+        title: 'Step 4: Kicker Cleat, 2×12 Stringers & Anti-Twist Blocking',
+        hardware: 'Hardware: 3× 3/8"×3.75" wedge anchors, Simpson LSCZ connectors, 2×10 solid inter-stringer blocks',
+        check: 'Throat ≥5.0" (5.20") • 1/2" Wall Air Gap',
+        bullets: [
+          'Anchor a 2×4 PT kicker cleat over sill gasket to the concrete pad with 3/8" galvanized wedge anchors right behind the stringer heel line.',
+          'Cut 2×12×20\' PT stringers (15 notches: 7.25" rise × 11.0" run, 33.4° plumb / 56.6° seat, 5.20" throat); hang from drop header with Simpson LSCZ.',
+          'Maintain a 1/2" air gap along house siding (2 PVC spacers only) and nail full-depth 2×10 solid blocking between outer stringers #1 & #2 at every stair rail post location!'
+        ],
+      },
+      {
+        step: 5, start: 52, end: 64, label: 'Risers & Fascia', camPreset: 'front',
+        title: 'Step 5: Closed Risers (or 2×4 Safety Backers) & Fascia',
+        hardware: 'Hardware: #9×2.5" coated trim/deck screws, exterior construction adhesive',
+        check: 'IRC R311.7.5.1 • <4" Open-Riser Sphere',
+        bullets: [
+          'Fasten closed riser boards (or 2×4 PT open-riser safety backers in Minimal/Cheapest modes) squarely to every stringer plumb cut.',
+          'Verify all vertical openings are strictly under 4" so a child cannot slip through, and keep a 1/2" end clearance from the house siding.',
+          'In Standard mode, attach the full-length outer skirt fascia and landing rim trim flush with the bottom of the outer stringer.'
+        ],
+      },
+      {
+        step: 6, start: 64, end: 78, label: 'Treads & Decking', camPreset: 'iso',
+        title: 'Step 6: Landing Decking & Two-Board Draining Stair Treads',
+        hardware: 'Hardware: #10×3" coated deck screws (2 per stringer per board), 1/4" spacer jig',
+        check: 'IRC R311.7.5.3 • 1" Nosing, ≤3/8" Variance',
+        bullets: [
+          'Install landing deck boards parallel to the house with a consistent 1/4" drainage gap and a clean 1" front nosing over the top riser.',
+          'Install two-board stair treads working bottom-to-top (each tread 43.5" wide × ~12" total depth with 1/4" center gap and 1" front overhang).',
+          'Check every riser height with a story pole as you go so maximum riser variation stays well under the 3/8" IRC limit.'
+        ],
+      },
+      {
+        step: 7, start: 78, end: 91, label: 'Engineered Rail + DTT2Z', camPreset: 'railjoint',
+        title: 'Step 7: Engineered 4-Post Outer Guardrail & DTT2Z Ties',
+        hardware: 'Hardware: Unnotched 4×4 posts @ 5\'-6" diag., 2× 1/2"×6" galv. through-bolts + Simpson DTT2Z per post',
+        check: 'IRC R301.5 • 200 lb Top-Rail Load / <4" Gap',
+        bullets: [
+          'NEVER notch 4×4 posts. Space 4 stair posts at 5\'-6" diagonal (4\'-7" horiz.) O.C. plus 3 landing posts so no rail section ever exceeds 6\'-0".',
+          'Fasten every post with TWO 1/2" galvanized hex through-bolts (5" apart) through the outer stringer/beam, tying the TOP bolt through a Simpson DTT2Z into the solid perpendicular blocking.',
+          'Miter top & bottom rails at 33.4°, lock the continuous top rail into the house-anchored rear landing rail, and fasten balusters at <4" clear spacing.'
+        ],
+      },
+      {
+        step: 8, start: 91, end: 100, label: '1.5" Grip Rail', camPreset: 'iso',
+        title: 'Step 8: Continuous 1.5" Graspable Handrail & Final Inspection',
+        hardware: 'Hardware: 1.5" round rail (18 LF), heavy brackets @ 4\'–5\' O.C., 90° closed returns',
+        check: 'IRC R311.7.8 • 34"–38" H, 1.5" Clearance',
+        bullets: [
+          'Mount the continuous 1.5" round graspable handrail at 35" vertically above the stair nosing line (inside face of outer guardrail, keeping siding completely clean).',
+          'Maintain a minimum 1.5" knuckle clearance between the handrail and guardrail posts/siding along the entire run.',
+          'Terminate both top and bottom ends with 90° returns into the newel posts (or wall) so clothing/bags cannot snag — ready for Dallas building inspection!'
+        ],
+      },
+    ];
+
+    // Three.js Core Objects
+    let scene, camera, renderer;
+    let stairGroup, houseGroup, dimGroup;
+    let materialsCache = {};
+    let builtInWallTexture = null;
+    let customWallTexture = null;
+    let dimLabelData = [];
+    let currentMaterialsList = [];
+    let currentCutSheet = [];
+
+    // Custom Spherical Orbit/Pan Camera State (smooth damping, mouse + touch)
+    const camState = {
+      target: new THREE.Vector3(10.0, 5.2, 1.8),
+      desiredTarget: new THREE.Vector3(10.0, 5.2, 1.8),
+      theta: -0.38,
+      desiredTheta: -0.38,
+      phi: 1.36,
+      desiredPhi: 1.36,
+      radius: 25.5,
+      desiredRadius: 25.5,
+      isDragging: false,
+      isPanning: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0,
+    };
+
+    // =========================================================================
+    // 2. FORMATTING, EASING & UI UTILITIES
+    // =========================================================================
+    function inchesToFeetInches(totalIn) {
+      const roundedQuarter = Math.round(totalIn * 4) / 4;
+      const ft = Math.floor(roundedQuarter / 12);
+      const rem = roundedQuarter - ft * 12;
+      const wholeIn = Math.floor(rem);
+      const frac = rem - wholeIn;
+      const fracStr = frac === 0.25 ? '¼' : (frac === 0.5 ? '½' : (frac === 0.75 ? '¾' : ''));
+      return `${ft}' ${wholeIn}${fracStr}"`;
+    }
+
+    function formatCurrency(val) {
+      return '$' + Math.round(val).toLocaleString('en-US');
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-4');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-4');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    // =========================================================================
+    // 3. STAIRCASE GEOMETRY & IRC 2021 CALCULATOR (FIXED DOOR, RISE & LANDING)
+    // =========================================================================
+    function computeStairGeometry() {
+      const totalRiseIn = FIXED.totalRiseIn;
+      const stairWidthIn = FIXED.landingWidthIn;
+      const landingLenIn = FIXED.landingLenIn;
+      const isMinimal = state.buildTier === 'minimal';
+      const isCheapest = state.buildTier === 'cheapest';
+      const isBudgetTrim = isMinimal || isCheapest;
+
+      // Actual board thickness by selected material
+      const treadThickIn = state.material === 'pt' ? 1.5 : 1.0;
+
+      // IRC Max Riser = 7.75"
+      const numRisers = Math.ceil(totalRiseIn / 7.75);
+      const riserHeightIn = totalRiseIn / numRisers;
+      const numTreads = numRisers - 1;
+      const treadRunIn = state.treadRunIn;
+      const totalRunIn = numTreads * treadRunIn;
+      const overallLengthIn = totalRunIn + landingLenIn;
+
+      const pitchRad = Math.atan2(riserHeightIn, treadRunIn);
+      const pitchDeg = (pitchRad * 180) / Math.PI;
+      const seatAngleDeg = 90 - pitchDeg;
+
+      // True 2x12 (11.25") stringer geometry
+      const D = 11.25;
+      const cosP = Math.cos(pitchRad);
+      const throatIn = D - riserHeightIn * cosP;
+      const xSeatIn = ((D / cosP) - (riserHeightIn - treadThickIn)) * (treadRunIn / riserHeightIn);
+      const plumbCutHeightIn = (D / cosP) - riserHeightIn;
+
+      // Diagonal stringer stock length needed (+10" layout allowance)
+      const stringerDiagIn = Math.hypot(totalRiseIn, totalRunIn) + 12;
+      let stringerStockFt = 16;
+      if (stringerDiagIn > 216) stringerStockFt = 22;
+      else if (stringerDiagIn > 192) stringerStockFt = 20;
+      else if (stringerDiagIn > 168) stringerStockFt = 18;
+
+      // Allowable O.C. stringer spacing by decking thickness/material
+      const maxCodeOC = state.material === 'composite' ? 12 : (state.material === 'cedar' ? 16 : 24);
+      const targetAutoOC = state.material === 'composite'
+        ? 12
+        : (state.material === 'cedar' ? 16 : (isBudgetTrim ? 24 : 16));
+
+      let numStringers;
+      if (isCheapest && state.reuseStringers) {
+        numStringers = 3;
+      } else if (state.stringerChoice === '3') {
+        numStringers = 3;
+      } else if (state.stringerChoice === '4') {
+        numStringers = 4;
+      } else {
+        numStringers = Math.max(3, Math.ceil((stairWidthIn - 2.0) / targetAutoOC) + 1);
+      }
+
+      const outerFrameZIn = stairWidthIn - (isBudgetTrim ? 0 : 0.75);
+      const stringerSpanIn = (outerFrameZIn - 0.5) - 1.5; // center-to-center of outer and inner stringers
+      const actualOCIn = stringerSpanIn / (numStringers - 1);
+
+      // Fixed landing X0 -> stairs start at stairStartX
+      const totalRunFt = totalRunIn / 12;
+      const stairStartX = FIXED.landingX0 - totalRunFt;
+
+      // Effective handrail mode (outer guardrail is always included)
+      const effectiveHandrail = state.handrailMode;
+
+      // Clear walking width deduction
+      let railDeduction = 0.5 + (isBudgetTrim ? 3.5 : 4.25);
+      if (effectiveHandrail === 'outer') railDeduction += 1.5;
+      if (effectiveHandrail === 'wall') railDeduction += 3.0;
+      const clearWidthIn = stairWidthIn - railDeduction;
+
+      // IRC Compliance Checks
+      const warnings = [];
+      if (riserHeightIn > 7.75) warnings.push(`Riser (${riserHeightIn.toFixed(2)}") exceeds 7.75" IRC max.`);
+      if (throatIn < 5.0) warnings.push(`Stringer throat (${throatIn.toFixed(2)}") is under 5.0" minimum.`);
+      if (actualOCIn > maxCodeOC + 0.05) {
+        const matName = state.material === 'composite' ? 'Composite' : (state.material === 'cedar' ? '5/4 Cedar' : '2×6 PT Pine');
+        warnings.push(`Stringer spacing (${actualOCIn.toFixed(1)}" O.C.) exceeds ${maxCodeOC}" max for ${matName} — select 4 stringers or switch to 2×6 PT Pine.`);
+      }
+      if (clearWidthIn < 36) warnings.push(`Clear walking width (${clearWidthIn.toFixed(1)}") is under 36" IRC minimum.`);
+      if (effectiveHandrail === 'none') warnings.push(`Graspable handrail removed — IRC R311.7.8 requires a continuous 1.5" graspable handrail (34"–38" high).`);
+
+      return {
+        totalRiseIn,
+        totalRiseFt: totalRiseIn / 12,
+        treadThickIn,
+        treadThickFt: treadThickIn / 12,
+        numRisers,
+        riserHeightIn,
+        riserHeightFt: riserHeightIn / 12,
+        numTreads,
+        treadRunIn,
+        treadRunFt: treadRunIn / 12,
+        totalRunIn,
+        totalRunFt,
+        stairStartX,
+        landingX0: FIXED.landingX0,
+        stairWidthIn,
+        stairWidthFt: stairWidthIn / 12,
+        landingLenIn,
+        landingLenFt: landingLenIn / 12,
+        overallLengthIn,
+        overallLengthFt: overallLengthIn / 12,
+        pitchRad,
+        pitchDeg,
+        seatAngleDeg,
+        throatIn,
+        xSeatIn,
+        xSeatFt: xSeatIn / 12,
+        plumbCutHeightIn,
+        plumbCutHeightFt: plumbCutHeightIn / 12,
+        stringerDiagIn,
+        stringerStockFt,
+        numStringers,
+        actualOCIn,
+        maxCodeOC,
+        clearWidthIn,
+        effectiveHandrail,
+        isMinimal,
+        isCheapest,
+        isBudgetTrim,
+        isCompliant: warnings.length === 0,
+        warnings,
+      };
+    }
+
+    // =========================================================================
+    // 4. THREE.JS MATERIALS, CLEAN WALL PHOTO TEXTURE & ANIMATION REGISTRATION
+    // =========================================================================
+    function createCleanWallCanvasTexture() {
+      const cw = 1024;
+      const ch = 912;
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext('2d');
+
+      // Exact 1:1 orthographic mapping matching Gemini_Generated_Image_jfvz0hjfvz0hjfvz.jpg
+      // u: 0..1 across FIXED.wallWidthFt (20.2'), v: 0..1 across FIXED.wallHeightFt (18.0')
+      const toPX = (u) => u * cw;
+      const toPY = (v) => (1 - v) * ch;
+
+      // 1. Base light cool-gray lap siding fill
+      ctx.fillStyle = '#adb4bc';
+      ctx.fillRect(0, 0, cw, ch);
+
+      // 2. Crisp horizontal lap siding courses (~34 courses from foundation to top)
+      const foundTopV = 0.055;
+      const numCourses = 34;
+      const courseV = (1.0 - foundTopV) / numCourses;
+      for (let i = 0; i < numCourses; i++) {
+        const vBot = foundTopV + i * courseV;
+        const vTop = vBot + courseV;
+        const yTop = toPY(vTop);
+        const yBot = toPY(vBot);
+        const h = Math.max(2, yBot - yTop);
+        const shade = ((Math.sin(i * 2.1) * 0.5 + 0.5) - 0.5) * 6;
+        const r = Math.round(176 + shade);
+        const g = Math.round(182 + shade);
+        const b = Math.round(189 + shade);
+
+        const grad = ctx.createLinearGradient(0, yTop, 0, yBot);
+        grad.addColorStop(0.0, `rgb(${r - 7}, ${g - 7}, ${b - 6})`);
+        grad.addColorStop(0.18, `rgb(${r + 5}, ${g + 5}, ${b + 5})`);
+        grad.addColorStop(0.86, `rgb(${r}, ${g}, ${b})`);
+        grad.addColorStop(1.0, `rgb(${r - 22}, ${g - 22}, ${b - 20})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, yTop, cw, h);
+
+        // Subtle horizontal wood-grain streaks
+        ctx.fillStyle = 'rgba(110, 118, 128, 0.09)';
+        ctx.fillRect((i * 137) % (cw - 180), yTop + h * 0.35, 160, 1.5);
+        ctx.fillRect((i * 293 + 90) % (cw - 220), yTop + h * 0.65, 200, 1.5);
+
+        // Crisp lap shadow line under each plank
+        ctx.fillStyle = 'rgba(42, 48, 56, 0.42)';
+        ctx.fillRect(0, yBot - 1.5, cw, 2);
+      }
+
+      // 3. Concrete Foundation Stem Wall along bottom (v = 0..0.055) with expansion joints
+      const fY = toPY(foundTopV);
+      const fGrad = ctx.createLinearGradient(0, fY, 0, ch);
+      fGrad.addColorStop(0, '#aba9a1');
+      fGrad.addColorStop(0.25, '#bab8b0');
+      fGrad.addColorStop(1, '#9f9d95');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(0, fY, cw, ch - fY);
+      ctx.fillStyle = 'rgba(30, 32, 36, 0.45)';
+      ctx.fillRect(0, fY, cw, 4);
+      [0.245, 0.675].forEach((ju) => {
+        ctx.fillStyle = 'rgba(70, 68, 62, 0.38)';
+        ctx.fillRect(toPX(ju), fY + 3, 2, ch - fY - 3);
+      });
+
+      // 4. Left & Right Full-Height White Corner Trim Boards
+      const trimW = toPX(0.025);
+      ctx.fillStyle = '#eceeed';
+      ctx.fillRect(0, 0, trimW, fY);
+      ctx.fillRect(cw - trimW, 0, trimW, fY);
+      ctx.fillStyle = 'rgba(40, 46, 54, 0.25)';
+      ctx.fillRect(trimW, 0, 4, fY);
+      ctx.fillRect(cw - trimW - 4, 0, 4, fY);
+
+      // 5. Upper 2-Pane Sliding Window (u = 0.42..0.64, v = 0.685..0.905)
+      const wx1 = toPX(0.42), wx2 = toPX(0.64);
+      const wyTop = toPY(0.905), wyBot = toPY(0.685);
+      const ww = wx2 - wx1, wh = wyBot - wyTop;
+      ctx.fillStyle = 'rgba(30, 36, 44, 0.26)';
+      ctx.fillRect(wx1 + 4, wyTop + 5, ww, wh);
+      ctx.fillStyle = '#f2f3f2';
+      ctx.fillRect(wx1, wyTop, ww, wh);
+      ctx.strokeStyle = '#cfd4d8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wx1 + 1, wyTop + 1, ww - 2, wh - 2);
+      // Inner glass panes
+      const padW = ww * 0.075, padH = wh * 0.085;
+      const gX = wx1 + padW, gY = wyTop + padH;
+      const gW = ww - padW * 2, gH = wh - padH * 2;
+      const winGrad = ctx.createLinearGradient(gX, gY, gX, gY + gH);
+      winGrad.addColorStop(0, '#6a6f75');
+      winGrad.addColorStop(1, '#7e8388');
+      ctx.fillStyle = winGrad;
+      ctx.fillRect(gX, gY, gW, gH);
+      // White sliding sash rails & center meeting stile
+      ctx.strokeStyle = '#e5e7e8';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(gX + 3, gY + 3, gW / 2 - 4, gH - 6);
+      ctx.strokeRect(gX + gW / 2 + 1, gY + 3, gW / 2 - 4, gH - 6);
+
+      // 6. Upper Exterior Door (u = 0.745..0.895, v = 0.550..0.880 — exact threshold at Y = 9'-8")
+      const dx1 = toPX(0.745), dx2 = toPX(0.895);
+      const dyTop = toPY(0.880), dyBot = toPY(0.550);
+      const dw = dx2 - dx1, dh = dyBot - dyTop;
+      ctx.fillStyle = 'rgba(26, 32, 38, 0.28)';
+      ctx.fillRect(dx1 + 4, dyTop + 4, dw, dh);
+      // Outer white casing
+      ctx.fillStyle = '#f0f1f0';
+      ctx.fillRect(dx1, dyTop, dw, dh);
+      // Recessed door slab
+      const dPad = dw * 0.09;
+      const sx = dx1 + dPad, sy = dyTop + dPad;
+      const sw = dw - dPad * 2, sh = dh - dPad - 4;
+      ctx.fillStyle = '#e6e8e9';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = '#9aa1a8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx, sy, sw, sh);
+      // Upper rectangular glass lite
+      const glX = sx + sw * 0.16, glY = sy + sh * 0.08;
+      const glW = sw * 0.68, glH = sh * 0.44;
+      ctx.fillStyle = '#71767b';
+      ctx.fillRect(glX, glY, glW, glH);
+      ctx.strokeStyle = '#f6f7f7';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(glX, glY, glW, glH);
+      // Two lower recessed door panels
+      const pTop = sy + sh * 0.60, pH = sh * 0.31, pW = sw * 0.30;
+      ctx.strokeStyle = '#c5cbd0';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(sx + sw * 0.14, pTop, pW, pH);
+      ctx.strokeRect(sx + sw * 0.56, pTop, pW, pH);
+      // Left-side doorknob
+      ctx.fillStyle = '#b4b8bc';
+      ctx.beginPath();
+      ctx.arc(sx + sw * 0.08, sy + sh * 0.56, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6d7278';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 7. Lower Gooseneck Sconce (u = 0.160, v = 0.455)
+      const lsx = toPX(0.160), lsy = toPY(0.455);
+      ctx.fillStyle = 'rgba(25, 30, 36, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(lsx + 4, lsy + 18, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#7e848a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(lsx + 4, lsy - 4, 11, Math.PI * 1.1, Math.PI * 1.95);
+      ctx.stroke();
+      ctx.fillStyle = '#9aa0a6';
+      ctx.beginPath();
+      ctx.moveTo(lsx - 24, lsy + 14);
+      ctx.lineTo(lsx + 22, lsy + 14);
+      ctx.lineTo(lsx + 11, lsy - 2);
+      ctx.lineTo(lsx - 13, lsy - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#7a8086';
+      ctx.fillRect(lsx - 24, lsy + 12, 46, 4);
+
+      // 8. Upper Compact Wall Sconce (u = 0.690, v = 0.840)
+      const usx = toPX(0.690), usy = toPY(0.840);
+      ctx.fillStyle = 'rgba(25, 30, 36, 0.25)';
+      ctx.fillRect(usx - 8, usy - 4, 20, 22);
+      ctx.fillStyle = '#d3d6d8';
+      ctx.fillRect(usx - 10, usy - 8, 20, 18);
+      ctx.fillStyle = '#8b9096';
+      ctx.fillRect(usx - 10, usy + 6, 20, 5);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function initMaterials() {
+      builtInWallTexture = createCleanWallCanvasTexture();
+      materialsCache = {
+        siding: new THREE.MeshStandardMaterial({ color: 0x7a8792, roughness: 0.82, metalness: 0.05 }),
+        photoWall: new THREE.MeshStandardMaterial({ map: builtInWallTexture, roughness: 0.88, metalness: 0.02 }),
+        sidingTrim: new THREE.MeshStandardMaterial({ color: 0xededeb, roughness: 0.65 }),
+        glassDark: new THREE.MeshStandardMaterial({ color: 0x26323d, roughness: 0.2, metalness: 0.4 }),
+        concrete: new THREE.MeshStandardMaterial({ color: 0x9ea2a6, roughness: 0.92 }),
+        grass: new THREE.MeshStandardMaterial({ color: 0x566844, roughness: 0.96 }),
+        fence: new THREE.MeshStandardMaterial({ color: 0xbbb7ae, roughness: 0.88 }),
+
+        // New Construction Materials
+        ptFraming: new THREE.MeshStandardMaterial({ color: 0xb99464, roughness: 0.85 }),
+        ptDeck: new THREE.MeshStandardMaterial({ color: 0xc8a16b, roughness: 0.80 }),
+        cedarDeck: new THREE.MeshStandardMaterial({ color: 0x9e5a36, roughness: 0.78 }),
+        compositeDeck: new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.72 }),
+        plywoodGusset: new THREE.MeshStandardMaterial({ color: 0xd1b07b, roughness: 0.88 }),
+
+        ptDeckXray: new THREE.MeshStandardMaterial({ color: 0xc8a16b, roughness: 0.8, transparent: true, opacity: 0.25, depthWrite: false }),
+        cedarDeckXray: new THREE.MeshStandardMaterial({ color: 0x9e5a36, roughness: 0.8, transparent: true, opacity: 0.25, depthWrite: false }),
+        compositeDeckXray: new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.7, transparent: true, opacity: 0.25, depthWrite: false }),
+
+        // Existing Preserved Components (Cheapest Reuse mode)
+        existingFrame: new THREE.MeshStandardMaterial({ color: 0x7e8791, roughness: 0.88 }),
+        existingDeck: new THREE.MeshStandardMaterial({ color: 0x6f7882, roughness: 0.90 }),
+        existingDeckXray: new THREE.MeshStandardMaterial({ color: 0x6f7882, roughness: 0.90, transparent: true, opacity: 0.25, depthWrite: false }),
+        existingWhite: new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.75 }),
+
+        whiteTrim: new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.52 }),
+        whiteTrimXray: new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.5, transparent: true, opacity: 0.18, depthWrite: false }),
+        whiteRail: new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.45 }),
+        galvSteel: new THREE.MeshStandardMaterial({ color: 0x8e9aa6, roughness: 0.35, metalness: 0.72 }),
+        handrailMetal: new THREE.MeshStandardMaterial({ color: 0x24292f, roughness: 0.38, metalness: 0.6 }),
+        dimLine: new THREE.LineBasicMaterial({ color: 0x38bdf8 }),
+      };
+    }
+
+    function getActiveTreadMaterial() {
+      if (state.material === 'composite') {
+        return state.xrayMode ? materialsCache.compositeDeckXray : materialsCache.compositeDeck;
+      }
+      if (state.material === 'cedar') {
+        return state.xrayMode ? materialsCache.cedarDeckXray : materialsCache.cedarDeck;
+      }
+      return state.xrayMode ? materialsCache.ptDeckXray : materialsCache.ptDeck;
+    }
+
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        group.remove(obj);
+        if (obj.geometry) obj.geometry.dispose();
+      }
+    }
+
+    function registerAnimPart(mesh, step, subOrder = 0, dropY = 1.1, dropZ = 0) {
+      mesh.userData.anim = {
+        step,
+        subOrder: Math.max(0, Math.min(1, subOrder)),
+        targetPos: mesh.position.clone(),
+        dropY,
+        dropZ,
+      };
+      animState.parts.push(mesh);
+      return mesh;
+    }
+
+    function addPartBox(parent, sx, sy, sz, x, y, z, mat, step = 0, subOrder = 0, dropY = 1.0, dropZ = 0, castShadow = true) {
+      const geo = new THREE.BoxGeometry(sx, sy, sz);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return registerAnimPart(mesh, step, subOrder, dropY, dropZ);
+    }
+
+    function addStaticBox(parent, sx, sy, sz, x, y, z, mat, castShadow = true) {
+      const geo = new THREE.BoxGeometry(sx, sy, sz);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // =========================================================================
+    // 5. FIXED HOUSE CONTEXT BUILDER (EXACT 20.2'×18.0' WALL MATCHING PHOTO!)
+    // =========================================================================
+    function buildHouseContext(g) {
+      clearGroup(houseGroup);
+      houseGroup.visible = state.showHouse;
+
+      const houseStartX = FIXED.houseFrontX;
+      const wallLenX = FIXED.wallWidthFt;
+      const houseEndX = houseStartX + wallLenX;
+      const wallMidX = (houseStartX + houseEndX) / 2;
+      const wallHeight = FIXED.wallHeightFt;
+      const wallCenterY = FIXED.wallBaseY + wallHeight / 2;
+
+      // Yard Grass
+      addStaticBox(houseGroup, 64, 0.5, 48, 12, -0.52, 12, materialsCache.grass, false);
+      // Front Garage Apron & Walkway (top at Y = 0)
+      addStaticBox(houseGroup, 13.5, 0.30, 16, houseStartX - 6.75, -0.15, 2.5, materialsCache.concrete, false);
+      // Concrete Pad extending seamlessly under bottom of stairs
+      const padStartX = houseStartX - 0.2;
+      const padEndX = Math.max(4.4, g.stairStartX + 3.2);
+      addStaticBox(houseGroup, padEndX - padStartX, 0.30, g.stairWidthFt + 0.70, (padStartX + padEndX) / 2, -0.15, (g.stairWidthFt + 0.70) / 2, materialsCache.concrete, false);
+
+      // Main House Volume (Side wall face at Z = 0, exact corner-to-corner 20.2' × 18.0')
+      addStaticBox(houseGroup, wallLenX, wallHeight, 14, wallMidX, wallCenterY, -7.0, materialsCache.siding, true);
+
+      if (state.useWallPhoto && materialsCache.photoWall) {
+        // Apply 1:1 orthographic clean stairs-removed elevation texture edge-to-edge on the building wall
+        const photoGeo = new THREE.PlaneGeometry(wallLenX, wallHeight);
+        const photoMesh = new THREE.Mesh(photoGeo, materialsCache.photoWall);
+        photoMesh.position.set(wallMidX, wallCenterY, 0.025);
+        photoMesh.receiveShadow = true;
+        houseGroup.add(photoMesh);
+      } else {
+        // Horizontal Lap Siding Lines (Z = 0.01)
+        for (let sy = 0.65; sy < FIXED.wallBaseY + wallHeight - 0.3; sy += 0.50) {
+          addStaticBox(houseGroup, wallLenX, 0.025, 0.025, wallMidX, sy, 0.012, materialsCache.glassDark, false);
+        }
+
+        // Concrete Foundation Stem Wall Strip
+        addStaticBox(houseGroup, wallLenX, 0.98, 0.10, wallMidX, FIXED.wallBaseY + 0.49, 0.03, materialsCache.concrete, false);
+
+        // Left & Right Full-Height Corner Trim Boards
+        addStaticBox(houseGroup, 0.46, wallHeight - 0.98, 0.18, houseStartX + 0.23, wallCenterY + 0.49, 0.04, materialsCache.sidingTrim, false);
+        addStaticBox(houseGroup, 0.46, wallHeight - 0.98, 0.18, houseEndX - 0.23, wallCenterY + 0.49, 0.04, materialsCache.sidingTrim, false);
+
+        // Fixed Gooseneck Wall Sconces
+        const addSconce = (sx, sy) => {
+          addStaticBox(houseGroup, 0.34, 0.34, 0.12, sx, sy, 0.06, materialsCache.handrailMetal, false);
+          const shade = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.30, 16), materialsCache.handrailMetal);
+          shade.position.set(sx, sy - 0.1, 0.46);
+          houseGroup.add(shade);
+        };
+        addSconce(FIXED.lowerSconceX, FIXED.wallBaseY + wallHeight * 0.455);
+        addSconce(FIXED.upperSconceX, FIXED.wallBaseY + wallHeight * 0.840);
+
+        // Fixed Upper 2-Pane Window
+        const winY = FIXED.wallBaseY + wallHeight * 0.795;
+        addStaticBox(houseGroup, 4.45, 3.96, 0.14, FIXED.windowX, winY, 0.07, materialsCache.sidingTrim, false);
+        addStaticBox(houseGroup, 1.85, 3.30, 0.16, FIXED.windowX - 1.0, winY, 0.09, materialsCache.glassDark, false);
+        addStaticBox(houseGroup, 1.85, 3.30, 0.16, FIXED.windowX + 1.0, winY, 0.09, materialsCache.glassDark, false);
+
+        // FIXED Upper Exterior Entry Door (Threshold flush with landing top at Y = 9'-8")
+        const doorX = FIXED.wallWidthFt * 0.820;
+        const doorH = 5.95;
+        const doorY = g.totalRiseFt + doorH / 2;
+        addStaticBox(houseGroup, 3.10, doorH, 0.16, doorX, doorY, 0.08, materialsCache.sidingTrim, false);
+        addStaticBox(houseGroup, 2.60, doorH - 0.30, 0.18, doorX, doorY - 0.08, 0.10, materialsCache.whiteRail, false);
+        addStaticBox(houseGroup, 1.70, 2.50, 0.20, doorX, doorY + 1.05, 0.12, materialsCache.glassDark, false);
+      }
+
+      // Fixed White Downspout at Corner (always visible in 3D for stair clearance reference)
+      addStaticBox(houseGroup, 0.24, wallHeight - 1.0, 0.20, FIXED.downspoutX, wallCenterY + 0.3, 0.13, materialsCache.sidingTrim, true);
+      addStaticBox(houseGroup, 0.24, 0.22, 0.52, FIXED.downspoutX, 0.28, 0.30, materialsCache.sidingTrim, true);
+
+      // Fixed Garage Door on Front Wall
+      addStaticBox(houseGroup, 0.18, 7.6, 7.2, houseStartX - 0.06, 3.8, -4.4, materialsCache.sidingTrim, false);
+      addStaticBox(houseGroup, 0.20, 4.4, 6.4, houseStartX - 0.08, 2.5, -4.4, materialsCache.siding, false);
+      for (let w = 0; w < 3; w++) {
+        addStaticBox(houseGroup, 0.22, 1.5, 1.7, houseStartX - 0.09, 6.0, -6.5 + w * 2.1, materialsCache.glassDark, false);
+      }
+
+      // Fixed Backyard Fence (behind back corner of house)
+      addStaticBox(houseGroup, 0.25, 6.2, 36, houseEndX + 2.8, 2.8, 12, materialsCache.fence, false);
+    }
+
+    // =========================================================================
+    // 6. PRECISION-JOINED 3D STAIRCASE & LANDING BUILDER (WITH ANIMATION STEPS)
+    // =========================================================================
+    function buildStaircaseModel(g) {
+      clearGroup(stairGroup);
+      animState.parts = [];
+
+      const S0 = g.stairStartX;
+      const L0 = g.landingX0;
+      const L = g.landingLenFt;
+      const W = g.stairWidthFt;
+      const T = g.numTreads;
+      const rise = g.riserHeightFt;
+      const run = g.treadRunFt;
+      const totalRise = g.totalRiseFt;
+      const totalRun = g.totalRunFt;
+      const nosing = state.nosingIn / 12;
+
+      const treadThick = g.treadThickFt;
+      const riserThick = 0.75 / 12;
+      const stringerThick = 1.5 / 12;
+      const rimThick = 1.5 / 12;
+      const rimDepth = 9.25 / 12;
+      const wallGap = 0.5 / 12;
+      const fasciaThick = g.isBudgetTrim ? 0 : (0.75 / 12);
+      const outerFrameZ = W - fasciaThick;
+
+      const frameTopY = totalRise - treadThick;
+      const frameBotY = frameTopY - rimDepth;
+      const frameMidY = (frameTopY + frameBotY) / 2;
+
+      // Materials
+      const treadMat = getActiveTreadMaterial();
+      const trimMat = state.xrayMode
+        ? materialsCache.whiteTrimXray
+        : (g.isBudgetTrim ? materialsCache.ptFraming : materialsCache.whiteTrim);
+      const stairRailMat = state.xrayMode
+        ? materialsCache.whiteTrimXray
+        : (g.isBudgetTrim ? materialsCache.ptFraming : materialsCache.whiteRail);
+
+      // Reused vs New material & animation step assignments
+      const landingStep = (s) => (g.isCheapest ? 0 : s);
+      const stringerStep = (g.isCheapest && state.reuseStringers) ? 0 : 4;
+
+      const stringerMat = (g.isCheapest && state.reuseStringers) ? materialsCache.existingFrame : materialsCache.ptFraming;
+      const landingFrameMat = g.isCheapest ? materialsCache.existingFrame : materialsCache.ptFraming;
+      const landingDeckMat = g.isCheapest
+        ? (state.xrayMode ? materialsCache.existingDeckXray : materialsCache.existingDeck)
+        : treadMat;
+      const landingRailMat = g.isCheapest
+        ? (state.xrayMode ? materialsCache.whiteTrimXray : materialsCache.existingWhite)
+        : stairRailMat;
+      const postMat = g.isCheapest
+        ? materialsCache.existingWhite
+        : ((state.xrayMode || g.isMinimal) ? materialsCache.ptFraming : materialsCache.whiteTrim);
+
+      // Show/Hide color legend on 3D canvas
+      const legendEl = document.getElementById('reuse-legend');
+      if (legendEl) legendEl.classList.toggle('hidden', !g.isCheapest);
+
+      // -----------------------------------------------------------------------
+      // PHASE 1: CONCRETE PIERS & GALVANIZED POST BASES
+      // -----------------------------------------------------------------------
+      const postSize = g.isCheapest ? 3.5 / 12 : 5.5 / 12;
+      const postCenterZ = outerFrameZ - postSize / 2;
+      const pierTopY = 0.22;
+      const postPositions = [
+        { x: L0 + postSize / 2, z: postCenterZ },
+        { x: L0 + L - postSize / 2, z: postCenterZ },
+      ];
+
+      postPositions.forEach((p, idx) => {
+        if (g.isCheapest) {
+          addPartBox(stairGroup, 0.85, 0.45, 0.85, p.x, pierTopY - 0.225, p.z, materialsCache.concrete, 0, 0, 0);
+        } else {
+          const pierRadius = g.isMinimal ? 0.50 : 0.75;
+          const pierHeight = state.xrayMode ? 2.25 : 0.47;
+          const pierY = pierTopY - pierHeight / 2;
+          const pierGeo = new THREE.CylinderGeometry(pierRadius, pierRadius + 0.03, pierHeight, 22);
+          const pierMesh = new THREE.Mesh(pierGeo, materialsCache.concrete);
+          pierMesh.position.set(p.x, pierY, p.z);
+          pierMesh.castShadow = true;
+          pierMesh.receiveShadow = true;
+          stairGroup.add(pierMesh);
+          registerAnimPart(pierMesh, 1, idx * 0.3, -1.2);
+
+          // Simpson ABU66Z Galvanized Standoff Post Base
+          addPartBox(stairGroup, postSize + 0.06, 0.30, postSize + 0.06, p.x, pierTopY + 0.15, p.z, materialsCache.galvSteel, 1, 0.5 + idx * 0.2, 0.8);
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // PHASE 2: SUPPORT POSTS, FLASHED 2x10 HOUSE LEDGER & DTT2Z TIES
+      // -----------------------------------------------------------------------
+      postPositions.forEach((p, idx) => {
+        const postBotY = g.isCheapest ? pierTopY : (pierTopY + 1.0 / 12);
+        const postTopY = frameBotY;
+        const postH = postTopY - postBotY;
+        addPartBox(stairGroup, postSize, postH, postSize, p.x, postBotY + postH / 2, p.z, postMat, landingStep(2), idx * 0.2, 2.0);
+
+        if (!g.isCheapest) {
+          addPartBox(stairGroup, postSize + 0.06, 0.28, postSize + 0.06, p.x, frameBotY, p.z, materialsCache.galvSteel, 2, 0.35 + idx * 0.1, 0.6);
+        }
+      });
+
+      // 2x10 House Ledger Board
+      addPartBox(stairGroup, L, rimDepth, rimThick, L0 + L / 2, frameMidY, rimThick / 2, landingFrameMat, landingStep(2), 0.45, 0, 1.2);
+      // Galvanized Z-Flashing on top of Ledger
+      addPartBox(stairGroup, L + 0.08, 0.03, rimThick + 0.06, L0 + L / 2, frameTopY + 0.015, (rimThick + 0.06) / 2, materialsCache.galvSteel, landingStep(2), 0.65, 0.4);
+      // Staggered 1/2" LedgerLOK Structural Screws
+      const numBolts = 6;
+      for (let b = 0; b < numBolts; b++) {
+        const bx = L0 + 0.35 + (b / (numBolts - 1)) * (L - 0.7);
+        const by = frameMidY + (b % 2 === 0 ? 0.20 : -0.20);
+        addPartBox(stairGroup, 0.07, 0.07, 0.10, bx, by, rimThick + 0.02, materialsCache.handrailMetal, landingStep(2), 0.72, 0, 0.4);
+      }
+
+      // -----------------------------------------------------------------------
+      // PHASE 3: LANDING DOUBLE 2x10 BEAM, RIM/JOISTS, HANGERS & DROP HEADER
+      // -----------------------------------------------------------------------
+      const beamThick = rimThick * 2;
+      const beamInnerZ = outerFrameZ - beamThick;
+      const beamCenterZ = outerFrameZ - beamThick / 2;
+
+      // Double 2x10 Outer Carrying Beam
+      addPartBox(stairGroup, L, rimDepth, beamThick, L0 + L / 2, frameMidY, beamCenterZ, landingFrameMat, landingStep(3), 0.05, 1.4);
+
+      // Front & Rear 2x10 Rim Joists
+      const joistSpanZ = beamInnerZ - rimThick;
+      const joistMidZ = rimThick + joistSpanZ / 2;
+      addPartBox(stairGroup, rimThick, rimDepth, joistSpanZ, L0 + rimThick / 2, frameMidY, joistMidZ, landingFrameMat, landingStep(3), 0.25, 1.2);
+      addPartBox(stairGroup, rimThick, rimDepth, joistSpanZ, L0 + L - rimThick / 2, frameMidY, joistMidZ, landingFrameMat, landingStep(3), 0.30, 1.2);
+
+      // Interior Landing Joists @ ~16" O.C. + Simpson LUS210Z Hangers
+      const numInteriorJoists = 2;
+      for (let j = 1; j <= numInteriorJoists; j++) {
+        const jx = L0 + (j / (numInteriorJoists + 1)) * L;
+        addPartBox(stairGroup, rimThick, rimDepth, joistSpanZ, jx, frameMidY, joistMidZ, landingFrameMat, landingStep(3), 0.4 + j * 0.1, 1.2);
+        addPartBox(stairGroup, 0.18, 0.56, 0.14, jx, frameMidY - 0.12, rimThick + 0.07, materialsCache.galvSteel, landingStep(3), 0.5 + j * 0.1, 0.5);
+        addPartBox(stairGroup, 0.18, 0.56, 0.14, jx, frameMidY - 0.12, beamInnerZ - 0.07, materialsCache.galvSteel, landingStep(3), 0.5 + j * 0.1, 0.5);
+      }
+
+      // Two Simpson DTT2Z Lateral Load Tension Ties
+      [L0 + rimThick + 0.08, L0 + L - rimThick - 0.08].forEach((tx, idx) => {
+        addPartBox(stairGroup, 0.16, 0.24, 0.64, tx, frameMidY, rimThick + 0.32, materialsCache.galvSteel, landingStep(3), 0.65 + idx * 0.08, 0, 0.5);
+      });
+
+      // Exact Stringer Bottom Edge Function (11.25" 2x12 lumber)
+      const D = 11.25 / 12;
+      const cosP = Math.cos(g.pitchRad);
+      const yStringerBot = (localX) => (rise / run) * localX + (rise - treadThick) - (D / cosP);
+      const yPlumbBot = yStringerBot(totalRun);
+
+      // Drop-Down Stringer Backing Header + 3/4" Plywood Gusset
+      const dropHeaderBotY = Math.min(frameBotY - 0.1, yPlumbBot - 0.04);
+      const dropHeaderH = frameBotY - dropHeaderBotY;
+      if (dropHeaderH > 0.02) {
+        const dropSpanZ = (outerFrameZ - postSize) - wallGap;
+        const dropMidZ = wallGap + dropSpanZ / 2;
+        addPartBox(stairGroup, rimThick, dropHeaderH, dropSpanZ, L0 + rimThick / 2, dropHeaderBotY + dropHeaderH / 2, dropMidZ, stringerMat, stringerStep === 0 ? 0 : 3, 0.80, -0.8);
+        const gussetH = frameTopY - dropHeaderBotY - 0.04;
+        addPartBox(stairGroup, 0.75 / 12, gussetH, dropSpanZ, L0 + rimThick + 0.375 / 12, dropHeaderBotY + gussetH / 2, dropMidZ, materialsCache.plywoodGusset, stringerStep === 0 ? 0 : 3, 0.88, -0.6);
+      }
+
+      // -----------------------------------------------------------------------
+      // PHASE 4: CONCRETE KICKER CLEAT, PRECISION 2x12 STRINGERS & LSCZ HANGERS
+      // -----------------------------------------------------------------------
+      const stringerShape = new THREE.Shape();
+      stringerShape.moveTo(0, 0);
+      for (let i = 0; i < T; i++) {
+        const ySeat = (i + 1) * rise - treadThick;
+        stringerShape.lineTo(i * run, ySeat);
+        stringerShape.lineTo((i + 1) * run, ySeat);
+      }
+      stringerShape.lineTo(totalRun, yPlumbBot);
+      stringerShape.lineTo(g.xSeatFt, 0);
+      stringerShape.closePath();
+
+      const stringerGeo = new THREE.ExtrudeGeometry(stringerShape, {
+        depth: stringerThick,
+        bevelEnabled: false,
+      });
+
+      const zStrStart = wallGap;
+      const zStrEnd = outerFrameZ - stringerThick;
+      const zStrSpan = zStrEnd - zStrStart;
+
+      // Bottom Concrete Pad 2x4 PT Kicker Cleat
+      if (!(g.isCheapest && state.reuseStringers)) {
+        const cleatW = 3.5 / 12;
+        const cleatH = 1.5 / 12;
+        const cleatSpanZ = outerFrameZ - wallGap;
+        const cleatX = S0 + g.xSeatFt + cleatW / 2;
+        addPartBox(stairGroup, cleatW, cleatH, cleatSpanZ, cleatX, cleatH / 2, wallGap + cleatSpanZ / 2, materialsCache.ptFraming, 4, 0.05, 0.8);
+        for (let k = 0; k < 3; k++) {
+          const kz = wallGap + 0.4 + (k / 2) * (cleatSpanZ - 0.8);
+          addPartBox(stairGroup, 0.07, 0.14, 0.07, cleatX, cleatH + 0.02, kz, materialsCache.galvSteel, 4, 0.12, 0.5);
+        }
+      }
+
+      // Extruded Notched 2x12 Stringers + Simpson LSCZ Connectors
+      const stringerZList = [];
+      for (let s = 0; s < g.numStringers; s++) {
+        const frac = g.numStringers === 1 ? 0 : s / (g.numStringers - 1);
+        const zPos = zStrStart + frac * zStrSpan;
+        stringerZList.push(zPos);
+        const mesh = new THREE.Mesh(stringerGeo, stringerMat);
+        mesh.position.set(S0, 0, zPos);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        stairGroup.add(mesh);
+        registerAnimPart(mesh, stringerStep, 0.20 + frac * 0.45, 1.8);
+
+        addPartBox(stairGroup, 0.28, 0.32, stringerThick + 0.04, L0 - 0.14, yPlumbBot + 0.16, zPos + stringerThick / 2, materialsCache.galvSteel, stringerStep, 0.72 + frac * 0.15, -0.5);
+      }
+
+      // Two 1/2" Solid PVC Wall Air-Gap Standoff Spacers
+      [0.32, 0.68].forEach((f, idx) => {
+        const sx = S0 + totalRun * f;
+        const sy = yStringerBot(totalRun * f) + 0.35;
+        addPartBox(stairGroup, 0.25, 0.25, wallGap, sx, sy, wallGap / 2, materialsCache.whiteTrim, stringerStep, 0.88 + idx * 0.06, 0, 0.3);
+      });
+
+      // Pre-compute Engineered 4-Post Stair Guardrail X Positions (≤5'-6" diagonal spacing!)
+      const newelW = g.isBudgetTrim ? 3.5 / 12 : 4.0 / 12;
+      const railZ = outerFrameZ - newelW / 2;
+      const p1X = S0 + newelW / 2 + 0.06;
+      const p4X_trans = L0 + rimThick + newelW / 2;
+      const p2X = p1X + (p4X_trans - p1X) * (1 / 3);
+      const p3X = p1X + (p4X_trans - p1X) * (2 / 3);
+
+      // PHASE 4 ENGINEERED INTER-STRINGER ANTI-TWIST BLOCKING (2x10 solid blocks between outer 2 stringers)
+      const zOuterInnerFace = stringerZList[stringerZList.length - 1];
+      const zSecondOuterFace = stringerZList[stringerZList.length - 2] + stringerThick;
+      const blockSpanZ = Math.max(0.25, zOuterInnerFace - zSecondOuterFace);
+      const blockMidZ = zSecondOuterFace + blockSpanZ / 2;
+
+      [p1X, p2X, p3X].forEach((bx, idx) => {
+        const localX = Math.max(0.2, bx - S0);
+        const yBot = Math.max(0.08, yStringerBot(localX) + 0.04);
+        const yTop = Math.min(totalRise - treadThick - 0.1, (rise / run) * localX + rise - treadThick - 0.18);
+        const blockH = Math.max(0.32, Math.min(0.68, yTop - yBot));
+        addPartBox(stairGroup, rimThick, blockH, blockSpanZ, bx, yBot + blockH / 2, blockMidZ, materialsCache.ptFraming, 4, 0.84 + idx * 0.05, 0.9);
+      });
+
+      // -----------------------------------------------------------------------
+      // PHASE 5: RISERS (OR 2x4 OPEN-RISER BACKERS) & OUTER FASCIA TRIM
+      // -----------------------------------------------------------------------
+      const treadWidth = W - wallGap;
+      const treadMidZ = wallGap + treadWidth / 2;
+
+      for (let i = 0; i < T; i++) {
+        const fullRiserH = rise - treadThick;
+        const rH = g.isBudgetTrim ? Math.min(fullRiserH, 3.5 / 12) : fullRiserH;
+        const rTopY = (i + 1) * rise - treadThick;
+        const rCenterY = rTopY - rH / 2;
+        addPartBox(stairGroup, riserThick, rH, treadWidth, S0 + i * run - riserThick / 2, rCenterY, treadMidZ, trimMat, 5, (i / T) * 0.65, 0, 0.6);
+      }
+
+      const topRiserFullH = rise - treadThick;
+      const topRiserH = g.isBudgetTrim ? Math.min(topRiserFullH, 3.5 / 12) : topRiserFullH;
+      addPartBox(stairGroup, riserThick, topRiserH, treadWidth, L0 - riserThick / 2, frameTopY - topRiserH / 2, treadMidZ, trimMat, 5, 0.72, 0, 0.6);
+
+      if (!state.xrayMode && !g.isBudgetTrim) {
+        const skirtGeo = new THREE.ExtrudeGeometry(stringerShape, { depth: fasciaThick, bevelEnabled: false });
+        const skirtMesh = new THREE.Mesh(skirtGeo, trimMat);
+        skirtMesh.position.set(S0, 0, outerFrameZ);
+        skirtMesh.castShadow = true;
+        skirtMesh.receiveShadow = true;
+        stairGroup.add(skirtMesh);
+        registerAnimPart(skirtMesh, 5, 0.80, 0, 1.0);
+
+        addPartBox(stairGroup, L + fasciaThick, rimDepth + 0.04, fasciaThick, L0 + (L + fasciaThick) / 2, frameMidY, outerFrameZ + fasciaThick / 2, trimMat, 5, 0.88, 0, 1.0);
+        addPartBox(stairGroup, fasciaThick, rimDepth + 0.04, outerFrameZ, L0 + L + fasciaThick / 2, frameMidY, outerFrameZ / 2, trimMat, 5, 0.94, 0, 0.8);
+      }
+
+      // -----------------------------------------------------------------------
+      // PHASE 6: LANDING DECKING & TWO-BOARD DRAINING STAIR TREADS
+      // -----------------------------------------------------------------------
+      const deckGap = 0.25 / 12;
+      const landBoardCount = 8;
+      const landBoardW = (treadWidth - (landBoardCount - 1) * deckGap) / landBoardCount;
+      const landBoardLen = L + riserThick + nosing;
+      const landBoardMidX = L0 + (L - riserThick - nosing) / 2;
+      const landDeckY = totalRise - treadThick / 2;
+
+      for (let b = 0; b < landBoardCount; b++) {
+        const bz = wallGap + landBoardW / 2 + b * (landBoardW + deckGap);
+        addPartBox(
+          stairGroup,
+          landBoardLen,
+          treadThick,
+          landBoardW,
+          landBoardMidX,
+          landDeckY,
+          bz,
+          landingDeckMat,
+          landingStep(6),
+          (b / landBoardCount) * 0.35,
+          0.9
+        );
+      }
+
+      // Two-Board Draining Stair Treads (1" IRC nosing beyond riser face, 1/4" center gap)
+      const treadTotalDepth = run + nosing;
+      const singleBoardDepth = (treadTotalDepth - deckGap) / 2;
+      for (let i = 0; i < T; i++) {
+        const treadTopY = (i + 1) * rise;
+        const treadCenterY = treadTopY - treadThick / 2;
+        const frontEdgeX = S0 + i * run - riserThick - nosing;
+        const frontBoardX = frontEdgeX + singleBoardDepth / 2;
+        const backBoardX = frontEdgeX + singleBoardDepth + deckGap + singleBoardDepth / 2;
+        const ordBase = 0.35 + (i / T) * 0.60;
+
+        addPartBox(stairGroup, singleBoardDepth, treadThick, treadWidth, frontBoardX, treadCenterY, treadMidZ, treadMat, 6, ordBase, 0.8);
+        addPartBox(stairGroup, singleBoardDepth, treadThick, treadWidth, backBoardX, treadCenterY, treadMidZ, treadMat, 6, ordBase + 0.02, 0.8);
+      }
+
+      // -----------------------------------------------------------------------
+      // PHASE 7: ENGINEERED OUTER GUARDRAIL (4 STAIR POSTS @ ≤5.5' + DTT2Z TIES)
+      // -----------------------------------------------------------------------
+      const guardH = state.guardHeightIn / 12;
+      const p3X_land = p4X_trans; // Front landing transition post
+      const p4X_rear = L0 + L - rimThick - newelW / 2;
+      const p5Z = wallGap + newelW / 2;
+
+      const railThickY = 0.16;
+      const railThickZ = 0.22;
+
+      const yLevelTop = totalRise + guardH - railThickY / 2;
+      const yLevelBot = totalRise + 0.26;
+      const slope = rise / run;
+      const yStairTopAt = (x) => yLevelTop - (p3X_land - x) * slope;
+      const yStairBotAt = (x) => yLevelBot - (p3X_land - x) * slope;
+
+      const addNewelPost = (px, pyBottom, pyTop, pz, mat, step, subOrd) => {
+        const h = pyTop - pyBottom;
+        addPartBox(stairGroup, newelW, h, newelW, px, pyBottom + h / 2, pz, mat, step, subOrd, 1.4);
+        if (!g.isBudgetTrim) {
+          addPartBox(stairGroup, newelW + 0.09, 0.06, newelW + 0.09, px, pyTop + 0.03, pz, mat, step, Math.min(1, subOrd + 0.04), 0.6);
+          const capRoof = new THREE.Mesh(new THREE.ConeGeometry((newelW + 0.07) * 0.71, 0.09, 4), mat);
+          capRoof.rotation.y = Math.PI / 4;
+          capRoof.position.set(px, pyTop + 0.105, pz);
+          stairGroup.add(capRoof);
+          registerAnimPart(capRoof, step, Math.min(1, subOrd + 0.06), 0.6);
+        }
+      };
+
+      // Helper: Engineered Dual 1/2" Through-Bolts + Simpson DTT2Z Post Tension Tie
+      const addEngineeredPostHardware = (px, yBoltTop, yBoltBot, step, subOrd) => {
+        // Two 1/2" galvanized through-bolts passing through outer stringer/beam & post
+        [yBoltTop, yBoltBot].forEach((by) => {
+          addPartBox(stairGroup, 0.09, 0.09, newelW + 0.18, px, by, railZ + 0.03, materialsCache.handrailMetal, step, subOrd, 0, 0.4);
+        });
+        // Simpson DTT2Z Galvanized Tension Tie anchored to top bolt & screwed into perpendicular blocking
+        addPartBox(stairGroup, 0.18, 0.22, 0.58, px, yBoltTop, railZ - newelW / 2 - 0.29, materialsCache.galvSteel, step, Math.min(1, subOrd + 0.03), 0, -0.4);
+      };
+
+      // Post 1: Bottom Stair Newel (Anchored to concrete pad + bolted to stringer & block)
+      addPartBox(stairGroup, newelW + 0.10, 0.14, newelW + 0.10, p1X, 0.07, railZ, materialsCache.galvSteel, 7, 0.02, 0.4);
+      addNewelPost(p1X, 0.04, yStairTopAt(p1X) + 0.22, railZ, stairRailMat, 7, 0.05);
+      addEngineeredPostHardware(p1X, 0.48, 0.18, 7, 0.08);
+
+      // Post 2: Mid-Lower Stair Newel (~4'-7" horizontal / 5'-6" diagonal from bottom)
+      const p2BotY = yStringerBot(p2X - S0) + 0.05;
+      addNewelPost(p2X, p2BotY, yStairTopAt(p2X) + 0.22, railZ, stairRailMat, 7, 0.11);
+      addEngineeredPostHardware(p2X, p2BotY + 0.48, p2BotY + 0.14, 7, 0.14);
+
+      // Post 3: Mid-Upper Stair Newel (~4'-7" horizontal / 5'-6" diagonal from top)
+      const p3BotY = yStringerBot(p3X - S0) + 0.05;
+      addNewelPost(p3X, p3BotY, yStairTopAt(p3X) + 0.22, railZ, stairRailMat, 7, 0.17);
+      addEngineeredPostHardware(p3X, p3BotY + 0.48, p3BotY + 0.14, 7, 0.20);
+
+      // Upper Landing Corner Posts (Through-bolted inside double beam & rim with DTT2Z ties)
+      const landGuardStep = landingStep(7);
+      const pLandTopY = yLevelTop + 0.22;
+      addNewelPost(p3X_land, frameBotY, pLandTopY, railZ, landingRailMat, landGuardStep, 0.23);
+      addEngineeredPostHardware(p3X_land, frameTopY - 0.18, frameBotY + 0.18, landGuardStep, 0.25);
+
+      addNewelPost(p4X_rear, frameBotY, pLandTopY, railZ, landingRailMat, landGuardStep, 0.27);
+      addEngineeredPostHardware(p4X_rear, frameTopY - 0.18, frameBotY + 0.18, landGuardStep, 0.29);
+
+      addNewelPost(p4X_rear, frameBotY, pLandTopY, p5Z, landingRailMat, landGuardStep, 0.31);
+
+      const addSlopedRail = (x1, y1, x2, y2, z, ty, tz, mat, step, subOrd) => {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, ty, tz), mat);
+        mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, z);
+        mesh.rotation.z = angle;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        stairGroup.add(mesh);
+        return registerAnimPart(mesh, step, subOrd, 1.0);
+      };
+
+      addSlopedRail(p1X, yStairBotAt(p1X), p3X_land, yLevelBot, railZ, 0.13, 0.16, stairRailMat, 7, 0.35);
+      addSlopedRail(p1X, yStairTopAt(p1X), p3X_land, yLevelTop, railZ, railThickY, railThickZ, stairRailMat, 7, 0.40);
+
+      const balW = g.isBudgetTrim ? 1.5 / 12 : 1.25 / 12;
+      const balSpacing = 4.4 / 12;
+      const stairSpanX = p3X_land - p1X;
+      for (let bx = p1X + newelW / 2 + 0.24; bx < p3X_land - newelW / 2 - 0.14; bx += balSpacing) {
+        if (Math.abs(bx - p2X) < newelW / 2 + 0.10 || Math.abs(bx - p3X) < newelW / 2 + 0.10) continue;
+        const bBot = yStairBotAt(bx);
+        const bTop = yStairTopAt(bx);
+        const bh = bTop - bBot;
+        const ord = 0.45 + ((bx - p1X) / stairSpanX) * 0.33;
+        addPartBox(stairGroup, balW, bh, balW, bx, bBot + bh / 2, railZ, stairRailMat, 7, ord, 0.8);
+      }
+
+      // Upper Landing Outer Level Rails & Balusters
+      const landOuterLen = p4X_rear - p3X_land;
+      addPartBox(stairGroup, landOuterLen, 0.13, 0.16, (p3X_land + p4X_rear) / 2, yLevelBot, railZ, landingRailMat, landGuardStep, 0.78, 0.9);
+      addPartBox(stairGroup, landOuterLen, railThickY, railThickZ, (p3X_land + p4X_rear) / 2, yLevelTop, railZ, landingRailMat, landGuardStep, 0.81, 0.9);
+      const landBalH = yLevelTop - yLevelBot;
+      for (let bx = p3X_land + newelW / 2 + 0.24; bx < p4X_rear - newelW / 2 - 0.14; bx += balSpacing) {
+        addPartBox(stairGroup, balW, landBalH, balW, bx, yLevelBot + landBalH / 2, railZ, landingRailMat, landGuardStep, 0.85, 0.7);
+      }
+
+      // Upper Landing Rear Level Rails & Balusters
+      const rearSpanZ = railZ - p5Z;
+      addPartBox(stairGroup, 0.16, 0.13, rearSpanZ, p4X_rear, yLevelBot, (p5Z + railZ) / 2, landingRailMat, landGuardStep, 0.89, 0.9);
+      addPartBox(stairGroup, railThickZ, railThickY, rearSpanZ, p4X_rear, yLevelTop, (p5Z + railZ) / 2, landingRailMat, landGuardStep, 0.92, 0.9);
+      for (let bz = p5Z + newelW / 2 + 0.24; bz < railZ - newelW / 2 - 0.14; bz += balSpacing) {
+        addPartBox(stairGroup, balW, landBalH, balW, p4X_rear, yLevelBot + landBalH / 2, bz, landingRailMat, landGuardStep, 0.95, 0.7);
+      }
+
+      // -----------------------------------------------------------------------
+      // PHASE 8: CONTINUOUS 1.5" GRASPABLE HANDRAIL + RETURNS & BRACKETS
+      // -----------------------------------------------------------------------
+      if (g.effectiveHandrail !== 'none') {
+        const isWall = g.effectiveHandrail === 'wall';
+        const hrHeight = 35 / 12;
+        const hrRadius = 0.75 / 12;
+        const hrZ = isWall ? 0.20 : (railZ - newelW / 2 - 0.16);
+        const hrX1 = isWall ? (S0 - nosing) : p1X;
+        const hrX2 = isWall ? L0 : p3X_land;
+        const hrY1 = rise + hrHeight + (hrX1 - S0) * slope;
+        const hrY2 = rise + hrHeight + (hrX2 - S0) * slope;
+
+        const hrDx = hrX2 - hrX1;
+        const hrDy = hrY2 - hrY1;
+        const hrLen = Math.hypot(hrDx, hrDy);
+        const hrAngle = Math.atan2(hrDy, hrDx);
+
+        const hrMat = g.isBudgetTrim ? materialsCache.ptFraming : materialsCache.handrailMetal;
+        const hrGeo = new THREE.CylinderGeometry(hrRadius, hrRadius, hrLen, 16);
+        hrGeo.rotateZ(Math.PI / 2);
+        const hrMesh = new THREE.Mesh(hrGeo, hrMat);
+        hrMesh.position.set((hrX1 + hrX2) / 2, (hrY1 + hrY2) / 2, hrZ);
+        hrMesh.rotation.z = hrAngle;
+        hrMesh.castShadow = true;
+        stairGroup.add(hrMesh);
+        registerAnimPart(hrMesh, 8, 0.40, 0.6, isWall ? 0.5 : -0.5);
+
+        const targetZ = isWall ? 0 : railZ;
+        const connLen = Math.abs(targetZ - hrZ);
+        const connMidZ = (targetZ + hrZ) / 2;
+
+        const addReturn = (rx, ry, ord) => {
+          const rGeo = new THREE.CylinderGeometry(hrRadius, hrRadius, connLen, 12);
+          rGeo.rotateX(Math.PI / 2);
+          const rMesh = new THREE.Mesh(rGeo, hrMat);
+          rMesh.position.set(rx, ry, connMidZ);
+          stairGroup.add(rMesh);
+          registerAnimPart(rMesh, 8, ord, 0.3);
+        };
+        addReturn(hrX1, hrY1, 0.70);
+        addReturn(hrX2, hrY2, 0.85);
+
+        const bracketXs = isWall
+          ? [hrX1 + hrDx * 0.12, hrX1 + hrDx * 0.38, hrX1 + hrDx * 0.64, hrX1 + hrDx * 0.90]
+          : [p1X, p2X, p3X, p3X_land];
+        bracketXs.forEach((bx, idx) => {
+          const by = hrY1 + ((bx - hrX1) / hrDx) * hrDy;
+          addPartBox(stairGroup, 0.10, 0.14, connLen, bx, by - 0.08, connMidZ, materialsCache.handrailMetal, 8, 0.10 + idx * 0.08, 0.2);
+        });
+      }
+
+      // Immediately apply current construction scrub progress
+      applyConstructionProgress(animState.progress);
+    }
+
+    // =========================================================================
+    // 7. INSTRUCTIONAL CONSTRUCTION ANIMATION SCRUBBER ENGINE
+    // =========================================================================
+    function applyConstructionProgress(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      animState.progress = clamped;
+
+      for (let i = 0; i < animState.parts.length; i++) {
+        const mesh = animState.parts[i];
+        const a = mesh.userData.anim;
+        if (!a) continue;
+
+        if (a.step === 0) {
+          mesh.visible = true;
+          mesh.position.copy(a.targetPos);
+          mesh.scale.set(1, 1, 1);
+          continue;
+        }
+
+        const phase = BUILD_PHASES[a.step];
+        const span = phase.end - phase.start;
+        const localStart = phase.start + a.subOrder * span * 0.55;
+        const localDur = span * 0.45;
+        const rawT = (clamped - localStart) / Math.max(0.01, localDur);
+
+        if (rawT <= 0) {
+          mesh.visible = false;
+        } else if (rawT >= 1) {
+          mesh.visible = true;
+          mesh.position.copy(a.targetPos);
+          mesh.scale.set(1, 1, 1);
+        } else {
+          mesh.visible = true;
+          const e = easeOutCubic(rawT);
+          const inv = 1 - e;
+          mesh.position.set(
+            a.targetPos.x,
+            a.targetPos.y + a.dropY * inv,
+            a.targetPos.z + a.dropZ * inv
+          );
+          const s = 0.65 + 0.35 * e;
+          mesh.scale.set(s, s, s);
+        }
+      }
+
+      const scrubber = document.getElementById('anim-scrubber');
+      if (scrubber && Math.abs(parseFloat(scrubber.value) - clamped) > 0.1) {
+        scrubber.value = clamped;
+      }
+      const pctEl = document.getElementById('anim-pct');
+      if (pctEl) pctEl.textContent = `${Math.round(clamped)}%`;
+
+      let activePhase = BUILD_PHASES[0];
+      for (let p = 1; p < BUILD_PHASES.length; p++) {
+        if (clamped > BUILD_PHASES[p].start) activePhase = BUILD_PHASES[p];
+      }
+      if (clamped >= 99.5) activePhase = BUILD_PHASES[8];
+
+      // Auto-Cam Follow when phase transitions during playback
+      if (animState.isPlaying && animState.autoCam && activePhase.step !== animState.lastPhaseStep) {
+        setCameraPreset(activePhase.camPreset || 'iso');
+      }
+      animState.lastPhaseStep = activePhase.step;
+
+      // Update Instructional Card & Phase Jump Pills
+      const badgeEl = document.getElementById('anim-phase-badge');
+      const titleEl = document.getElementById('anim-step-title');
+      const checkEl = document.getElementById('anim-step-check');
+      const bulletsEl = document.getElementById('anim-step-bullets');
+      const hwEl = document.getElementById('anim-step-hardware');
+
+      if (badgeEl) badgeEl.textContent = `Phase ${activePhase.step}/8 • ${activePhase.label}`;
+      if (titleEl) titleEl.textContent = activePhase.title;
+      if (checkEl) checkEl.textContent = activePhase.check;
+      if (hwEl) hwEl.textContent = activePhase.hardware;
+
+      if (bulletsEl) {
+        let bullets = activePhase.bullets;
+        if (state.buildTier === 'cheapest' && activePhase.step >= 1 && activePhase.step <= 3) {
+          bullets = [
+            'Cheapest Reuse mode: Existing 58"×44" landing frame, concrete piers, and landing posts remain in place ($0).',
+            'Inspect existing ledger flashing and add two retrofit Simpson DTT2Z lateral tension ties into interior floor joists.',
+            'Tighten or replace any corroded fasteners on the existing landing before hanging the new stair flight.'
+          ];
+        } else if (state.handrailMode === 'none' && activePhase.step === 8) {
+          bullets = [
+            'Graspable 1.5" handrail is currently omitted per selection (note: IRC R311.7.8 requires a continuous grip rail for code approval).',
+            'Perform final wrench-check on all 1/2" guardrail through-bolts and Simpson DTT2Z tension ties.'
+          ];
+        }
+        bulletsEl.innerHTML = bullets.map((b) => `<li>${b}</li>`).join('');
+      }
+
+      document.querySelectorAll('.phase-pill').forEach((pill) => {
+        const ps = parseInt(pill.dataset.phase, 10);
+        if (ps === activePhase.step) {
+          pill.className = 'phase-pill rounded bg-sky-600 px-1.5 py-0.5 text-[9.5px] font-semibold text-white transition';
+        } else if (ps < activePhase.step) {
+          pill.className = 'phase-pill rounded bg-slate-800/90 px-1.5 py-0.5 text-[9.5px] font-medium text-sky-300/80 hover:bg-slate-700 transition';
+        } else {
+          pill.className = 'phase-pill rounded bg-slate-800 px-1.5 py-0.5 text-[9.5px] font-medium text-slate-400 hover:bg-slate-700 transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. 3D DIMENSION CALLOUTS & PROJECTED LABELS
+    // =========================================================================
+    function buildDimensions(g) {
+      clearGroup(dimGroup);
+      dimLabelData = [];
+      const overlay = document.getElementById('dim-overlay');
+      overlay.innerHTML = '';
+
+      dimGroup.visible = state.showDims;
+      if (!state.showDims) return;
+
+      const S0 = g.stairStartX;
+      const L0 = g.landingX0;
+      const L = g.landingLenFt;
+      const W = g.stairWidthFt;
+      const totalRise = g.totalRiseFt;
+      const guardH = state.guardHeightIn / 12;
+
+      const addDimLine = (p1, p2, title, sub, tickDir) => {
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        dimGroup.add(new THREE.Line(lineGeo, materialsCache.dimLine));
+
+        if (tickDir) {
+          const t1a = p1.clone().add(tickDir);
+          const t1b = p1.clone().sub(tickDir);
+          dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([t1a, t1b]), materialsCache.dimLine));
+
+          const t2a = p2.clone().add(tickDir);
+          const t2b = p2.clone().sub(tickDir);
+          dimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([t2a, t2b]), materialsCache.dimLine));
+        }
+
+        const mid = p1.clone().add(p2).multiplyScalar(0.5);
+        const el = document.createElement('div');
+        el.className = 'dim-label rounded-md border border-sky-400/50 bg-slate-950/85 px-1.5 py-0.5 text-center shadow-md backdrop-blur-xs';
+        el.innerHTML = `<div class="font-mono-tech text-[10px] font-bold text-sky-300 leading-tight">${title}</div>` +
+          (sub ? `<div class="text-[9px] font-medium text-slate-300 leading-tight">${sub}</div>` : '');
+        overlay.appendChild(el);
+        dimLabelData.push({ pos: mid, el });
+      };
+
+      // Total Vertical Rise
+      addDimLine(
+        new THREE.Vector3(L0 + L + 0.85, 0, W + 0.5),
+        new THREE.Vector3(L0 + L + 0.85, totalRise, W + 0.5),
+        `Rise ${inchesToFeetInches(g.totalRiseIn)}`,
+        `(${g.numRisers} @ ${g.riserHeightIn.toFixed(2)}")`,
+        new THREE.Vector3(0.22, 0, 0)
+      );
+
+      // Total Horizontal Run
+      addDimLine(
+        new THREE.Vector3(S0, 0.12, W + 1.3),
+        new THREE.Vector3(L0, 0.12, W + 1.3),
+        `Run ${inchesToFeetInches(g.totalRunIn)}`,
+        `(${g.numTreads} @ ${g.treadRunIn}")`,
+        new THREE.Vector3(0, 0, 0.24)
+      );
+
+      // Fixed Landing Length
+      const landDimY = totalRise + guardH + 0.90;
+      addDimLine(
+        new THREE.Vector3(L0, landDimY, W),
+        new THREE.Vector3(L0 + L, landDimY, W),
+        `Fixed Landing ${FIXED.landingLenIn}"`,
+        g.isCheapest ? 'Existing Kept' : 'Door Centered',
+        new THREE.Vector3(0, 0.22, 0)
+      );
+
+      // Stair & Landing Width
+      addDimLine(
+        new THREE.Vector3(S0 - 0.85, 0.12, 0),
+        new THREE.Vector3(S0 - 0.85, 0.12, W),
+        `Width ${FIXED.landingWidthIn}"`,
+        `${g.clearWidthIn.toFixed(1)}" Clear`,
+        new THREE.Vector3(0.22, 0, 0)
+      );
+
+      // Guardrail Height
+      addDimLine(
+        new THREE.Vector3(L0 + L + 0.85, totalRise, W + 0.5),
+        new THREE.Vector3(L0 + L + 0.85, totalRise + guardH, W + 0.5),
+        `Guard ${state.guardHeightIn}"`,
+        g.isCheapest ? 'Existing' : 'IRC Min',
+        new THREE.Vector3(0.22, 0, 0)
+      );
+
+      // Stringer Spec & Pitch
+      addDimLine(
+        new THREE.Vector3(S0 + 1.4, 0.9, W + 0.65),
+        new THREE.Vector3(L0 - 0.8, totalRise - 1.4, W + 0.65),
+        `${g.numStringers}× 2×12 (${g.actualOCIn.toFixed(1)}" O.C.)`,
+        `${g.pitchDeg.toFixed(1)}°`,
+        new THREE.Vector3(0, 0.2, 0)
+      );
+    }
+
+    function updateProjectedDimensionLabels() {
+      if (!state.showDims || !camera || !renderer) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const vec = new THREE.Vector3();
+
+      for (let i = 0; i < dimLabelData.length; i++) {
+        const item = dimLabelData[i];
+        vec.copy(item.pos).project(camera);
+        if (vec.z > 1 || vec.z < -1) {
+          item.el.style.opacity = '0';
+          continue;
+        }
+        const x = (vec.x * 0.5 + 0.5) * rect.width;
+        const y = (-vec.y * 0.5 + 0.5) * rect.height;
+        item.el.style.left = `${x}px`;
+        item.el.style.top = `${y}px`;
+        item.el.style.opacity = '1';
+      }
+    }
+
+    // =========================================================================
+    // 9. REAL CONSTRUCTION PLANS: LIVE 2D BLUEPRINT SVG & LUMBER CUT SHEET
+    // =========================================================================
+    function renderBlueprintSVG(g) {
+      const svg = document.getElementById('blueprint-svg');
+      if (!svg) return;
+
+      const W = 640, H = 330;
+      const matNames = { pt: '2×6 PT PINE', cedar: '5/4×6 CEDAR', composite: '1" COMPOSITE' };
+      const tierNames = { standard: 'STANDARD REBUILD', minimal: 'MINIMAL IRC', cheapest: 'CHEAPEST (REUSE LANDING)' };
+
+      if (state.blueprintTab === 'elev') {
+        const padLeft = 65;
+        const padBottom = 58;
+        const totalDrawFtX = g.totalRunFt + g.landingLenFt + 2.2;
+        const totalDrawFtY = g.totalRiseFt + 5.2;
+        const scale = Math.min((W - 125) / totalDrawFtX, (H - 90) / totalDrawFtY);
+
+        const sx = (ftX) => padLeft + ftX * scale;
+        const sy = (ftY) => (H - padBottom) - ftY * scale;
+
+        const runEnd = g.totalRunFt;
+        const landEnd = runEnd + g.landingLenFt;
+        const riseTop = g.totalRiseFt;
+        const rimBot = riseTop - g.treadThickFt - 9.25 / 12;
+        const guardTop = riseTop + state.guardHeightIn / 12;
+
+        let stairPts = `${sx(0).toFixed(1)},${sy(0).toFixed(1)} `;
+        for (let i = 0; i < g.numTreads; i++) {
+          const yT = (i + 1) * g.riserHeightFt;
+          stairPts += `${sx(i * g.treadRunFt).toFixed(1)},${sy(yT).toFixed(1)} `;
+          stairPts += `${sx((i + 1) * g.treadRunFt).toFixed(1)},${sy(yT).toFixed(1)} `;
+        }
+        const plumbBotY = riseTop - g.riserHeightFt - g.treadThickFt - g.plumbCutHeightFt;
+        stairPts += `${sx(runEnd).toFixed(1)},${sy(riseTop).toFixed(1)} `;
+        stairPts += `${sx(runEnd).toFixed(1)},${sy(plumbBotY).toFixed(1)} `;
+        stairPts += `${sx(g.xSeatFt).toFixed(1)},${sy(0).toFixed(1)}`;
+
+        const existingStroke = g.isCheapest ? '#94a3b8' : '#38bdf8';
+        const existingFill = g.isCheapest ? 'rgba(148,163,184,0.18)' : 'rgba(56,189,248,0.15)';
+        const strStroke = (g.isCheapest && state.reuseStringers) ? '#94a3b8' : '#f59e0b';
+        const strFill = (g.isCheapest && state.reuseStringers) ? 'rgba(148,163,184,0.16)' : 'rgba(245,158,11,0.16)';
+
+        const p3x = runEnd + 0.30;
+        const p1x = 0.22;
+        const p2ax = p1x + (p3x - p1x) * (1 / 3);
+        const p2bx = p1x + (p3x - p1x) * (2 / 3);
+        const yTop3 = guardTop;
+        const slopeBP = g.riserHeightFt / g.treadRunFt;
+        const yTopAt = (x) => yTop3 - (p3x - x) * slopeBP;
+        const yBotStrAt = (x) => Math.max(0.05, x * slopeBP - 0.95);
+        const railSVG = `
+          <line x1="${sx(p1x)}" y1="${sy(0)}" x2="${sx(p1x)}" y2="${sy(yTopAt(p1x) + 0.2)}" stroke="#e2e8f0" stroke-width="2.5"/>
+          <line x1="${sx(p2ax)}" y1="${sy(yBotStrAt(p2ax))}" x2="${sx(p2ax)}" y2="${sy(yTopAt(p2ax) + 0.2)}" stroke="#e2e8f0" stroke-width="2.5"/>
+          <line x1="${sx(p2bx)}" y1="${sy(yBotStrAt(p2bx))}" x2="${sx(p2bx)}" y2="${sy(yTopAt(p2bx) + 0.2)}" stroke="#e2e8f0" stroke-width="2.5"/>
+          <line x1="${sx(p3x)}" y1="${sy(rimBot)}" x2="${sx(p3x)}" y2="${sy(yTop3 + 0.2)}" stroke="${existingStroke}" stroke-width="2.5"/>
+          <line x1="${sx(landEnd - 0.3)}" y1="${sy(rimBot)}" x2="${sx(landEnd - 0.3)}" y2="${sy(yTop3 + 0.2)}" stroke="${existingStroke}" stroke-width="2.5"/>
+          <line x1="${sx(p1x)}" y1="${sy(yTopAt(p1x))}" x2="${sx(p3x)}" y2="${sy(yTop3)}" stroke="#e2e8f0" stroke-width="2"/>
+          <line x1="${sx(p3x)}" y1="${sy(yTop3)}" x2="${sx(landEnd - 0.3)}" y2="${sy(yTop3)}" stroke="${existingStroke}" stroke-width="2"/>
+          <circle cx="${sx(p1x)}" cy="${sy(0.45)}" r="3" fill="#34d399"/>
+          <circle cx="${sx(p2ax)}" cy="${sy(yBotStrAt(p2ax) + 0.45)}" r="3" fill="#34d399"/>
+          <circle cx="${sx(p2bx)}" cy="${sy(yBotStrAt(p2bx) + 0.45)}" r="3" fill="#34d399"/>
+          <circle cx="${sx(p3x)}" cy="${sy(riseTop - 0.35)}" r="3" fill="#34d399"/>
+        `;
+
+        let gripSVG = '';
+        if (g.effectiveHandrail !== 'none') {
+          const yG1 = g.riserHeightFt + 35 / 12;
+          const yG2 = riseTop + 35 / 12;
+          gripSVG = `<line x1="${sx(-0.08)}" y1="${sy(yG1)}" x2="${sx(runEnd)}" y2="${sy(yG2)}" stroke="#34d399" stroke-width="2" stroke-dasharray="5,3"/>`;
+        }
+
+        svg.innerHTML = `
+          <text x="12" y="18" fill="#38bdf8" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">SIDE ELEVATION — ${tierNames[state.buildTier]} • ${matNames[state.material]}</text>
+          <text x="628" y="18" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace">PITCH ${g.pitchDeg.toFixed(1)}° | THROAT ${g.throatIn.toFixed(2)}" | SCALE NTS</text>
+
+          <line x1="20" y1="${sy(0)}" x2="620" y2="${sy(0)}" stroke="#64748b" stroke-width="1.5"/>
+          <rect x="${sx(-1.2)}" y="${sy(0)}" width="${(3.2 * scale).toFixed(1)}" height="8" fill="#475569" stroke="#94a3b8" stroke-width="1"/>
+          <text x="${sx(-1.1)}" y="${sy(0) + 19}" fill="#94a3b8" font-size="8.5" font-family="JetBrains Mono, monospace">CONCRETE PAD (EL. 0'-0")</text>
+
+          <rect x="${sx(runEnd + 0.55)}" y="${sy(riseTop + 6.7)}" width="${(2.9 * scale).toFixed(1)}" height="${(6.7 * scale).toFixed(1)}" fill="rgba(148,163,184,0.06)" stroke="#64748b" stroke-dasharray="4,3" stroke-width="1"/>
+          <text x="${sx(runEnd + 2.0)}" y="${sy(riseTop + 4.2)}" text-anchor="middle" fill="#64748b" font-size="8" font-family="JetBrains Mono, monospace">FIXED DOOR</text>
+
+          <rect x="${sx(runEnd - 0.1)}" y="${sy(0.22)}" width="${(0.9 * scale).toFixed(1)}" height="${(2.0 * scale).toFixed(1)}" fill="rgba(148,163,184,0.2)" stroke="#94a3b8" stroke-dasharray="3,2"/>
+          <rect x="${sx(landEnd - 0.8)}" y="${sy(0.22)}" width="${(0.9 * scale).toFixed(1)}" height="${(2.0 * scale).toFixed(1)}" fill="rgba(148,163,184,0.2)" stroke="#94a3b8" stroke-dasharray="3,2"/>
+
+          <rect x="${sx(runEnd)}" y="${sy(rimBot)}" width="${(0.46 * scale).toFixed(1)}" height="${((rimBot - 0.22) * scale).toFixed(1)}" fill="${existingFill}" stroke="${existingStroke}" stroke-width="1.5"/>
+          <rect x="${sx(landEnd - 0.46)}" y="${sy(rimBot)}" width="${(0.46 * scale).toFixed(1)}" height="${((rimBot - 0.22) * scale).toFixed(1)}" fill="${existingFill}" stroke="${existingStroke}" stroke-width="1.5"/>
+
+          <rect x="${sx(runEnd)}" y="${sy(riseTop)}" width="${(g.landingLenFt * scale).toFixed(1)}" height="${((riseTop - rimBot) * scale).toFixed(1)}" fill="${existingFill}" stroke="${existingStroke}" stroke-width="1.8"/>
+          <rect x="${sx(runEnd)}" y="${sy(rimBot)}" width="${(0.25 * scale).toFixed(1)}" height="${(Math.max(0.1, rimBot - plumbBotY) * scale).toFixed(1)}" fill="rgba(245,158,11,0.35)" stroke="#f59e0b" stroke-width="1.2"/>
+
+          <polygon points="${stairPts}" fill="${strFill}" stroke="${strStroke}" stroke-width="1.8"/>
+          <rect x="${sx(g.xSeatFt)}" y="${sy(0.14)}" width="${(0.32 * scale).toFixed(1)}" height="${(0.14 * scale).toFixed(1)}" fill="#f59e0b"/>
+
+          ${railSVG}
+          ${gripSVG}
+
+          <line x1="${sx(0)}" y1="${sy(0) + 32}" x2="${sx(runEnd)}" y2="${sy(0) + 32}" stroke="#38bdf8" stroke-width="1"/>
+          <line x1="${sx(0)}" y1="${sy(0) + 27}" x2="${sx(0)}" y2="${sy(0) + 37}" stroke="#38bdf8" stroke-width="1"/>
+          <line x1="${sx(runEnd)}" y1="${sy(0) + 27}" x2="${sx(runEnd)}" y2="${sy(0) + 37}" stroke="#38bdf8" stroke-width="1"/>
+          <text x="${sx(runEnd / 2)}" y="${sy(0) + 44}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="600" font-family="JetBrains Mono, monospace">RUN ${inchesToFeetInches(g.totalRunIn)} (${g.numTreads} TREADS @ ${g.treadRunIn}")</text>
+
+          <line x1="${sx(runEnd)}" y1="${sy(0) + 32}" x2="${sx(landEnd)}" y2="${sy(0) + 32}" stroke="#38bdf8" stroke-width="1"/>
+          <line x1="${sx(landEnd)}" y1="${sy(0) + 27}" x2="${sx(landEnd)}" y2="${sy(0) + 37}" stroke="#38bdf8" stroke-width="1"/>
+          <text x="${sx((runEnd + landEnd) / 2)}" y="${sy(0) + 44}" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="600" font-family="JetBrains Mono, monospace">4'-10" FIXED</text>
+
+          <line x1="${sx(landEnd) + 18}" y1="${sy(0)}" x2="${sx(landEnd) + 18}" y2="${sy(riseTop)}" stroke="#38bdf8" stroke-width="1"/>
+          <line x1="${sx(landEnd) + 13}" y1="${sy(0)}" x2="${sx(landEnd) + 23}" y2="${sy(0)}" stroke="#38bdf8" stroke-width="1"/>
+          <line x1="${sx(landEnd) + 13}" y1="${sy(riseTop)}" x2="${sx(landEnd) + 23}" y2="${sy(riseTop)}" stroke="#38bdf8" stroke-width="1"/>
+          <text x="${sx(landEnd) + 24}" y="${sy(riseTop / 2)}" fill="#38bdf8" font-size="9" font-weight="600" font-family="JetBrains Mono, monospace">RISE</text>
+          <text x="${sx(landEnd) + 24}" y="${sy(riseTop / 2) + 11}" fill="#e2e8f0" font-size="9" font-family="JetBrains Mono, monospace">${inchesToFeetInches(g.totalRiseIn)}</text>
+          <text x="${sx(landEnd) + 24}" y="${sy(riseTop / 2) + 22}" fill="#94a3b8" font-size="8" font-family="JetBrains Mono, monospace">${g.numRisers}@${g.riserHeightIn.toFixed(2)}"</text>
+
+          <text x="14" y="42" fill="#f59e0b" font-size="8.5" font-family="JetBrains Mono, monospace">&#9632; ${g.numStringers}× 2×12×${g.stringerStockFt}' STRINGERS (${g.actualOCIn.toFixed(1)}" O.C.)</text>
+          <text x="14" y="55" fill="#e2e8f0" font-size="8.5" font-family="JetBrains Mono, monospace">&#9632; 4 STAIR POSTS @ 5'-6" DIAG. + DTT2Z &amp; INTER-STRINGER BLOCKING</text>
+          <text x="14" y="68" fill="#34d399" font-size="8.5" font-family="JetBrains Mono, monospace">&#9632; GREEN DOTS: 1/2" THROUGH-BOLTS + SIMPSON DTT2Z POST TIES</text>
+        `;
+      } else {
+        const padLeft = 50;
+        const padTop = 78;
+        const totalFtX = g.totalRunFt + g.landingLenFt;
+        const scale = Math.min((W - 105) / totalFtX, 155 / g.stairWidthFt);
+
+        const px = (ftX) => padLeft + ftX * scale;
+        const py = (ftZ) => padTop + ftZ * scale;
+
+        const runEnd = g.totalRunFt;
+        const landEnd = runEnd + g.landingLenFt;
+        const wFt = g.stairWidthFt;
+
+        let strLines = '';
+        const zStart = 0.5 / 12;
+        const zEnd = wFt - (g.isBudgetTrim ? 0 : 0.75 / 12) - 1.5 / 12;
+        let zSecond = zStart;
+        for (let s = 0; s < g.numStringers; s++) {
+          const z = zStart + (s / (g.numStringers - 1)) * (zEnd - zStart);
+          if (s === g.numStringers - 2) zSecond = z;
+          strLines += `<rect x="${px(0)}" y="${py(z)}" width="${(runEnd * scale).toFixed(1)}" height="${Math.max(3, (1.5 / 12) * scale).toFixed(1)}" fill="${(g.isCheapest && state.reuseStringers) ? '#94a3b8' : '#f59e0b'}" opacity="0.85"/>`;
+        }
+        // Perpendicular inter-stringer anti-twist blocking at the 3 lower stair posts
+        const blockXs = [0.22, 0.22 + (runEnd + 0.08) / 3, 0.22 + (runEnd + 0.08) * (2 / 3)];
+        let blockRects = '';
+        blockXs.forEach((bx) => {
+          blockRects += `<rect x="${px(bx) - 2}" y="${py(zSecond)}" width="4" height="${((zEnd - zSecond) * scale).toFixed(1)}" fill="#34d399"/>`;
+        });
+
+        let treadLines = '';
+        for (let i = 1; i < g.numTreads; i++) {
+          const tx = px(i * g.treadRunFt);
+          treadLines += `<line x1="${tx}" y1="${py(0.05)}" x2="${tx}" y2="${py(wFt)}" stroke="rgba(226,232,240,0.22)" stroke-width="1"/>`;
+        }
+
+        let joistLines = '';
+        for (let j = 1; j <= 2; j++) {
+          const jx = px(runEnd + (j / 3) * g.landingLenFt);
+          joistLines += `<line x1="${jx}" y1="${py(0.12)}" x2="${jx}" y2="${py(wFt - 0.25)}" stroke="${g.isCheapest ? '#94a3b8' : '#38bdf8'}" stroke-width="2.5"/>`;
+        }
+
+        svg.innerHTML = `
+          <text x="12" y="18" fill="#38bdf8" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">FRAMING PLAN (TOP VIEW) — ${g.numStringers} STRINGERS @ ${g.actualOCIn.toFixed(1)}" O.C.</text>
+          <text x="628" y="18" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace">1/2" AIR GAP AT SIDING | NO INNER RAIL</text>
+
+          <rect x="${px(-0.8)}" y="${py(0) - 24}" width="${((landEnd + 1.5) * scale).toFixed(1)}" height="24" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+          <text x="${px(runEnd * 0.45)}" y="${py(0) - 9}" fill="#94a3b8" font-size="9" font-family="JetBrains Mono, monospace">EXISTING HOUSE WALL (NO STRUCTURAL HANGERS ALONG STAIR SLOPE)</text>
+          <rect x="${px(runEnd + 0.55)}" y="${py(0) - 5}" width="${(2.9 * scale).toFixed(1)}" height="6" fill="#34d399"/>
+          <text x="${px(runEnd + 2.0)}" y="${py(0) - 10}" text-anchor="middle" fill="#34d399" font-size="8.5" font-weight="700" font-family="JetBrains Mono, monospace">FIXED DOOR</text>
+
+          <rect x="${px(runEnd)}" y="${py(0)}" width="${(g.landingLenFt * scale).toFixed(1)}" height="5" fill="#38bdf8"/>
+          <rect x="${px(runEnd + 0.15)}" y="${py(0)}" width="6" height="18" fill="#34d399"/>
+          <rect x="${px(landEnd - 0.35)}" y="${py(0)}" width="6" height="18" fill="#34d399"/>
+
+          <rect x="${px(runEnd)}" y="${py(0)}" width="${(g.landingLenFt * scale).toFixed(1)}" height="${(wFt * scale).toFixed(1)}" fill="rgba(56,189,248,0.10)" stroke="${g.isCheapest ? '#94a3b8' : '#38bdf8'}" stroke-width="2"/>
+          ${joistLines}
+          <rect x="${px(runEnd)}" y="${py(wFt - 0.46)}" width="${(0.46 * scale).toFixed(1)}" height="${(0.46 * scale).toFixed(1)}" fill="#e2e8f0"/>
+          <rect x="${px(landEnd - 0.46)}" y="${py(wFt - 0.46)}" width="${(0.46 * scale).toFixed(1)}" height="${(0.46 * scale).toFixed(1)}" fill="#e2e8f0"/>
+
+          <rect x="${px(0)}" y="${py(zStart)}" width="${(runEnd * scale).toFixed(1)}" height="${((wFt - zStart) * scale).toFixed(1)}" fill="rgba(245,158,11,0.06)" stroke="#475569" stroke-width="1"/>
+          ${treadLines}
+          ${strLines}
+          ${blockRects}
+
+          <rect x="${px(g.xSeatFt)}" y="${py(zStart)}" width="5" height="${((wFt - zStart) * scale).toFixed(1)}" fill="#34d399"/>
+
+          <line x1="${px(0) - 18}" y1="${py(0)}" x2="${px(0) - 18}" y2="${py(wFt)}" stroke="#38bdf8" stroke-width="1"/>
+          <text x="${px(0) - 24}" y="${py(wFt / 2)}" text-anchor="end" fill="#38bdf8" font-size="9" font-weight="600" font-family="JetBrains Mono, monospace">44"</text>
+
+          <text x="14" y="290" fill="#38bdf8" font-size="8.5" font-family="JetBrains Mono, monospace">&#9632; BLUE: 2×10 LEDGER, DOUBLE BEAM &amp; JOISTS (58"×44" FIXED LANDING)</text>
+          <text x="14" y="304" fill="#f59e0b" font-size="8.5" font-family="JetBrains Mono, monospace">&#9632; AMBER: ${g.numStringers}× NOTCHED 2×12×${g.stringerStockFt}' STRINGERS (${g.actualOCIn.toFixed(1)}" O.C.) + 1/2" WALL GAP</text>
+          <text x="14" y="318" fill="#34d399" font-size="8.5" font-family="JetBrains Mono, monospace">&#9632; GREEN: INTER-STRINGER ANTI-TWIST BLOCKING + DTT2Z TIES + PAD CLEAT</text>
+        `;
+      }
+    }
+
+    function buildCutSheet(g) {
+      const matStock = state.material === 'pt' ? '2×6 PT' : (state.material === 'cedar' ? '5/4×6 Cedar' : '1×5.5 Comp.');
+      const rows = [];
+
+      if (!(g.isCheapest && state.reuseStringers)) {
+        rows.push({
+          member: `Notched Stair Stringers`,
+          stock: `2×12×${g.stringerStockFt}' PT`,
+          qty: g.numStringers,
+          spec: `${g.numTreads} notches (${g.riserHeightIn.toFixed(2)}"R × ${g.treadRunIn}"T), throat ${g.throatIn.toFixed(2)}"`,
+        });
+        rows.push({
+          member: `Anti-Twist Inter-Stringer Blocks`,
+          stock: `2×10 PT`,
+          qty: 3,
+          spec: `${(g.actualOCIn - 1.5).toFixed(1)}" exact between stringers #1 & #2 @ posts`,
+        });
+        rows.push({
+          member: `Bottom Kicker Cleat`,
+          stock: `2×4 PT`,
+          qty: 1,
+          spec: `42¾" long, 3× ⅜" wedge anchors`,
+        });
+        rows.push({
+          member: `Drop Stringer Header + Gusset`,
+          stock: `2×8 PT + ¾" Ply`,
+          qty: 1,
+          spec: `37½" long under front landing rim`,
+        });
+      }
+
+      if (!g.isCheapest) {
+        const postCutIn = Math.round((g.totalRiseIn - g.treadThickIn - 9.25 - 3.6) * 4) / 4;
+        rows.push(
+          { member: `Landing House Ledger`, stock: `2×10 PT`, qty: 1, spec: `58" exact, Z-flashed + 8 LedgerLOKs` },
+          { member: `Outer Carrying Beam (Dbl)`, stock: `2×10 PT`, qty: 2, spec: `58" exact, nailed/glued double` },
+          { member: `Landing Rim & Joists`, stock: `2×10 PT`, qty: 4, spec: `${(44 - (g.isBudgetTrim ? 0 : 0.75) - 4.5).toFixed(2)}" exact in LUS210Z` },
+          { member: `Landing Support Posts`, stock: `6×6 PT`, qty: 2, spec: `${inchesToFeetInches(postCutIn)} (verify to pier top)` },
+          { member: `Landing Deck Boards`, stock: matStock, qty: 8, spec: `59¾" long (incl. 1" front nosing)` }
+        );
+      }
+
+      rows.push(
+        { member: `Stair Treads (2/step)`, stock: matStock, qty: g.numTreads * 2, spec: `43½" long (¼" gap, 1" nosing)` },
+        { member: g.isBudgetTrim ? `Open-Riser Safety Backers` : `Closed Stair Risers`, stock: g.isBudgetTrim ? `2×4 PT` : `1×8 / PVC`, qty: g.numRisers, spec: `43½" long × ${g.isBudgetTrim ? '3½"' : (g.riserHeightIn - g.treadThickIn).toFixed(2) + '"'} H` }
+      );
+
+      const stairRailDiagIn = Math.hypot(g.totalRunIn + 4, (g.totalRunIn + 4) * (g.riserHeightIn / g.treadRunIn));
+      const stairBals = Math.ceil((g.totalRunIn) / 4.4) - 2;
+      rows.push(
+        { member: `Stair Newel Posts (Unnotched)`, stock: `4×4 PT`, qty: 3, spec: `Bot 46", 2× Mid 50" (≤5'-6" diag. + DTT2Z)` },
+        { member: `Stair Top & Bot Rails`, stock: g.isBudgetTrim ? `2×4 PT` : `Rail Kit`, qty: 2, spec: `${inchesToFeetInches(stairRailDiagIn)}, miter ${g.pitchDeg.toFixed(1)}°` },
+        { member: `Stair Balusters`, stock: g.isBudgetTrim ? `2×2 PT` : `Kit`, qty: stairBals, spec: `~32" cut @ ${g.pitchDeg.toFixed(1)}° (<4" gap)` }
+      );
+      if (!g.isCheapest) {
+        rows.push(
+          { member: `Landing Corner Posts (Unnotched)`, stock: `4×4 PT`, qty: 3, spec: `49" long (2× ½" bolts + DTT2Z)` },
+          { member: `Landing Level Rails`, stock: g.isBudgetTrim ? `2×4 PT` : `Rail Kit`, qty: 4, spec: `2× 51" outer, 2× 36" rear` }
+        );
+      }
+
+      if (g.effectiveHandrail !== 'none') {
+        const hrLenIn = Math.hypot(g.totalRunIn + 4, g.totalRiseIn) + 4;
+        rows.push({
+          member: `1.5" Graspable Handrail`,
+          stock: g.isBudgetTrim ? `1.5" Round Wood` : `1.5" Alum.`,
+          qty: 1,
+          spec: `${inchesToFeetInches(hrLenIn)} continuous + 2 returns (${g.effectiveHandrail})`,
+        });
+      }
+
+      currentCutSheet = rows;
+      document.getElementById('cut-angle-badge').textContent = `Plumb ${g.pitchDeg.toFixed(1)}° • Seat ${g.seatAngleDeg.toFixed(1)}° • Throat ${g.throatIn.toFixed(2)}"`;
+      document.getElementById('cutsheet-tbody').innerHTML = rows.map((r) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-2.5 py-1.5 font-medium text-slate-800">${r.member}</td>
+          <td class="px-2 py-1.5 font-mono-tech text-[10px] text-slate-500 whitespace-nowrap">${r.stock}</td>
+          <td class="px-2 py-1.5 text-right font-bold text-slate-900">${r.qty}</td>
+          <td class="px-2.5 py-1.5 text-right text-[10.5px] text-slate-600">${r.spec}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 10. MATERIALS LIST & DALLAS-AREA COST ESTIMATOR
+    // =========================================================================
+    function computeItemsForConfig(g, opts) {
+      const stringerLenFt = g.stringerStockFt;
+      const isMinimal = opts.buildTier === 'minimal';
+      const isCheapest = opts.buildTier === 'cheapest';
+      const isBudget = isMinimal || isCheapest;
+
+      const treadLF = g.numTreads * 2 * g.stairWidthFt;
+      const landingBoardsCount = 8;
+      const landingLF = isCheapest ? 0 : (landingBoardsCount * g.landingLenFt);
+      const totalDeckBoards12Ft = Math.ceil((treadLF + landingLF) / 11.2);
+
+      const riserLF = g.numRisers * g.stairWidthFt;
+      const riserBoards12Ft = Math.ceil(riserLF / 11.2);
+
+      const stairRailLF = Math.ceil(Math.hypot(g.totalRiseFt, g.totalRunFt));
+      const levelRailLF = isCheapest ? 0 : Math.ceil(g.landingLenFt + g.stairWidthFt);
+      const stairRailKits6Ft = Math.max(2, Math.ceil(stairRailLF / 5.8));
+      const levelRailKits6Ft = Math.max(2, Math.ceil(levelRailLF / 5.8));
+      const handrailLF = stairRailLF + 1;
+
+      const deckSpecs = {
+        pt: {
+          label: 'PT Pine',
+          note: '2×6 PT spans up to 24" O.C. (3 stringers legal on 44" stairs).',
+          name: isCheapest ? `2×6×12' #1 PT Pine Stair Tread Boards Only` : `2×6×12' #1 PT Pine Treads & Landing Boards`,
+          unitCost: 14.50,
+          riserName: `1×8×12' PT / Primed Pine Closed Risers`,
+          riserCost: 16.00,
+          fasciaName: `1×12×12' Primed Exterior Fascia & Skirt`,
+          fasciaCost: 26.00,
+          railKitStair: 95.00,
+          railKitLevel: 85.00,
+          postSleeve: 32.00,
+        },
+        cedar: {
+          label: 'Cedar',
+          note: '5/4×6 Cedar requires ≤16" O.C. stringer spacing (4 stringers).',
+          name: isCheapest ? `5/4×6×12' Western Red Cedar Stair Tread Boards Only` : `5/4×6×12' Western Red Cedar Treads & Landing Boards`,
+          unitCost: 28.00,
+          riserName: `1×8×12' Primed Exterior Closed Risers`,
+          riserCost: 24.00,
+          fasciaName: `1×12×12' Primed Exterior Fascia & Skirt`,
+          fasciaCost: 34.00,
+          railKitStair: 115.00,
+          railKitLevel: 105.00,
+          postSleeve: 38.00,
+        },
+        composite: {
+          label: 'Composite',
+          note: '1" Composite requires ≤12" O.C. stringers (4–5 stringers).',
+          name: isCheapest ? `1×5.5×12' Charcoal Composite Stair Tread Boards Only` : `1×5.5×12' Charcoal Composite Treads & Landing`,
+          unitCost: 48.00,
+          riserName: `3/4"×7.25"×12' White Cellular PVC Closed Risers`,
+          riserCost: 36.00,
+          fasciaName: `3/4"×11.25"×12' White Cellular PVC Fascia & Skirt`,
+          fasciaCost: 58.00,
+          railKitStair: 155.00,
+          railKitLevel: 135.00,
+          postSleeve: 46.00,
+        },
+      };
+
+      const deckSpec = deckSpecs[opts.material] || deckSpecs.pt;
+      const items = [];
+
+      if (!isCheapest) {
+        items.push(
+          { name: isMinimal ? `Quikrete 80 lb Concrete Bags (Two 12"Ø × 24" Piers)` : `Quikrete 80 lb Concrete Bags (Two 18"Ø × 24" Piers)`, cat: 'Footings', qty: isMinimal ? 8 : 16, unit: 'bags', unitCost: 6.50 },
+          { name: isMinimal ? `12"×48" SonoTube Forms & #4 Rebar` : `18"×48" SonoTube Forms & #4 Rebar Cage`, cat: 'Footings', qty: 2, unit: 'sets', unitCost: isMinimal ? 22.00 : 34.00 },
+          { name: `Simpson ABU66Z Galvanized 6×6 Post Bases + Anchors`, cat: 'Footings', qty: 2, unit: 'ea', unitCost: 42.00 }
+        );
+      }
+
+      if (!(isCheapest && opts.reuseStringers)) {
+        items.push(
+          { name: `2×12×${stringerLenFt}' #1 PT Stair Stringers (${g.actualOCIn.toFixed(1)}" O.C.)`, cat: 'Framing', qty: opts.numStringers, unit: 'pcs', unitCost: stringerLenFt >= 20 ? 54.00 : 42.00 },
+          { name: `2×10×8' PT Solid Anti-Twist Inter-Stringer Rail Blocking`, cat: 'Framing', qty: 1, unit: 'pcs', unitCost: 19.50 },
+          { name: `2×8×8' PT Drop Stringer Header + ¾" Ext. Plywood Gusset`, cat: 'Framing', qty: 1, unit: 'set', unitCost: 26.00 },
+          { name: `2×4×8' PT Concrete Kicker Cleat + 3/8" Wedge Anchors`, cat: 'Framing', qty: 1, unit: 'set', unitCost: 18.00 }
+        );
+      }
+
+      if (!isCheapest) {
+        items.push(
+          { name: `2×10×10' #1 PT SYP (58" Ledger, Double Beam, Rim & Joists)`, cat: 'Framing', qty: 6, unit: 'pcs', unitCost: 21.00 },
+          { name: `6×6×12' #1 Ground-Contact PT Landing Support Posts`, cat: 'Framing', qty: 2, unit: 'pcs', unitCost: 56.00 }
+        );
+      }
+
+      items.push({
+        name: isCheapest ? `4×4×8' PT Stair Newel Posts (3 Unnotched Stair Posts — Landing Kept)` : `4×4×8' PT Unnotched Guardrail Posts (6 Posts @ ≤5'-6" O.C.)`,
+        cat: 'Framing',
+        qty: isCheapest ? 2 : 3,
+        unit: 'pcs',
+        unitCost: 16.50,
+      });
+
+      items.push({ name: deckSpec.name, cat: 'Decking', qty: totalDeckBoards12Ft, unit: 'pcs', unitCost: deckSpec.unitCost });
+
+      if (isBudget) {
+        items.push({ name: `2×4×12' PT Open-Riser Safety Backers (<4" IRC Gap)`, cat: 'Decking', qty: riserBoards12Ft, unit: 'pcs', unitCost: 9.50 });
+      } else {
+        items.push(
+          { name: deckSpec.riserName, cat: 'Decking', qty: riserBoards12Ft, unit: 'pcs', unitCost: deckSpec.riserCost },
+          { name: deckSpec.fasciaName, cat: 'Decking', qty: 4, unit: 'pcs', unitCost: deckSpec.fasciaCost }
+        );
+      }
+
+      if (isBudget) {
+        const totalBalusters = Math.ceil(((stairRailLF + levelRailLF) * 12) / 4.4);
+        items.push(
+          { name: isCheapest ? `2×4×12' PT Sloped Stair Rails (Landing Rail Kept)` : `2×4×12' PT Stick-Built Top & Bottom Guardrail Lumber`, cat: 'Railing', qty: isCheapest ? 4 : 6, unit: 'pcs', unitCost: 10.50 },
+          { name: isCheapest ? `2×2×36" PT Stair Balusters Only (<4" Spacing)` : `2×2×36" PT Wood Balusters (<4" Clear Spacing)`, cat: 'Railing', qty: totalBalusters, unit: 'pcs', unitCost: 2.25 },
+          { name: `Galvanized 4×4 Surface Post Base (Bottom Newel Anchor)`, cat: 'Railing', qty: 1, unit: 'ea', unitCost: 24.00 }
+        );
+      } else {
+        items.push(
+          { name: `Outer Stair Guardrail Kits (6' Rake Sections, <4" Gap)`, cat: 'Railing', qty: stairRailKits6Ft, unit: 'kits', unitCost: deckSpec.railKitStair },
+          { name: `Outer & Rear Landing Guardrail Kits (6' Level, 36" High)`, cat: 'Railing', qty: levelRailKits6Ft, unit: 'kits', unitCost: deckSpec.railKitLevel },
+          { name: `White Composite Post Sleeves, Skirts & Caps (6 Posts)`, cat: 'Railing', qty: 6, unit: 'sets', unitCost: deckSpec.postSleeve },
+          { name: `Concealed Steel Bottom Newel Surface Mount Plate`, cat: 'Railing', qty: 1, unit: 'ea', unitCost: 58.00 }
+        );
+      }
+
+      // Engineered Guardrail Post Tension Ties (Simpson DTT2Z + 1/2" Galv. Through-Bolts)
+      const numPostTies = isCheapest ? 3 : 5;
+      items.push({
+        name: `Engineered Rail Pack (${numPostTies}× Simpson DTT2Z Post Ties + ${numPostTies * 2}× 1/2"×6" Galv. Through-Bolts)`,
+        cat: 'Railing',
+        qty: 1,
+        unit: 'lot',
+        unitCost: numPostTies * 28.00,
+      });
+
+      if (opts.effectiveHandrail !== 'none') {
+        if (isBudget) {
+          items.push({
+            name: `1.5" Wood Round Handrail (${handrailLF} LF) + ${opts.effectiveHandrail === 'wall' ? 'Wall' : 'Outer-Post'} Brackets`,
+            cat: 'Railing',
+            qty: 1,
+            unit: 'set',
+            unitCost: 85 + handrailLF * 5.5,
+          });
+        } else {
+          items.push({
+            name: `1.5" Aluminum Round Handrail (${handrailLF} LF) + ${opts.effectiveHandrail === 'wall' ? 'Wall' : 'Post'} Brackets`,
+            cat: 'Railing',
+            qty: 1,
+            unit: 'set',
+            unitCost: 195 + handrailLF * 12,
+          });
+        }
+      }
+
+      if (isCheapest) {
+        items.push(
+          { name: opts.reuseStringers ? `Simpson Reinforcement Angles, Ledger Screws & Joist Tape` : `Simpson ${opts.numStringers}× LSCZ Stringer Connectors & 2× DTT2Z Ties`, cat: 'Hardware', qty: 1, unit: 'lot', unitCost: opts.reuseStringers ? 34.00 : 62.00 },
+          { name: `5 lb Box Exterior Deck Screws & 1 Gal Matching Exterior Paint`, cat: 'Hardware', qty: 1, unit: 'lot', unitCost: 72.00 }
+        );
+      } else {
+        items.push(
+          { name: `Simpson Pack (${opts.numStringers}× LSCZ, 8× LUS210Z, 2× BC60Z, 2× DTT2Z)`, cat: 'Hardware', qty: 1, unit: 'lot', unitCost: 165.00 },
+          { name: `Galvanized Z-Flashing (10'), Butyl Tape & ½" PVC Wall Spacers`, cat: 'Hardware', qty: 1, unit: 'lot', unitCost: 72.00 },
+          { name: isMinimal ? `Structural LedgerLOK Screws & 5 lb Exterior Deck Screws` : `LedgerLOK Screws, Coated Deck/Trim Screws & Exterior Paint`, cat: 'Hardware', qty: 1, unit: 'lot', unitCost: isMinimal ? 115.00 : 185.00 }
+        );
+      }
+
+      const subtotal = items.reduce((sum, it) => sum + it.qty * it.unitCost, 0);
+      const waste = subtotal * 0.10;
+      const tax = (subtotal + waste) * 0.0825;
+      const diyTotal = subtotal + waste + tax;
+
+      return { items, deckSpec, subtotal, waste, tax, diyTotal };
+    }
+
+    function buildMaterialsAndEstimate(g) {
+      const current = computeItemsForConfig(g, {
+        buildTier: state.buildTier,
+        material: state.material,
+        reuseStringers: state.reuseStringers,
+        numStringers: g.numStringers,
+        effectiveHandrail: g.effectiveHandrail,
+      });
+
+      const baseline = computeItemsForConfig(g, {
+        buildTier: 'standard',
+        material: 'pt',
+        reuseStringers: false,
+        numStringers: 4,
+        effectiveHandrail: 'outer',
+      });
+
+      currentMaterialsList = current.items;
+      document.getElementById('material-note').textContent = current.deckSpec.note;
+
+      const reusedBanner = document.getElementById('reused-banner');
+      if (g.isCheapest) {
+        reusedBanner.classList.remove('hidden');
+        reusedBanner.innerHTML = state.reuseStringers
+          ? `<strong>Reused Existing ($0):</strong> Fixed 58"&times;44" landing frame &amp; decking, 2 landing posts, concrete piers, upper landing guardrail, <em>plus existing 3 stringers</em> (probe for rot first).`
+          : `<strong>Reused Existing ($0):</strong> Fixed 58"&times;44" landing frame &amp; decking, 2 landing support posts, concrete piers, and upper landing guardrail.`;
+      } else {
+        reusedBanner.classList.add('hidden');
+      }
+
+      const catBadgeColors = {
+        'Footings': 'bg-stone-100 text-stone-700',
+        'Framing': 'bg-amber-100 text-amber-800',
+        'Decking': 'bg-sky-100 text-sky-800',
+        'Railing': 'bg-indigo-100 text-indigo-800',
+        'Hardware': 'bg-slate-200 text-slate-700',
+      };
+
+      document.getElementById('bom-tbody').innerHTML = current.items.map((item) => {
+        const lineTotal = item.qty * item.unitCost;
+        const badgeCls = catBadgeColors[item.cat] || 'bg-slate-100 text-slate-700';
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="px-2.5 py-2 align-top">
+              <span class="mr-1.5 inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold ${badgeCls}">${item.cat}</span>
+              <span class="font-medium text-slate-800 leading-snug">${item.name}</span>
+            </td>
+            <td class="px-2 py-2 text-right align-top whitespace-nowrap">
+              <div class="font-semibold text-slate-800">${item.qty} <span class="font-normal text-slate-400">${item.unit}</span></div>
+              <div class="text-[9px] text-slate-400">@ $${item.unitCost.toFixed(0)}</div>
+            </td>
+            <td class="px-2.5 py-2 text-right align-top font-bold text-slate-900 whitespace-nowrap">${formatCurrency(lineTotal)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      let baseLaborLow = 2200, baseLaborHigh = 3400;
+      if (g.isMinimal) { baseLaborLow = 1650; baseLaborHigh = 2450; }
+      else if (g.isCheapest) {
+        baseLaborLow = state.reuseStringers ? 550 : 950;
+        baseLaborHigh = state.reuseStringers ? 900 : 1550;
+      }
+      const proLow = current.diyTotal + baseLaborLow;
+      const proHigh = current.diyTotal + baseLaborHigh;
+
+      document.getElementById('est-subtotal').textContent = formatCurrency(current.subtotal);
+      document.getElementById('est-waste').textContent = formatCurrency(current.waste);
+      document.getElementById('est-tax').textContent = formatCurrency(current.tax);
+      document.getElementById('est-diy-total').textContent = formatCurrency(current.diyTotal);
+      document.getElementById('est-pro-range').textContent = `${formatCurrency(proLow)} – ${formatCurrency(proHigh)}`;
+
+      document.getElementById('kpi-cost').textContent = formatCurrency(current.diyTotal);
+      document.getElementById('live-diy-total').textContent = formatCurrency(current.diyTotal);
+      document.getElementById('live-pro-range').textContent = `${formatCurrency(proLow)} – ${formatCurrency(proHigh)}`;
+
+      const delta = baseline.diyTotal - current.diyTotal;
+      const savEl = document.getElementById('live-savings-badge');
+      if (Math.abs(delta) < 15) {
+        savEl.textContent = 'Standard PT Baseline';
+        savEl.className = 'text-sm font-bold text-slate-700';
+      } else if (delta > 0) {
+        savEl.textContent = `Save ${formatCurrency(delta)} DIY`;
+        savEl.className = 'text-sm font-extrabold text-emerald-700';
+      } else {
+        savEl.textContent = `+${formatCurrency(-delta)} vs Standard PT`;
+        savEl.className = 'text-sm font-bold text-amber-700';
+      }
+
+      const tierNames = { standard: 'Standard', minimal: 'Minimal IRC', cheapest: 'Cheapest Reuse' };
+      document.getElementById('bom-tier-pill').textContent = `${tierNames[state.buildTier]} • ${current.deckSpec.label}`;
+    }
+
+    // =========================================================================
+    // 11. UI SYNC & FULL REBUILD
+    // =========================================================================
+    function updateSummaryAndKPIs(g) {
+      document.getElementById('val-rise').textContent = `${g.totalRiseIn}" (${inchesToFeetInches(g.totalRiseIn)})`;
+      document.getElementById('kpi-rise').textContent = inchesToFeetInches(g.totalRiseIn);
+      document.getElementById('kpi-risers').textContent = `${g.numRisers} @ ${g.riserHeightIn.toFixed(2)}"`;
+      document.getElementById('kpi-run').textContent = `${g.numTreads} (${inchesToFeetInches(g.totalRunIn)})`;
+      document.getElementById('kpi-stringers').textContent = `${g.numStringers}× 2×12 (${g.actualOCIn.toFixed(1)}")`;
+
+      const strNote = document.getElementById('stringer-oc-note');
+      if (g.isCheapest && state.reuseStringers) {
+        strNote.textContent = `Reusing existing 3 stringers (${g.actualOCIn.toFixed(1)}" O.C. — OK for 2×6 PT).`;
+      } else if (g.actualOCIn <= g.maxCodeOC + 0.05) {
+        strNote.textContent = `${g.numStringers} stringers = ${g.actualOCIn.toFixed(1)}" O.C. (Code max ${g.maxCodeOC}" for selected decking).`;
+      } else {
+        strNote.textContent = `${g.numStringers} stringers = ${g.actualOCIn.toFixed(1)}" O.C. — exceeds ${g.maxCodeOC}" max!`;
+      }
+
+      const badge = document.getElementById('header-code-badge');
+      const warnBox = document.getElementById('code-warning-box');
+      if (g.isCompliant) {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800';
+        badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>IRC 2021 Compliant';
+        warnBox.classList.add('hidden');
+        warnBox.innerHTML = '';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900';
+        badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-amber-600"></span>Non-Compliant Config';
+        warnBox.classList.remove('hidden');
+        warnBox.innerHTML = `<p class="font-bold text-amber-950">IRC 2021 Code Notice:</p><ul class="mt-1 list-disc pl-4 space-y-0.5">${g.warnings.map((w) => `<li>${w}</li>`).join('')}</ul>`;
+      }
+    }
+
+    function rebuildAll() {
+      const g = computeStairGeometry();
+      if (scene) {
+        buildHouseContext(g);
+        buildStaircaseModel(g);
+        buildDimensions(g);
+      }
+      updateSummaryAndKPIs(g);
+      buildMaterialsAndEstimate(g);
+      renderBlueprintSVG(g);
+      buildCutSheet(g);
+    }
+
+    // =========================================================================
+    // 12. CAMERA PRESETS, MOUSE/TOUCH CONTROLS & RENDER LOOP
+    // =========================================================================
+    function setCameraPreset(presetName) {
+      const g = computeStairGeometry();
+      const midX = (g.stairStartX + g.landingX0 + g.landingLenFt) * 0.50;
+      const midY = g.totalRiseFt * 0.50;
+
+      const presets = {
+        iso:       { target: new THREE.Vector3(midX, midY, 1.8),             theta: -0.38, phi: 1.36, radius: 25.5 },
+        side:      { target: new THREE.Vector3(midX, midY + 0.3, 1.8),       theta: 0.0,   phi: 1.48, radius: 25.5 },
+        front:     { target: new THREE.Vector3(g.stairStartX + 3.5, midY, 1.8), theta: -Math.PI / 2, phi: 1.38, radius: 21.5 },
+        top:       { target: new THREE.Vector3(midX, 2.0, 1.8),              theta: 0.0,   phi: 0.14, radius: 27.0 },
+        under:     { target: new THREE.Vector3(g.landingX0 + 1.0, 4.2, 1.8), theta: 0.85,  phi: 1.46, radius: 15.0 },
+        attach:    { target: new THREE.Vector3(g.landingX0 + 1.8, g.totalRiseFt - 0.8, 0.9), theta: 0.65, phi: 1.54, radius: 9.8 },
+        railjoint: { target: new THREE.Vector3(g.stairStartX + g.totalRunFt * 0.35, g.totalRiseFt * 0.35, g.stairWidthFt - 0.6), theta: 0.55, phi: 1.42, radius: 6.4 },
+      };
+
+      const p = presets[presetName] || presets.iso;
+      camState.desiredTarget.copy(p.target);
+      camState.desiredTheta = p.theta;
+      camState.desiredPhi = p.phi;
+      camState.desiredRadius = p.radius;
+
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.className = btn.dataset.cam === presetName
+          ? 'cam-btn rounded-lg bg-sky-600 px-2 py-1 font-medium text-white transition'
+          : 'cam-btn rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition';
+      });
+    }
+
+    function setupPointerControls(canvas) {
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      canvas.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        camState.isDragging = true;
+        camState.isPanning = (e.button === 2 || e.shiftKey);
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        if (animState.isPlaying && animState.autoCam) {
+          animState.autoCam = false;
+          const acBtn = document.getElementById('anim-autocam');
+          if (acBtn) {
+            acBtn.textContent = 'Auto-Cam: OFF';
+            acBtn.className = 'rounded-lg bg-slate-800 px-2 py-1 text-[10.5px] font-medium text-slate-300 hover:bg-slate-700 transition';
+          }
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        camState.isDragging = false;
+        camState.isPanning = false;
+      });
+
+      window.addEventListener('blur', () => {
+        camState.isDragging = false;
+        camState.isPanning = false;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!camState.isDragging) return;
+        if (e.buttons === 0) {
+          camState.isDragging = false;
+          camState.isPanning = false;
+          return;
+        }
+        const dx = e.clientX - camState.lastX;
+        const dy = e.clientY - camState.lastY;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+
+        if (camState.isPanning) {
+          const panScale = camState.radius * 0.0016;
+          const right = new THREE.Vector3(Math.cos(camState.theta), 0, -Math.sin(camState.theta));
+          camState.desiredTarget.addScaledVector(right, -dx * panScale);
+          camState.desiredTarget.y = Math.max(0.5, Math.min(16, camState.desiredTarget.y + dy * panScale));
+        } else {
+          camState.desiredTheta -= dx * 0.0075;
+          camState.desiredPhi = Math.max(0.12, Math.min(Math.PI * 0.495, camState.desiredPhi - dy * 0.0075));
+        }
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.08 : 0.92;
+        camState.desiredRadius = Math.max(5.5, Math.min(48, camState.desiredRadius * factor));
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          camState.isDragging = true;
+          camState.lastX = e.touches[0].clientX;
+          camState.lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          camState.isDragging = false;
+          camState.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1 && camState.isDragging) {
+          const dx = e.touches[0].clientX - camState.lastX;
+          const dy = e.touches[0].clientY - camState.lastY;
+          camState.lastX = e.touches[0].clientX;
+          camState.lastY = e.touches[0].clientY;
+          camState.desiredTheta -= dx * 0.0085;
+          camState.desiredPhi = Math.max(0.12, Math.min(Math.PI * 0.495, camState.desiredPhi - dy * 0.0085));
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (camState.pinchDist > 0) {
+            const scale = camState.pinchDist / dist;
+            camState.desiredRadius = Math.max(5.5, Math.min(48, camState.desiredRadius * scale));
+          }
+          camState.pinchDist = dist;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', () => {
+        camState.isDragging = false;
+        camState.pinchDist = 0;
+      });
+    }
+
+    function initThree() {
+      const wrap = document.getElementById('viewport-wrap');
+      const canvas = document.getElementById('three-canvas');
+
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1e293b);
+        scene.fog = new THREE.Fog(0x1e293b, 44, 92);
+
+        const w = wrap.clientWidth || 800;
+        const h = wrap.clientHeight || 480;
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 140);
+
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3f4739, 0.80);
+        scene.add(hemi);
+
+        const sun = new THREE.DirectionalLight(0xfff7ed, 1.05);
+        sun.position.set(16, 26, 22);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 2048;
+        sun.shadow.mapSize.height = 2048;
+        sun.shadow.camera.near = 2;
+        sun.shadow.camera.far = 75;
+        sun.shadow.camera.left = -22;
+        sun.shadow.camera.right = 24;
+        sun.shadow.camera.top = 22;
+        sun.shadow.camera.bottom = -16;
+        sun.shadow.bias = -0.0005;
+        scene.add(sun);
+
+        const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+        fillLight.position.set(-14, 12, 16);
+        scene.add(fillLight);
+
+        initMaterials();
+
+        houseGroup = new THREE.Group();
+        stairGroup = new THREE.Group();
+        dimGroup = new THREE.Group();
+        scene.add(houseGroup);
+        scene.add(stairGroup);
+        scene.add(dimGroup);
+
+        setupPointerControls(canvas);
+
+        const handleResize = () => {
+          const nw = wrap.clientWidth || 800;
+          const nh = wrap.clientHeight || 420;
+          camera.aspect = nw / nh;
+          camera.updateProjectionMatrix();
+          renderer.setSize(nw, nh, false);
+        };
+        window.addEventListener('resize', handleResize);
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(handleResize).observe(wrap);
+        }
+      } catch (err) {
+        const errBox = document.getElementById('webgl-error');
+        if (errBox) {
+          errBox.textContent = '3D WebGL preview is unavailable in this browser environment, but all 2D blueprints, cut sheets, and the materials estimator remain fully interactive.';
+          errBox.classList.remove('hidden');
+        }
+      }
+    }
+
+    function updatePlayButtonUI() {
+      const icon = document.getElementById('anim-play-icon');
+      const label = document.getElementById('anim-play-label');
+      if (!icon || !label) return;
+      if (animState.isPlaying) {
+        icon.innerHTML = '&#10074;&#10074;';
+        label.textContent = 'Pause';
+      } else {
+        icon.innerHTML = '&#9654;';
+        label.textContent = animState.progress >= 99.5 ? 'Replay' : 'Play';
+      }
+    }
+
+    function animateLoop(now) {
+      requestAnimationFrame(animateLoop);
+      if (!renderer || !scene || !camera) return;
+
+      if (animState.isPlaying) {
+        const dt = animState.lastFrameTime ? Math.min(0.1, (now - animState.lastFrameTime) / 1000) : 0.016;
+        const nextPct = animState.progress + dt * 5.2;
+        if (nextPct >= 100) {
+          applyConstructionProgress(100);
+          animState.isPlaying = false;
+          updatePlayButtonUI();
+        } else {
+          applyConstructionProgress(nextPct);
+        }
+      }
+      animState.lastFrameTime = now;
+
+      const damp = 0.14;
+      camState.theta += (camState.desiredTheta - camState.theta) * damp;
+      camState.phi += (camState.desiredPhi - camState.phi) * damp;
+      camState.radius += (camState.desiredRadius - camState.radius) * damp;
+      camState.target.lerp(camState.desiredTarget, damp);
+
+      const sinPhi = Math.sin(camState.phi);
+      camera.position.set(
+        camState.target.x + camState.radius * sinPhi * Math.sin(camState.theta),
+        camState.target.y + camState.radius * Math.cos(camState.phi),
+        camState.target.z + camState.radius * sinPhi * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.target);
+
+      renderer.render(scene, camera);
+      updateProjectedDimensionLabels();
+    }
+
+    // =========================================================================
+    // 13. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function bindUIEvents() {
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+      });
+
+      const btnDims = document.getElementById('toggle-dims');
+      btnDims.addEventListener('click', () => {
+        state.showDims = !state.showDims;
+        btnDims.textContent = `Dims: ${state.showDims ? 'ON' : 'OFF'}`;
+        btnDims.className = state.showDims
+          ? 'rounded-lg bg-sky-600/90 px-2 py-1 font-medium text-white hover:bg-sky-500 transition'
+          : 'rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition';
+        rebuildAll();
+      });
+
+      const btnXray = document.getElementById('toggle-xray');
+      btnXray.addEventListener('click', () => {
+        state.xrayMode = !state.xrayMode;
+        btnXray.textContent = `X-Ray: ${state.xrayMode ? 'ON' : 'OFF'}`;
+        btnXray.className = state.xrayMode
+          ? 'rounded-lg bg-amber-600 px-2 py-1 font-medium text-white hover:bg-amber-500 transition'
+          : 'rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition';
+        rebuildAll();
+      });
+
+      const btnHouse = document.getElementById('toggle-house');
+      btnHouse.addEventListener('click', () => {
+        state.showHouse = !state.showHouse;
+        btnHouse.textContent = `House: ${state.showHouse ? 'ON' : 'OFF'}`;
+        btnHouse.className = state.showHouse
+          ? 'rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition'
+          : 'rounded-lg bg-slate-700/60 px-2 py-1 font-medium text-slate-400 hover:bg-slate-700 transition';
+        if (houseGroup) houseGroup.visible = state.showHouse;
+      });
+
+      // Side Wall Photo Texture Controls (Toolbar + Options Panel + Local Photo Loader)
+      const btnWallPhotoToolbar = document.getElementById('toggle-wall-photo');
+      const btnWall3D = document.getElementById('wall-tex-3d');
+      const btnWallPhotoPanel = document.getElementById('wall-tex-photo');
+      const wallPhotoStatus = document.getElementById('wall-photo-status');
+      const inputWallPhoto = document.getElementById('input-wall-photo');
+      const btnClearPhoto = document.getElementById('btn-clear-photo');
+
+      const syncWallPhotoUI = () => {
+        btnWallPhotoToolbar.textContent = `Wall Photo: ${state.useWallPhoto ? 'ON' : 'OFF'}`;
+        btnWallPhotoToolbar.className = state.useWallPhoto
+          ? 'rounded-lg bg-emerald-600 px-2 py-1 font-medium text-white hover:bg-emerald-500 transition'
+          : 'rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition';
+
+        btnWall3D.className = !state.useWallPhoto
+          ? 'rounded-md bg-white px-2.5 py-1 text-slate-900 shadow-xs transition'
+          : 'rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition';
+        btnWallPhotoPanel.className = state.useWallPhoto
+          ? 'rounded-md bg-emerald-600 px-2.5 py-1 text-white shadow-xs transition'
+          : 'rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition';
+
+        btnClearPhoto.classList.toggle('hidden', !state.hasCustomPhoto);
+        if (!state.useWallPhoto) {
+          wallPhotoStatus.textContent = 'Standard 3D siding geometry';
+        } else if (state.hasCustomPhoto) {
+          wallPhotoStatus.textContent = 'Custom uploaded clean elevation photo active (1:1)';
+        } else {
+          wallPhotoStatus.textContent = 'Orthographic clean wall texture active (20.2\'×18.0\')';
+        }
+      };
+
+      const setWallPhotoMode = (enabled) => {
+        state.useWallPhoto = enabled;
+        if (enabled && !state.showHouse) {
+          state.showHouse = true;
+          btnHouse.textContent = 'House: ON';
+          btnHouse.className = 'rounded-lg bg-slate-800 px-2 py-1 font-medium text-slate-200 hover:bg-slate-700 transition';
+        }
+        syncWallPhotoUI();
+        rebuildAll();
+      };
+
+      btnWallPhotoToolbar.addEventListener('click', () => setWallPhotoMode(!state.useWallPhoto));
+      btnWall3D.addEventListener('click', () => setWallPhotoMode(false));
+      btnWallPhotoPanel.addEventListener('click', () => setWallPhotoMode(true));
+
+      inputWallPhoto.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          // 1:1 edge-to-edge orthographic mapping (no unwanted cropping)
+          const canvas = document.createElement('canvas');
+          canvas.width = 1024;
+          canvas.height = 912;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(objUrl);
+
+          if (customWallTexture) customWallTexture.dispose();
+          customWallTexture = new THREE.CanvasTexture(canvas);
+          customWallTexture.anisotropy = 4;
+          customWallTexture.needsUpdate = true;
+
+          if (materialsCache.photoWall) {
+            materialsCache.photoWall.map = customWallTexture;
+            materialsCache.photoWall.needsUpdate = true;
+          }
+          state.hasCustomPhoto = true;
+          setWallPhotoMode(true);
+          showToast('Clean orthographic wall photo mapped 1:1 to building side wall');
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          showToast('Could not read that image file');
+        };
+        img.src = objUrl;
+      });
+
+      btnClearPhoto.addEventListener('click', () => {
+        if (materialsCache.photoWall && builtInWallTexture) {
+          materialsCache.photoWall.map = builtInWallTexture;
+          materialsCache.photoWall.needsUpdate = true;
+        }
+        state.hasCustomPhoto = false;
+        inputWallPhoto.value = '';
+        syncWallPhotoUI();
+        rebuildAll();
+        showToast('Restored built-in orthographic clean wall texture');
+      });
+
+      // Construction Sequence Scrubber, Auto-Cam & Phase Jump Pills
+      const scrubber = document.getElementById('anim-scrubber');
+      scrubber.addEventListener('input', (e) => {
+        animState.isPlaying = false;
+        applyConstructionProgress(parseFloat(e.target.value));
+        updatePlayButtonUI();
+      });
+
+      document.getElementById('anim-play').addEventListener('click', () => {
+        if (animState.isPlaying) {
+          animState.isPlaying = false;
+        } else {
+          if (animState.progress >= 99.5) applyConstructionProgress(0);
+          animState.isPlaying = true;
+        }
+        updatePlayButtonUI();
+      });
+
+      document.getElementById('anim-autocam').addEventListener('click', () => {
+        animState.autoCam = !animState.autoCam;
+        const acBtn = document.getElementById('anim-autocam');
+        acBtn.textContent = `Auto-Cam: ${animState.autoCam ? 'ON' : 'OFF'}`;
+        acBtn.className = animState.autoCam
+          ? 'rounded-lg bg-emerald-700/80 px-2 py-1 text-[10.5px] font-medium text-emerald-100 hover:bg-emerald-600 transition'
+          : 'rounded-lg bg-slate-800 px-2 py-1 text-[10.5px] font-medium text-slate-300 hover:bg-slate-700 transition';
+      });
+
+      document.querySelectorAll('.phase-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const stepNum = parseInt(pill.dataset.phase, 10);
+          const targetPhase = BUILD_PHASES[stepNum];
+          if (!targetPhase) return;
+          animState.isPlaying = false;
+          applyConstructionProgress(targetPhase.end);
+          updatePlayButtonUI();
+          if (animState.autoCam) setCameraPreset(targetPhase.camPreset || 'iso');
+        });
+      });
+
+      document.getElementById('anim-prev').addEventListener('click', () => {
+        animState.isPlaying = false;
+        const stops = [0, 12, 24, 38, 52, 64, 78, 91, 100];
+        let target = 0;
+        for (let i = stops.length - 1; i >= 0; i--) {
+          if (stops[i] < animState.progress - 1) { target = stops[i]; break; }
+        }
+        applyConstructionProgress(target);
+        updatePlayButtonUI();
+      });
+
+      document.getElementById('anim-next').addEventListener('click', () => {
+        animState.isPlaying = false;
+        const stops = [0, 12, 24, 38, 52, 64, 78, 91, 100];
+        let target = 100;
+        for (let i = 0; i < stops.length; i++) {
+          if (stops[i] > animState.progress + 1) { target = stops[i]; break; }
+        }
+        applyConstructionProgress(target);
+        updatePlayButtonUI();
+      });
+
+      document.getElementById('anim-reset-end').addEventListener('click', () => {
+        animState.isPlaying = false;
+        applyConstructionProgress(100);
+        updatePlayButtonUI();
+      });
+
+      // Decking / Tread Material Selector
+      document.getElementById('input-material').addEventListener('change', (e) => {
+        state.material = e.target.value;
+        rebuildAll();
+      });
+
+      // Blueprint View Tabs (Elevation vs Framing Plan)
+      const bpElev = document.getElementById('bp-tab-elev');
+      const bpPlan = document.getElementById('bp-tab-plan');
+      bpElev.addEventListener('click', () => {
+        state.blueprintTab = 'elev';
+        bpElev.className = 'rounded-md bg-white px-2.5 py-1 text-slate-900 shadow-xs transition';
+        bpPlan.className = 'rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition';
+        renderBlueprintSVG(computeStairGeometry());
+      });
+      bpPlan.addEventListener('click', () => {
+        state.blueprintTab = 'plan';
+        bpPlan.className = 'rounded-md bg-white px-2.5 py-1 text-slate-900 shadow-xs transition';
+        bpElev.className = 'rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition';
+        renderBlueprintSVG(computeStairGeometry());
+      });
+
+      // Build Spec Tier
+      const btnSpecStd = document.getElementById('spec-standard');
+      const btnSpecMin = document.getElementById('spec-minimal');
+      const btnSpecCheap = document.getElementById('spec-cheapest');
+      const specNote = document.getElementById('spec-mode-note');
+      const cheapestBox = document.getElementById('cheapest-options-box');
+      const chkReuseStr = document.getElementById('input-reuse-stringers');
+
+      const tierActiveCls = 'rounded-md bg-white px-2 py-1.5 text-slate-900 shadow-xs transition';
+      const tierInactiveCls = 'rounded-md px-2 py-1.5 text-slate-600 hover:text-slate-900 transition';
+      const tierCheapActiveCls = 'rounded-md bg-emerald-600 px-2 py-1.5 text-white shadow-xs transition';
+
+      const setSpecTier = (tier) => {
+        state.buildTier = tier;
+        btnSpecStd.className = tier === 'standard' ? tierActiveCls : tierInactiveCls;
+        btnSpecMin.className = tier === 'minimal' ? tierActiveCls : tierInactiveCls;
+        btnSpecCheap.className = tier === 'cheapest' ? tierCheapActiveCls : tierInactiveCls;
+        cheapestBox.classList.toggle('hidden', tier !== 'cheapest');
+
+        if (tier === 'standard') {
+          specNote.textContent = 'Standard full replacement: new 58"×44" landing, 18" piers, 6×6 posts, closed risers & engineered DTT2Z outer rail.';
+          state.reuseStringers = false;
+          chkReuseStr.checked = false;
+        } else if (tier === 'minimal') {
+          specNote.textContent = 'Minimal IRC full rebuild on fixed 58"×44" footprint: 3 PT stringers, 12" piers, stick-built DTT2Z rail & 2×4 backers.';
+          state.reuseStringers = false;
+          chkReuseStr.checked = false;
+          state.material = 'pt';
+          document.getElementById('input-material').value = 'pt';
+        } else {
+          specNote.textContent = 'Cheapest repair/rebuild: keeps existing 58"×44" landing, posts, piers & upper guardrail (gray); replaces worn stair flight.';
+          state.material = 'pt';
+          document.getElementById('input-material').value = 'pt';
+        }
+        rebuildAll();
+      };
+
+      btnSpecStd.addEventListener('click', () => setSpecTier('standard'));
+      btnSpecMin.addEventListener('click', () => setSpecTier('minimal'));
+      btnSpecCheap.addEventListener('click', () => setSpecTier('cheapest'));
+      chkReuseStr.addEventListener('change', (e) => {
+        state.reuseStringers = e.target.checked;
+        rebuildAll();
+      });
+
+      // Stringer Count
+      const btnStrAuto = document.getElementById('str-auto');
+      const btnStr3 = document.getElementById('str-3');
+      const btnStr4 = document.getElementById('str-4');
+      const strActiveCls = 'rounded-md bg-white px-2.5 py-1 text-slate-900 shadow-xs transition';
+      const strInactiveCls = 'rounded-md px-2.5 py-1 text-slate-600 hover:text-slate-900 transition';
+
+      const setStringerUI = (choice, shouldRebuild = true) => {
+        state.stringerChoice = choice;
+        btnStrAuto.className = choice === 'auto' ? strActiveCls : strInactiveCls;
+        btnStr3.className = choice === '3' ? strActiveCls : strInactiveCls;
+        btnStr4.className = choice === '4' ? strActiveCls : strInactiveCls;
+        if (shouldRebuild) rebuildAll();
+      };
+      btnStrAuto.addEventListener('click', () => setStringerUI('auto'));
+      btnStr3.addEventListener('click', () => setStringerUI('3'));
+      btnStr4.addEventListener('click', () => setStringerUI('4'));
+
+      // Handrail Placement Toggles (Outer Guardrail is always included & IRC-enforced)
+      const btnRailOuter = document.getElementById('rail-outer');
+      const btnRailWall = document.getElementById('rail-wall');
+      const btnRailNone = document.getElementById('rail-none');
+
+      const activeBtnCls = 'rounded-md bg-white px-2 py-1 text-slate-900 shadow-xs transition';
+      const inactiveBtnCls = 'rounded-md px-2 py-1 text-slate-600 hover:text-slate-900 transition';
+
+      const setHandrailUI = (mode, shouldRebuild = true) => {
+        state.handrailMode = mode;
+        btnRailOuter.className = mode === 'outer' ? activeBtnCls : inactiveBtnCls;
+        btnRailWall.className = mode === 'wall' ? activeBtnCls : inactiveBtnCls;
+        btnRailNone.className = mode === 'none'
+          ? 'rounded-md bg-amber-600 px-2 py-1 text-white shadow-xs transition'
+          : inactiveBtnCls;
+        if (shouldRebuild) rebuildAll();
+      };
+
+      btnRailOuter.addEventListener('click', () => setHandrailUI('outer'));
+      btnRailWall.addEventListener('click', () => setHandrailUI('wall'));
+      btnRailNone.addEventListener('click', () => setHandrailUI('none'));
+
+      document.getElementById('btn-view-attach').addEventListener('click', () => {
+        if (!state.xrayMode) btnXray.click();
+        setCameraPreset('attach');
+      });
+
+      document.getElementById('btn-view-railjoint').addEventListener('click', () => {
+        if (!state.xrayMode) btnXray.click();
+        setCameraPreset('railjoint');
+      });
+
+      // Reset Defaults
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        state.material = 'pt';
+        state.reuseStringers = false;
+        state.useWallPhoto = true;
+        document.getElementById('input-material').value = 'pt';
+        chkReuseStr.checked = false;
+        setStringerUI('auto', false);
+        setSpecTier('standard');
+        setHandrailUI('outer', false);
+        syncWallPhotoUI();
+        animState.isPlaying = false;
+        applyConstructionProgress(100);
+        updatePlayButtonUI();
+        rebuildAll();
+        setCameraPreset('iso');
+        showToast('Reset to PT Pine defaults');
+      });
+
+      // Copy Construction Plans, Cut Sheet & Materials List
+      document.getElementById('btn-copy-bom').addEventListener('click', () => {
+        const g = computeStairGeometry();
+        const lines = [
+          `JIM'S STAIRS — CONSTRUCTION PLANS, CUT SHEET & MATERIALS`,
+          `Fixed Landing: 58"×44" | Photo-Calibrated Rise: ${inchesToFeetInches(g.totalRiseIn)} (${g.numRisers} @ ${g.riserHeightIn.toFixed(2)}") | Run: ${inchesToFeetInches(g.totalRunIn)} (${g.numTreads} @ ${g.treadRunIn}")`,
+          `Stringers: ${g.numStringers}× 2×12×${g.stringerStockFt}' (${g.actualOCIn.toFixed(1)}" O.C.) | Plumb ${g.pitchDeg.toFixed(1)}° / Seat ${g.seatAngleDeg.toFixed(1)}° | Throat ${g.throatIn.toFixed(2)}"`,
+          `Engineered Rail: 4 Stair Posts @ ≤5'-6" diag. + 2×10 Inter-Stringer Anti-Twist Blocking + Simpson DTT2Z Post Ties + Dual 1/2" Through-Bolts`,
+          `Tier: ${state.buildTier.toUpperCase()} | Material: ${state.material.toUpperCase()} | Outer Guardrail: Included (IRC 36") | Grip Rail: ${g.effectiveHandrail.toUpperCase()}`,
+          `================ CUT SHEET ================`,
+          ...currentCutSheet.map((r) => `- ${r.qty}× ${r.member} [${r.stock}]: ${r.spec}`),
+          `============= MATERIALS & COST =============`,
+          ...currentMaterialsList.map((it) => `[${it.cat}] ${it.qty} ${it.unit} — ${it.name} ($${(it.qty * it.unitCost).toFixed(2)})`),
+          `--------------------------------------------`,
+          `Est. DIY Materials Total (incl. 10% waste + 8.25% TX tax): ${document.getElementById('est-diy-total').textContent}`,
+        ];
+        const ta = document.createElement('textarea');
+        ta.value = lines.join('\n');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Construction plans, cut sheet & BOM copied');
+        } catch (err) {
+          showToast('Unable to copy automatically — use Print Construction Plans');
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+    }
+
+    // Start Engine on Window Load
+    window.onload = function () {
+      initThree();
+      bindUIEvents();
+      rebuildAll();
+      setCameraPreset('iso');
+      updatePlayButtonUI();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>

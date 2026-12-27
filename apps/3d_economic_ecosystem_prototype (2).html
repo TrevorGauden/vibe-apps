@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Economic Ecosystem — Stratified Metabolic Prototype</title>
+  <!-- Tailwind CSS for responsive glassmorphic scientific HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 for 3D volumetric rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #05080f;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom subtle scrollbars for inspector drawers */
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(51, 65, 85, 0.7);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+    .glass-panel {
+      background: rgba(9, 14, 26, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-viewport 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Header & Camera Presets Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+      <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_10px_#34d399]"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xs sm:text-sm font-semibold tracking-wider uppercase text-slate-100">
+            Economic Matrix <span class="text-sky-400 font-mono-tech">v1.0</span>
+          </h1>
+          <span class="hidden md:inline-block text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700/70">
+            STRATIFIED VOLUMETRIC MODEL
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block">
+          Drag to orbit &bull; Scroll/Pinch to zoom &bull; Click any horizon stratum to inspect
+        </p>
+      </div>
+    </div>
+
+    <!-- Camera Viewpoint Presets & Mobile Drawer Toggles -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
+        <button onclick="setCameraPreset('overview')" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-200 hover:bg-slate-800/80 transition" title="Full Cross-Section">
+          Overview
+        </button>
+        <button onclick="setCameraPreset('surface')" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-200 hover:bg-slate-800/80 transition" title="Surface Retail & Micro-Agents">
+          Surface
+        </button>
+        <button onclick="setCameraPreset('mycelium')" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-200 hover:bg-slate-800/80 transition" title="Credit & Logistics Mycelium">
+          Mycelium
+        </button>
+        <button onclick="setCameraPreset('bedrock')" class="preset-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-200 hover:bg-slate-800/80 transition" title="Sovereign & Energy Bedrock">
+          Bedrock
+        </button>
+      </div>
+
+      <!-- Mobile panel toggles -->
+      <button id="toggle-left-btn" onclick="toggleDrawer('left')" class="lg:hidden glass-panel rounded-2xl p-2.5 text-xs font-medium text-sky-300 hover:bg-slate-800 transition" aria-label="Toggle Layers">
+        Layers
+      </button>
+      <button id="toggle-right-btn" onclick="toggleDrawer('right')" class="lg:hidden glass-panel rounded-2xl p-2.5 text-xs font-medium text-amber-300 hover:bg-slate-800 transition" aria-label="Toggle Inspector">
+        Shocks
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Panel: Systemic Categories (Full / Dim / Off) & Cross-Section Slicer -->
+  <aside id="left-drawer" class="fixed top-20 left-3 bottom-3 w-[calc(100vw-1.5rem)] max-w-[330px] z-20 flex flex-col gap-2.5 pointer-events-none transition-transform duration-300 translate-x-0">
+    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto flex flex-col gap-3 max-h-full overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800/90 pb-2">
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Systemic Categories</h2>
+          <p class="text-[11px] text-slate-400">Isolate, deemphasize, or hide layers</p>
+        </div>
+        <button onclick="resetAllCategories()" class="text-[11px] font-mono-tech text-sky-400 hover:text-sky-300 px-2 py-1 rounded-lg bg-sky-950/50 border border-sky-800/40">
+          Reset
+        </button>
+      </div>
+
+      <!-- Category Visibility Controls Container (Populated by JS) -->
+      <div id="category-controls" class="flex flex-col gap-2"></div>
+
+      <!-- Cross-Section Cutaway & Simulation Speed -->
+      <div class="border-t border-slate-800/90 pt-3 flex flex-col gap-3">
+        <div>
+          <div class="flex justify-between items-center text-[11px] mb-1.5">
+            <span class="font-medium text-slate-300">Cross-Section Cutaway (Z-Slice)</span>
+            <span id="slice-val" class="font-mono-tech text-sky-400">100%</span>
+          </div>
+          <input id="slice-slider" type="range" min="15" max="100" value="100" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center text-[11px] mb-1.5">
+            <span class="font-medium text-slate-300">Metabolic Flow Rate</span>
+            <span id="speed-val" class="font-mono-tech text-emerald-400">1.0x</span>
+          </div>
+          <input id="speed-slider" type="range" min="0" max="250" value="100" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Spatial Axis Legend -->
+      <div class="border-t border-slate-800/90 pt-2.5 text-[11px] text-slate-400 space-y-1">
+        <div class="font-semibold text-slate-300 uppercase tracking-wider text-[10px]">Spatial Grammar</div>
+        <div class="flex justify-between">
+          <span>Vertical (Y-Depth):</span>
+          <span class="text-slate-200 font-mono-tech">Velocity &rarr; Duration</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Horizontal (X/Z):</span>
+          <span class="text-slate-200 font-mono-tech">Sectoral Supply Topology</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Pore Volume:</span>
+          <span class="text-slate-200 font-mono-tech">Credit Liquidity Access</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Panel: Macro-Disturbances ("The Worm") & Stratum Telemetry Inspector -->
+  <aside id="right-drawer" class="fixed top-20 right-3 bottom-3 w-[calc(100vw-1.5rem)] max-w-[330px] z-20 flex flex-col gap-2.5 pointer-events-none transition-transform duration-300 translate-x-[110%] lg:translate-x-0">
+    <!-- Macro-Disturbance Triggers -->
+    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto flex flex-col gap-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Macro-Disturbances</h2>
+          <p class="text-[11px] text-slate-400">Tunneling forces reshaping the matrix</p>
+        </div>
+        <span id="disturbance-badge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+          IDLE
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 gap-1.5">
+        <button onclick="triggerDisturbance('qe')" class="group flex items-center justify-between px-3 py-2 rounded-xl bg-cyan-950/45 hover:bg-cyan-900/60 border border-cyan-700/40 text-left transition">
+          <div>
+            <div class="text-xs font-semibold text-cyan-300 group-hover:text-cyan-200">Central Bank Liquidity Wave</div>
+            <div class="text-[10px] text-slate-400">Expands credit pores &amp; energizes micro-agents</div>
+          </div>
+          <span class="text-xs font-mono-tech text-cyan-400">&rarr;</span>
+        </button>
+
+        <button onclick="triggerDisturbance('merger')" class="group flex items-center justify-between px-3 py-2 rounded-xl bg-amber-950/45 hover:bg-amber-900/60 border border-amber-700/40 text-left transition">
+          <div>
+            <div class="text-xs font-semibold text-amber-300 group-hover:text-amber-200">Predatory Mega-Merger</div>
+            <div class="text-[10px] text-slate-400">Tunnels mid-strata, consolidating capital &amp; debt</div>
+          </div>
+          <span class="text-xs font-mono-tech text-amber-400">&rarr;</span>
+        </button>
+
+        <button onclick="triggerDisturbance('shock')" class="group flex items-center justify-between px-3 py-2 rounded-xl bg-rose-950/45 hover:bg-rose-900/60 border border-rose-700/40 text-left transition">
+          <div>
+            <div class="text-xs font-semibold text-rose-300 group-hover:text-rose-200">Bedrock Energy / Supply Shock</div>
+            <div class="text-[10px] text-slate-400">Constricts conduits &amp; triggers liquidations</div>
+          </div>
+          <span class="text-xs font-mono-tech text-rose-400">&rarr;</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Stratum Inspector & Live Telemetry -->
+    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto flex flex-col gap-2.5 overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800/90 pb-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-200">Stratum Inspector</span>
+        <span id="stratum-tag" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-md bg-sky-950 text-sky-300 border border-sky-800/50">
+          ALL HORIZONS
+        </span>
+      </div>
+
+      <!-- Horizon Selector Pills -->
+      <div class="grid grid-cols-4 gap-1">
+        <button onclick="selectStratum(0)" class="stratum-pill py-1.5 px-1 rounded-lg text-[10px] font-mono-tech bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-slate-700/60 transition">
+          H-1 Spot
+        </button>
+        <button onclick="selectStratum(1)" class="stratum-pill py-1.5 px-1 rounded-lg text-[10px] font-mono-tech bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-slate-700/60 transition">
+          H-2 Credit
+        </button>
+        <button onclick="selectStratum(2)" class="stratum-pill py-1.5 px-1 rounded-lg text-[10px] font-mono-tech bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-slate-700/60 transition">
+          H-3 Capital
+        </button>
+        <button onclick="selectStratum(3)" class="stratum-pill py-1.5 px-1 rounded-lg text-[10px] font-mono-tech bg-slate-800/80 hover:bg-slate-700 text-purple-300 border border-slate-700/60 transition">
+          H-4 Base
+        </button>
+      </div>
+
+      <!-- Selected Stratum Description -->
+      <div id="stratum-details" class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800/80 space-y-1.5">
+        <div id="stratum-title" class="text-xs font-semibold text-slate-100">
+          Full Stratified Economic Cube
+        </div>
+        <div id="stratum-analogy" class="text-[10px] font-mono-tech text-sky-400">
+          Soil Parallel: Complete O-A-B-C-R Soil Profile
+        </div>
+        <p id="stratum-desc" class="text-[11px] leading-relaxed text-slate-300">
+          Click any horizontal layer in the 3D volume or use the horizon tabs above to examine how high-velocity spot transactions rest atop banking mycelium, fixed capital crystals, and sovereign energy bedrock.
+        </p>
+      </div>
+
+      <!-- Live Econometric Readouts -->
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/70">
+          <div class="text-[10px] text-slate-400">Money Velocity</div>
+          <div id="metric-velocity" class="text-sm font-mono-tech font-semibold text-emerald-400">1.42x / yr</div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/70">
+          <div class="text-[10px] text-slate-400">Credit Porosity</div>
+          <div id="metric-porosity" class="text-sm font-mono-tech font-semibold text-sky-400">68.4%</div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/70">
+          <div class="text-[10px] text-slate-400">Capital Lock-In</div>
+          <div id="metric-lockin" class="text-sm font-mono-tech font-semibold text-amber-400">$142.8T</div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/70">
+          <div class="text-[10px] text-slate-400">Creative Destruction</div>
+          <div id="metric-turnover" class="text-sm font-mono-tech font-semibold text-rose-400">4.1% / qtr</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Subtle Non-Blocking Toast Banner for Events -->
+  <div id="event-toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="glass-panel px-4 py-2 rounded-full text-xs font-medium text-slate-100 flex items-center gap-2 border border-sky-500/30">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+      <span id="toast-text">Macro-disturbance initiated</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 3D ECONOMIC ECOSYSTEM PROTOTYPE
+     * Translates a high-detail stratified soil cross-section into an explorable
+     * 3D volumetric model of a modern economy.
+     * ============================================================================
+     */
+
+    // --- 1. SYSTEMIC CATEGORIES & STATE ---
+    const CATEGORIES = [
+      {
+        id: 'agents',
+        name: 'Micro-Agents',
+        subtitle: 'Households, workers, merchants, HFT',
+        soilAnalogy: 'Soil Bacteria & Protozoa',
+        color: '#34d399', // Emerald
+        mode: 'full' // 'full' | 'dim' | 'off'
+      },
+      {
+        id: 'mycelium',
+        name: 'Financial & Supply Mycelium',
+        subtitle: 'Banks, clearinghouses, freight rails',
+        soilAnalogy: 'Mycorrhizal Fungal Networks',
+        color: '#38bdf8', // Sky blue
+        mode: 'full'
+      },
+      {
+        id: 'labile',
+        name: 'Liquid Capital & Energy',
+        subtitle: 'Cash flows, wages, working capital',
+        soilAnalogy: 'Labile Organic Matter & Water',
+        color: '#22d3ee', // Cyan
+        mode: 'full'
+      },
+      {
+        id: 'fixed',
+        name: 'Fixed Capital & Long Debt',
+        subtitle: 'Real estate, machinery, IP, bonds',
+        soilAnalogy: 'Recalcitrant Carbon & Minerals',
+        color: '#f59e0b', // Amber
+        mode: 'full'
+      },
+      {
+        id: 'lattice',
+        name: 'Institutional & Legal Matrix',
+        subtitle: 'Property rights, strata boundaries, pores',
+        soilAnalogy: 'Soil Mineral Aggregate & Pores',
+        color: '#94a3b8', // Slate
+        mode: 'full'
+      }
+    ];
+
+    // Horizon Strata Metadata (Top to Bottom)
+    const STRATA_INFO = [
+      {
+        id: 0,
+        tag: 'H-1 // SPOT SURFACE',
+        title: 'Horizon 1: Spot Retail, Wages & High-Frequency Markets',
+        analogy: 'Soil Parallel: O / Topsoil Horizon (High-Metabolism Organic Layer)',
+        desc: 'Rapid daily exchange of consumer goods, gig and salaried labor, and spot algorithmic trading. Micro-agents swarm densely through open credit pores, rapidly metabolizing liquid working capital.',
+        yMin: 3.5,
+        yMax: 7.0,
+        metrics: { velocity: '3.85x / yr', porosity: '84.2%', lockin: '$18.4T', turnover: '7.6% / qtr' }
+      },
+      {
+        id: 1,
+        tag: 'H-2 // INTERMEDIARY',
+        title: 'Horizon 2: Commercial Banking, Repo & Supply Chains',
+        analogy: 'Soil Parallel: A / B Horizon (Dense Mycorrhizal Transport Zone)',
+        desc: 'Branching financial clearinghouses, commercial lenders, and physical freight logistics arteries route liquidity, credit, and inventory across distant industrial sectors.',
+        yMin: 0.0,
+        yMax: 3.5,
+        metrics: { velocity: '1.94x / yr', porosity: '71.0%', lockin: '$41.2T', turnover: '4.8% / qtr' }
+      },
+      {
+        id: 2,
+        tag: 'H-3 // FIXED CAPITAL',
+        title: 'Horizon 3: Fixed Infrastructure, Real Estate, IP & Corporate Debt',
+        analogy: 'Soil Parallel: C Horizon (Recalcitrant Carbon & Mineral Substrate)',
+        desc: 'Illiquid, long-duration assets—factories, commercial real estate, patents, and multi-year bond obligations—form crystalline clusters. Creative destruction slowly dissolves obsolete structures.',
+        yMin: -3.5,
+        yMax: 0.0,
+        metrics: { velocity: '0.48x / yr', porosity: '46.5%', lockin: '$64.9T', turnover: '2.3% / qtr' }
+      },
+      {
+        id: 3,
+        tag: 'H-4 // BEDROCK',
+        title: 'Horizon 4: Central Bank Reserves, Sovereign Debt & Energy Grids',
+        analogy: 'Soil Parallel: R Bedrock (Foundational Parent Material & Mineral Base)',
+        desc: 'The foundational monetary base, sovereign balance sheets, power grids, and primary commodity extraction. Monetary pulses and raw energy inputs originate here and percolate upward.',
+        yMin: -7.0,
+        yMax: -3.5,
+        metrics: { velocity: '0.21x / yr', porosity: '32.0%', lockin: '$89.5T', turnover: '0.9% / qtr' }
+      }
+    ];
+
+    // --- 2. GLOBAL 3D ENGINE VARIABLES ---
+    let scene, camera, renderer;
+    let cubeGroup;
+    let slicePlane;
+    let simSpeed = 1.0;
+    let clock = new THREE.Clock();
+
+    // Dimensions of the stratified volumetric cross-section
+    const BOX_W = 15;
+    const BOX_H = 14; // Y ranges from -7 to +7
+    const BOX_D = 15;
+
+    // Scene Object References for Dynamic Updates & Layer Toggling
+    let latticeGroup, strataPlanes = [], strataHitboxes = [];
+    let microAgentsMesh, microAgentData = [];
+    let myceliumMesh, myceliumPulsePoints, myceliumPulseData = [], myceliumCurves = [];
+    let labilePoints, labileData = [];
+    let destructionPoints, destructionData = [];
+    let fixedCrystalsMesh, fixedCrystalData = [];
+
+    // Macro-Disturbance ("The Worm") State
+    let disturbance = {
+      active: false,
+      type: 'qe', // 'qe' | 'merger' | 'shock'
+      progress: 0,
+      speed: 0.14,
+      curve: null,
+      group: null,
+      segments: [],
+      wakePoints: null,
+      wakeData: [],
+      headPos: new THREE.Vector3(0, -100, 0),
+      radius: 3.2
+    };
+
+    // Camera Orbit Spherical Coordinates
+    const camState = {
+      target: new THREE.Vector3(0, -0.3, 0),
+      radius: 25,
+      theta: Math.PI / 4.2,
+      phi: Math.PI / 2.65,
+      targetRadius: 25,
+      targetTheta: Math.PI / 4.2,
+      targetPhi: Math.PI / 2.65,
+      isDragging: false,
+      isPanning: false,
+      prevX: 0,
+      prevY: 0,
+      downX: 0,
+      downY: 0,
+      pinchDist: 0
+    };
+
+    // Raycaster for clicking horizons
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    // --- 3. PROCEDURAL TEXTURE HELPERS (NO EXTERNAL IMAGES) ---
+    function createGlowSpriteTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(0.3, 'rgba(255, 255, 255, 0.8)');
+      grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.2)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(canvas);
+      return tex;
+    }
+
+    function createStratumGridTexture(hexColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+
+      // Subtle topographic grid lines
+      ctx.strokeStyle = hexColor;
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 1;
+      const step = 32;
+      for (let i = 0; i <= 256; i += step) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 256);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(256, i);
+        ctx.stroke();
+      }
+
+      // Organic micro-speckles representing porous texture
+      ctx.globalAlpha = 0.14;
+      for (let i = 0; i < 180; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const r = Math.random() * 2.5 + 0.5;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = hexColor;
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    // --- 4. INITIALIZATION & SCENE CONSTRUCTION ---
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x05080f);
+      scene.fog = new THREE.FogExp2(0x05080f, 0.016);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 150);
+      updateCameraTransform(true);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.localClippingEnabled = true;
+      container.appendChild(renderer.domElement);
+
+      // Shared Z-Clipping Plane for Cross-Section Slicer
+      slicePlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), BOX_D / 2 + 0.5);
+
+      // Lighting Setup: Clinical studio illumination + depth accents
+      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.65);
+      scene.add(ambientLight);
+
+      const dirLightTop = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+      dirLightTop.position.set(12, 22, 14);
+      scene.add(dirLightTop);
+
+      const dirLightBottom = new THREE.DirectionalLight(0xf59e0b, 0.55);
+      dirLightBottom.position.set(-14, -18, -10);
+      scene.add(dirLightBottom);
+
+      const corePointLight = new THREE.PointLight(0x38bdf8, 1.1, 28);
+      corePointLight.position.set(0, 1, 0);
+      scene.add(corePointLight);
+
+      cubeGroup = new THREE.Group();
+      scene.add(cubeGroup);
+
+      // Build all 5 systemic layers + the macro-disturbance entity
+      buildInstitutionalLattice();
+      buildFixedCapitalCrystals();
+      buildMyceliumNetwork();
+      buildMicroAgents();
+      buildLabileFlowsAndDestruction();
+      buildMacroDisturbanceEntity();
+
+      // Build UI category controls and attach listeners
+      renderCategoryControls();
+      setupInteractions();
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    /**
+     * LAYER 5: Institutional, Legal & Infrastructure Lattice (Soil Matrix & Horizons)
+     */
+    function buildInstitutionalLattice() {
+      latticeGroup = new THREE.Group();
+      cubeGroup.add(latticeGroup);
+
+      // Outer wireframe bounding frame
+      const boxGeo = new THREE.BoxGeometry(BOX_W, BOX_H, BOX_D);
+      const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+      const edgesMat = new THREE.LineBasicMaterial({
+        color: 0x334155,
+        transparent: true,
+        opacity: 0.55,
+        clippingPlanes: [slicePlane]
+      });
+      const wireframe = new THREE.LineSegments(edgesGeo, edgesMat);
+      latticeGroup.add(wireframe);
+
+      // 4 Stratified Horizon Boundary Planes & Clickable Hitboxes
+      const horizonY = [7.0, 3.5, 0.0, -3.5, -7.0];
+      const horizonColors = ['#34d399', '#38bdf8', '#f59e0b', '#a855f7', '#64748b'];
+
+      for (let i = 0; i < horizonY.length; i++) {
+        const y = horizonY[i];
+        const planeGeo = new THREE.PlaneGeometry(BOX_W, BOX_D);
+        const planeMat = new THREE.MeshBasicMaterial({
+          map: createStratumGridTexture(horizonColors[i]),
+          color: new THREE.Color(horizonColors[i]),
+          transparent: true,
+          opacity: i === 0 || i === 4 ? 0.28 : 0.16,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          clippingPlanes: [slicePlane]
+        });
+        const mesh = new THREE.Mesh(planeGeo, planeMat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = y;
+        latticeGroup.add(mesh);
+        strataPlanes.push(mesh);
+      }
+
+      // Invisible volumetric hitboxes for each of the 4 horizons (for click inspection)
+      STRATA_INFO.forEach((s, idx) => {
+        const hHeight = s.yMax - s.yMin;
+        const hitGeo = new THREE.BoxGeometry(BOX_W, hHeight, BOX_D);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.y = (s.yMax + s.yMin) / 2;
+        hitMesh.userData = { stratumIndex: idx };
+        cubeGroup.add(hitMesh);
+        strataHitboxes.push(hitMesh);
+      });
+
+      // Vertical institutional pillars (legal & regulatory columns framing credit pores)
+      const pillarGeo = new THREE.CylinderGeometry(0.04, 0.04, BOX_H, 6);
+      const pillarMat = new THREE.MeshBasicMaterial({
+        color: 0x475569,
+        transparent: true,
+        opacity: 0.25,
+        clippingPlanes: [slicePlane]
+      });
+
+      const gridCoords = [-5, 0, 5];
+      gridCoords.forEach(x => {
+        gridCoords.forEach(z => {
+          const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+          pillar.position.set(x, 0, z);
+          latticeGroup.add(pillar);
+        });
+      });
+    }
+
+    /**
+     * LAYER 4: Fixed Capital, Real Estate, IP & Long-Term Debt (Recalcitrant Carbon)
+     * Concentrated in Horizon 3 (Fixed Capital) and Horizon 4 (Bedrock), leaving open
+     * porous channels ("credit pores") for agents and mycelium.
+     */
+    function buildFixedCapitalCrystals() {
+      const count = 260;
+      const geo = new THREE.DodecahedronGeometry(0.55, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xd97706,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.35,
+        roughness: 0.28,
+        metalness: 0.65,
+        transparent: true,
+        opacity: 0.78,
+        clippingPlanes: [slicePlane]
+      });
+
+      fixedCrystalsMesh = new THREE.InstancedMesh(geo, mat, count);
+      fixedCrystalsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        // Bias heavily toward lower-mid (H-3) and bedrock (H-4)
+        const u = Math.random();
+        let y;
+        if (u < 0.55) {
+          y = -3.3 + Math.random() * 3.1; // H-3 Fixed Capital
+        } else if (u < 0.88) {
+          y = -6.7 + Math.random() * 3.1; // H-4 Bedrock
+        } else {
+          y = 0.2 + Math.random() * 2.8;  // Occasional commercial hub in H-2
+        }
+
+        // Leave deliberate open pore corridors near x = -2.5 and x = +2.5
+        let x = (Math.random() - 0.5) * (BOX_W - 1.4);
+        let z = (Math.random() - 0.5) * (BOX_D - 1.4);
+        if (Math.abs(x - 2.5) < 1.1 && Math.abs(z + 2.0) < 1.1) {
+          x += 1.8;
+        }
+
+        const sx = 0.45 + Math.random() * 1.15;
+        const sy = 0.35 + Math.random() * 0.95;
+        const sz = 0.45 + Math.random() * 1.15;
+
+        const rot = new THREE.Euler(
+          Math.random() * Math.PI,
+          Math.random() * Math.PI,
+          Math.random() * Math.PI
+        );
+
+        dummy.position.set(x, y, z);
+        dummy.rotation.copy(rot);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        fixedCrystalsMesh.setMatrixAt(i, dummy.matrix);
+
+        // Color variation: Amber-gold for fixed capital, deep slate-violet for bedrock debt
+        if (y < -3.5) {
+          color.setHSL(0.74 + Math.random() * 0.08, 0.45, 0.32 + Math.random() * 0.12);
+        } else {
+          color.setHSL(0.08 + Math.random() * 0.05, 0.85, 0.45 + Math.random() * 0.15);
+        }
+        fixedCrystalsMesh.setColorAt(i, color);
+
+        fixedCrystalData.push({
+          basePos: new THREE.Vector3(x, y, z),
+          currentPos: new THREE.Vector3(x, y, z),
+          baseScale: new THREE.Vector3(sx, sy, sz),
+          rot,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      fixedCrystalsMesh.instanceMatrix.needsUpdate = true;
+      if (fixedCrystalsMesh.instanceColor) fixedCrystalsMesh.instanceColor.needsUpdate = true;
+      cubeGroup.add(fixedCrystalsMesh);
+    }
+
+    /**
+     * LAYER 2: Financial Intermediaries & Supply-Chain Arteries (Mycorrhizal Network)
+     * Multi-tier branching 3D splines rising from sovereign/energy hubs up to retail surface.
+     */
+    function buildMyceliumNetwork() {
+      const trunkCount = 24;
+      const geometries = [];
+
+      for (let t = 0; t < trunkCount; t++) {
+        // Root anchor in Bedrock / Lower Capital
+        const startX = (Math.random() - 0.5) * (BOX_W - 2.4);
+        const startZ = (Math.random() - 0.5) * (BOX_D - 2.4);
+        const startY = -6.8 + Math.random() * 1.2;
+
+        // Primary ascending trunk up to Commercial Horizon (H-2)
+        const midX = startX + (Math.random() - 0.5) * 3.0;
+        const midZ = startZ + (Math.random() - 0.5) * 3.0;
+        const midY = -1.0 + Math.random() * 2.5;
+
+        const trunkPoints = [
+          new THREE.Vector3(startX, startY, startZ),
+          new THREE.Vector3(
+            (startX + midX) * 0.5 + (Math.random() - 0.5) * 1.4,
+            (startY + midY) * 0.5,
+            (startZ + midZ) * 0.5 + (Math.random() - 0.5) * 1.4
+          ),
+          new THREE.Vector3(midX, midY, midZ)
+        ];
+
+        const trunkCurve = new THREE.CatmullRomCurve3(trunkPoints);
+        myceliumCurves.push(trunkCurve);
+        geometries.push(new THREE.TubeGeometry(trunkCurve, 14, 0.065, 6, false));
+
+        // 2 to 3 secondary branches fanning into Surface Retail (H-1)
+        const branchCount = 2 + (t % 2);
+        for (let b = 0; b < branchCount; b++) {
+          const endX = THREE.MathUtils.clamp(midX + (Math.random() - 0.5) * 5.2, -BOX_W / 2 + 0.6, BOX_W / 2 - 0.6);
+          const endZ = THREE.MathUtils.clamp(midZ + (Math.random() - 0.5) * 5.2, -BOX_D / 2 + 0.6, BOX_D / 2 - 0.6);
+          const endY = 4.2 + Math.random() * 2.6;
+
+          const branchPoints = [
+            new THREE.Vector3(midX, midY, midZ),
+            new THREE.Vector3(
+              (midX + endX) * 0.5 + (Math.random() - 0.5) * 1.8,
+              (midY + endY) * 0.5 + (Math.random() - 0.5) * 0.8,
+              (midZ + endZ) * 0.5 + (Math.random() - 0.5) * 1.8
+            ),
+            new THREE.Vector3(endX, endY, endZ)
+          ];
+
+          const branchCurve = new THREE.CatmullRomCurve3(branchPoints);
+          myceliumCurves.push(branchCurve);
+          geometries.push(new THREE.TubeGeometry(branchCurve, 12, 0.032, 5, false));
+        }
+      }
+
+      // Merge all static tube geometries into a single BufferGeometry for 60fps performance
+      const mergedGeo = mergeBufferGeometriesSimple(geometries);
+      const myceliumMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.65,
+        roughness: 0.35,
+        metalness: 0.3,
+        transparent: true,
+        opacity: 0.68,
+        clippingPlanes: [slicePlane]
+      });
+
+      myceliumMesh = new THREE.Mesh(mergedGeo, myceliumMat);
+      cubeGroup.add(myceliumMesh);
+
+      // Animated Liquidity Pulses traveling along the Mycelium Curves
+      const pulseCount = 900;
+      const pulsePositions = new Float32Array(pulseCount * 3);
+      const pulseColors = new Float32Array(pulseCount * 3);
+
+      for (let i = 0; i < pulseCount; i++) {
+        const curveIdx = Math.floor(Math.random() * myceliumCurves.length);
+        const t = Math.random();
+        const speed = (0.18 + Math.random() * 0.35) * (Math.random() < 0.8 ? 1 : -1); // Bidirectional credit/settlement
+        const pos = myceliumCurves[curveIdx].getPoint(t);
+
+        pulsePositions[i * 3] = pos.x;
+        pulsePositions[i * 3 + 1] = pos.y;
+        pulsePositions[i * 3 + 2] = pos.z;
+
+        pulseColors[i * 3] = 0.35;
+        pulseColors[i * 3 + 1] = 0.85;
+        pulseColors[i * 3 + 2] = 1.0;
+
+        myceliumPulseData.push({ curveIdx, t, speed });
+      }
+
+      const pulseGeo = new THREE.BufferGeometry();
+      pulseGeo.setAttribute('position', new THREE.BufferAttribute(pulsePositions, 3));
+      pulseGeo.setAttribute('color', new THREE.BufferAttribute(pulseColors, 3));
+
+      const pulseMat = new THREE.PointsMaterial({
+        size: 0.22,
+        map: createGlowSpriteTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        clippingPlanes: [slicePlane]
+      });
+
+      myceliumPulsePoints = new THREE.Points(pulseGeo, pulseMat);
+      cubeGroup.add(myceliumPulsePoints);
+    }
+
+    /**
+     * Helper: Lightweight BufferGeometry merger for position + normal attributes
+     */
+    function mergeBufferGeometriesSimple(geos) {
+      let totalVerts = 0;
+      let totalIndices = 0;
+      geos.forEach(g => {
+        totalVerts += g.attributes.position.count;
+        totalIndices += g.index ? g.index.count : g.attributes.position.count;
+      });
+
+      const positions = new Float32Array(totalVerts * 3);
+      const normals = new Float32Array(totalVerts * 3);
+      const indices = new Uint32Array(totalIndices);
+
+      let vertOffset = 0;
+      let idxOffset = 0;
+
+      geos.forEach(g => {
+        const posAttr = g.attributes.position;
+        const normAttr = g.attributes.normal;
+        positions.set(posAttr.array, vertOffset * 3);
+        if (normAttr) normals.set(normAttr.array, vertOffset * 3);
+
+        if (g.index) {
+          const idxArr = g.index.array;
+          for (let i = 0; i < idxArr.length; i++) {
+            indices[idxOffset + i] = idxArr[i] + vertOffset;
+          }
+          idxOffset += idxArr.length;
+        }
+        vertOffset += posAttr.count;
+        g.dispose();
+      });
+
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      merged.setIndex(new THREE.BufferAttribute(indices, 1));
+      return merged;
+    }
+
+    /**
+     * LAYER 1: Micro-Agents (Microorganisms — Households, Workers, Small Merchants, HFT)
+     * 1,800 instanced elongated organisms swarming through credit pores.
+     */
+    function buildMicroAgents() {
+      const count = 1800;
+      const geo = new THREE.OctahedronGeometry(0.065, 0);
+      geo.scale(0.65, 0.65, 1.85); // Elongated microbe / agent silhouette
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x34d399,
+        emissive: 0x059669,
+        emissiveIntensity: 0.75,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.9,
+        clippingPlanes: [slicePlane]
+      });
+
+      microAgentsMesh = new THREE.InstancedMesh(geo, mat, count);
+      microAgentsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        // Highest density near Surface Spot Horizon (H-1) & Commercial Horizon (H-2)
+        const r = Math.random();
+        let y;
+        if (r < 0.58) {
+          y = 3.6 + Math.random() * 3.2; // H-1 Surface Retail & Labor
+        } else if (r < 0.88) {
+          y = 0.1 + Math.random() * 3.3; // H-2 Commercial
+        } else {
+          y = -6.2 + Math.random() * 6.0; // Deep sector specialists
+        }
+
+        const x = (Math.random() - 0.5) * (BOX_W - 1.0);
+        const z = (Math.random() - 0.5) * (BOX_D - 1.0);
+
+        const pos = new THREE.Vector3(x, y, z);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 1.4,
+          (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * 1.4
+        );
+
+        dummy.position.copy(pos);
+        dummy.updateMatrix();
+        microAgentsMesh.setMatrixAt(i, dummy.matrix);
+
+        // Subtle color differentiation between consumers (emerald), merchants (lime-teal), and HFT (bright mint)
+        if (y > 5.2 && Math.random() < 0.25) {
+          color.setHex(0xa7f3d0); // High-frequency surface traders
+        } else if (y > 3.5) {
+          color.setHex(0x34d399); // Households & retail workers
+        } else {
+          color.setHex(0x2dd4bf); // Enterprise micro-agents
+        }
+        microAgentsMesh.setColorAt(i, color);
+
+        microAgentData.push({
+          pos,
+          vel,
+          baseY: y,
+          orbitRadius: 0.4 + Math.random() * 1.2,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.8 + Math.random() * 1.4
+        });
+      }
+
+      microAgentsMesh.instanceMatrix.needsUpdate = true;
+      if (microAgentsMesh.instanceColor) microAgentsMesh.instanceColor.needsUpdate = true;
+      cubeGroup.add(microAgentsMesh);
+    }
+
+    /**
+     * LAYER 3: Labile Capital, Energy Currents & Creative Destruction Particles
+     */
+    function buildLabileFlowsAndDestruction() {
+      // A. Rising & Circulating Liquid Capital / Energy Streams
+      const flowCount = 1100;
+      const flowPos = new Float32Array(flowCount * 3);
+      const flowCol = new Float32Array(flowCount * 3);
+
+      for (let i = 0; i < flowCount; i++) {
+        const x = (Math.random() - 0.5) * (BOX_W - 1.2);
+        const y = (Math.random() - 0.5) * (BOX_H - 0.8);
+        const z = (Math.random() - 0.5) * (BOX_D - 1.2);
+
+        flowPos[i * 3] = x;
+        flowPos[i * 3 + 1] = y;
+        flowPos[i * 3 + 2] = z;
+
+        // Cyan for liquid working capital, warm gold for raw energy inputs rising from bedrock
+        const isEnergy = y < -2.0 && Math.random() < 0.5;
+        flowCol[i * 3] = isEnergy ? 0.98 : 0.15;
+        flowCol[i * 3 + 1] = isEnergy ? 0.78 : 0.85;
+        flowCol[i * 3 + 2] = isEnergy ? 0.25 : 0.95;
+
+        labileData.push({
+          x, y, z,
+          vy: 0.35 + Math.random() * 0.65,
+          swirlPhase: Math.random() * Math.PI * 2,
+          swirlRadius: 0.2 + Math.random() * 0.5
+        });
+      }
+
+      const flowGeo = new THREE.BufferGeometry();
+      flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos, 3));
+      flowGeo.setAttribute('color', new THREE.BufferAttribute(flowCol, 3));
+
+      const flowMat = new THREE.PointsMaterial({
+        size: 0.18,
+        map: createGlowSpriteTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        clippingPlanes: [slicePlane]
+      });
+
+      labilePoints = new THREE.Points(flowGeo, flowMat);
+      cubeGroup.add(labilePoints);
+
+      // B. Creative Destruction & Liquidation Zones (dissolving insolvent structures)
+      const destCount = 240;
+      const destPos = new Float32Array(destCount * 3);
+      const destCol = new Float32Array(destCount * 3);
+      const hubs = [
+        new THREE.Vector3(-3.2, -1.6, 2.4),
+        new THREE.Vector3(3.6, -0.8, -2.8),
+        new THREE.Vector3(0.4, -2.5, -1.2)
+      ];
+
+      for (let i = 0; i < destCount; i++) {
+        const hub = hubs[i % hubs.length];
+        const angle = Math.random() * Math.PI * 2;
+        const r = Math.random() * 1.4;
+        const x = hub.x + Math.cos(angle) * r;
+        const y = hub.y + (Math.random() - 0.5) * 1.2;
+        const z = hub.z + Math.sin(angle) * r;
+
+        destPos[i * 3] = x;
+        destPos[i * 3 + 1] = y;
+        destPos[i * 3 + 2] = z;
+
+        destCol[i * 3] = 0.98;
+        destCol[i * 3 + 1] = 0.45;
+        destCol[i * 3 + 2] = 0.55;
+
+        destructionData.push({
+          hub,
+          angle,
+          radius: r,
+          yOffset: y - hub.y,
+          speed: 0.6 + Math.random() * 1.2
+        });
+      }
+
+      const destGeo = new THREE.BufferGeometry();
+      destGeo.setAttribute('position', new THREE.BufferAttribute(destPos, 3));
+      destGeo.setAttribute('color', new THREE.BufferAttribute(destCol, 3));
+
+      const destMat = new THREE.PointsMaterial({
+        size: 0.24,
+        map: createGlowSpriteTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        clippingPlanes: [slicePlane]
+      });
+
+      destructionPoints = new THREE.Points(destGeo, destMat);
+      cubeGroup.add(destructionPoints);
+    }
+
+    /**
+     * MACRO-DISTURBANCE ENTITY ("The Worm" Equivalent)
+     * An articulated, peristaltic 3D volumetric wave that bores through the matrix.
+     */
+    function buildMacroDisturbanceEntity() {
+      disturbance.group = new THREE.Group();
+      disturbance.group.visible = false;
+      cubeGroup.add(disturbance.group);
+
+      const segCount = 26;
+      for (let i = 0; i < segCount; i++) {
+        const t = i / (segCount - 1);
+        // Tapered organic body profile
+        const baseR = Math.sin(Math.pow(t, 0.7) * Math.PI) * 0.95 + 0.18;
+        const torusGeo = new THREE.TorusGeometry(baseR, 0.11, 10, 24);
+        const torusMat = new THREE.MeshStandardMaterial({
+          color: 0x22d3ee,
+          emissive: 0x06b6d4,
+          emissiveIntensity: 0.9,
+          roughness: 0.2,
+          transparent: true,
+          opacity: 0.72 * (1 - t * 0.45),
+          clippingPlanes: [slicePlane]
+        });
+        const ring = new THREE.Mesh(torusGeo, torusMat);
+        disturbance.group.add(ring);
+        disturbance.segments.push({ mesh: ring, baseR, index: i });
+      }
+
+      // Wake trail particles left behind as it tunnels
+      const wakeCount = 320;
+      const wakePos = new Float32Array(wakeCount * 3);
+      const wakeGeo = new THREE.BufferGeometry();
+      wakeGeo.setAttribute('position', new THREE.BufferAttribute(wakePos, 3));
+
+      const wakeMat = new THREE.PointsMaterial({
+        size: 0.28,
+        color: 0x22d3ee,
+        map: createGlowSpriteTexture(),
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        clippingPlanes: [slicePlane]
+      });
+
+      disturbance.wakePoints = new THREE.Points(wakeGeo, wakeMat);
+      disturbance.group.add(disturbance.wakePoints);
+
+      for (let i = 0; i < wakeCount; i++) {
+        disturbance.wakeData.push({
+          pos: new THREE.Vector3(),
+          vel: new THREE.Vector3(),
+          life: 0
+        });
+      }
+    }
+
+    // --- 5. TRIGGERING MACRO-DISTURBANCES ---
+    function triggerDisturbance(type) {
+      disturbance.type = type;
+      disturbance.active = true;
+      disturbance.progress = 0;
+      disturbance.group.visible = true;
+
+      let colorHex = 0x22d3ee;
+      let emissiveHex = 0x0891b2;
+      let pathPoints = [];
+      let label = '';
+
+      if (type === 'qe') {
+        // Central Bank Liquidity Wave: Rises from Bedrock through Commercial Banking
+        colorHex = 0x22d3ee;
+        emissiveHex = 0x06b6d4;
+        disturbance.speed = 0.16;
+        disturbance.radius = 3.6;
+        label = 'QE Liquidity Wave boring upward from Central Bank Bedrock';
+        pathPoints = [
+          new THREE.Vector3(-8.5, -5.8, -5.5),
+          new THREE.Vector3(-3.0, -3.5, -1.5),
+          new THREE.Vector3(2.2, -0.5, 2.0),
+          new THREE.Vector3(5.5, 2.6, -1.0),
+          new THREE.Vector3(8.8, 4.8, 4.5)
+        ];
+      } else if (type === 'merger') {
+        // Predatory Mega-Merger: Tunnels horizontally through Fixed Capital & Commercial Horizons
+        colorHex = 0xf59e0b;
+        emissiveHex = 0xb45309;
+        disturbance.speed = 0.13;
+        disturbance.radius = 3.2;
+        label = 'Predatory Mega-Merger tunneling through Commercial & Capital strata';
+        pathPoints = [
+          new THREE.Vector3(8.8, -0.8, 5.2),
+          new THREE.Vector3(3.5, -1.4, 1.2),
+          new THREE.Vector3(-1.5, -0.4, -2.2),
+          new THREE.Vector3(-5.2, -1.8, 1.8),
+          new THREE.Vector3(-8.8, -1.0, -4.8)
+        ];
+      } else if (type === 'shock') {
+        // Supply / Energy Shock: Jagged vertical eruption from Bedrock to Spot Surface
+        colorHex = 0xf43f5e;
+        emissiveHex = 0xbe123c;
+        disturbance.speed = 0.19;
+        disturbance.radius = 3.4;
+        label = 'Energy & Supply Shock propagating from Bedrock to Spot Surface';
+        pathPoints = [
+          new THREE.Vector3(1.5, -8.2, -2.0),
+          new THREE.Vector3(-2.4, -4.0, 1.5),
+          new THREE.Vector3(2.8, 0.2, -1.8),
+          new THREE.Vector3(-1.8, 4.2, 2.2),
+          new THREE.Vector3(1.2, 8.2, -0.5)
+        ];
+      }
+
+      disturbance.curve = new THREE.CatmullRomCurve3(pathPoints);
+
+      // Update segment and wake colors
+      disturbance.segments.forEach(seg => {
+        seg.mesh.material.color.setHex(colorHex);
+        seg.mesh.material.emissive.setHex(emissiveHex);
+      });
+      disturbance.wakePoints.material.color.setHex(colorHex);
+
+      // Reset wake particles
+      disturbance.wakeData.forEach(w => { w.life = 0; });
+
+      // Update UI Badge & Toast
+      const badge = document.getElementById('disturbance-badge');
+      badge.textContent = type.toUpperCase() + ' ACTIVE';
+      badge.className = 'text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-600/50 animate-pulse';
+
+      showToast(label, '#' + colorHex.toString(16).padStart(6, '0'));
+      updateTelemetryForDisturbance(type);
+    }
+
+    function updateTelemetryForDisturbance(type) {
+      const velEl = document.getElementById('metric-velocity');
+      const porEl = document.getElementById('metric-porosity');
+      const lockEl = document.getElementById('metric-lockin');
+      const turnEl = document.getElementById('metric-turnover');
+
+      if (type === 'qe') {
+        velEl.textContent = '2.38x / yr';
+        porEl.textContent = '86.9%';
+        lockEl.textContent = '$148.2T';
+        turnEl.textContent = '3.2% / qtr';
+      } else if (type === 'merger') {
+        velEl.textContent = '1.18x / yr';
+        porEl.textContent = '54.1%';
+        lockEl.textContent = '$161.4T';
+        turnEl.textContent = '6.8% / qtr';
+      } else if (type === 'shock') {
+        velEl.textContent = '0.92x / yr';
+        porEl.textContent = '41.3%';
+        lockEl.textContent = '$134.0T';
+        turnEl.textContent = '8.9% / qtr';
+      }
+    }
+
+    // --- 6. SIMULATION & ANIMATION LOOP ---
+    const _dummy = new THREE.Object3D();
+    const _lookTarget = new THREE.Vector3();
+    const _diff = new THREE.Vector3();
+
+    function updateSimulation(dt, elapsed) {
+      const effectiveDt = dt * simSpeed;
+
+      // 1. Update Macro-Disturbance ("The Worm")
+      if (disturbance.active && disturbance.curve) {
+        disturbance.progress += effectiveDt * disturbance.speed;
+        if (disturbance.progress >= 1.15) {
+          disturbance.active = false;
+          disturbance.group.visible = false;
+          disturbance.headPos.set(0, -100, 0);
+          const badge = document.getElementById('disturbance-badge');
+          badge.textContent = 'IDLE';
+          badge.className = 'text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+        } else {
+          const headT = Math.min(disturbance.progress, 1.0);
+          const headPoint = disturbance.curve.getPoint(headT);
+          disturbance.headPos.copy(headPoint);
+
+          // Position and orient peristaltic body rings along the spline
+          disturbance.segments.forEach((seg, idx) => {
+            const segT = Math.max(0, Math.min(1, disturbance.progress - idx * 0.011));
+            const pt = disturbance.curve.getPoint(segT);
+            const tangent = disturbance.curve.getTangent(segT);
+
+            // Peristaltic muscular wave pulse
+            const wave = 1.0 + 0.25 * Math.sin(elapsed * 9 - idx * 0.65);
+            seg.mesh.position.copy(pt);
+            seg.mesh.scale.set(wave, wave, 1);
+            _lookTarget.copy(pt).add(tangent);
+            seg.mesh.lookAt(_lookTarget);
+          });
+
+          // Emit wake particles behind the head
+          const wakePositions = disturbance.wakePoints.geometry.attributes.position.array;
+          for (let i = 0; i < disturbance.wakeData.length; i++) {
+            const w = disturbance.wakeData[i];
+            if (w.life <= 0 && Math.random() < 0.25 && disturbance.progress <= 1.0) {
+              w.life = 1.0;
+              w.pos.copy(headPoint).add(new THREE.Vector3(
+                (Math.random() - 0.5) * 1.1,
+                (Math.random() - 0.5) * 1.1,
+                (Math.random() - 0.5) * 1.1
+              ));
+              w.vel.set(
+                (Math.random() - 0.5) * 0.9,
+                (Math.random() - 0.5) * 0.9,
+                (Math.random() - 0.5) * 0.9
+              );
+            }
+            if (w.life > 0) {
+              w.life -= effectiveDt * 0.55;
+              w.pos.addScaledVector(w.vel, effectiveDt);
+              wakePositions[i * 3] = w.pos.x;
+              wakePositions[i * 3 + 1] = w.pos.y;
+              wakePositions[i * 3 + 2] = w.pos.z;
+            } else {
+              wakePositions[i * 3 + 1] = -999; // Hide inactive particle
+            }
+          }
+          disturbance.wakePoints.geometry.attributes.position.needsUpdate = true;
+        }
+      }
+
+      // 2. Update Micro-Agents (Swarming + Reacting to Macro-Disturbance)
+      if (microAgentsMesh && microAgentsMesh.visible) {
+        const halfW = BOX_W / 2 - 0.4;
+        const halfD = BOX_D / 2 - 0.4;
+
+        for (let i = 0; i < microAgentData.length; i++) {
+          const a = microAgentData[i];
+
+          // Organic swirling curl motion within horizontal stratum
+          const curlX = Math.cos(elapsed * 0.9 * a.speed + a.phase) * 0.45;
+          const curlZ = Math.sin(elapsed * 0.9 * a.speed + a.phase) * 0.45;
+
+          a.pos.x += (a.vel.x + curlX) * effectiveDt;
+          a.pos.z += (a.vel.z + curlZ) * effectiveDt;
+          a.pos.y = a.baseY + Math.sin(elapsed * 1.6 + a.phase) * 0.22;
+
+          // Physical displacement & excitation when the Macro-Disturbance tunnels nearby
+          let scaleBoost = 1.0;
+          if (disturbance.active) {
+            _diff.subVectors(a.pos, disturbance.headPos);
+            const dist = _diff.length();
+            if (dist < disturbance.radius && dist > 0.001) {
+              const force = (1 - dist / disturbance.radius) * 4.5 * effectiveDt;
+              a.pos.addScaledVector(_diff.normalize(), force);
+              scaleBoost = disturbance.type === 'qe' ? 1.65 : 1.35;
+            }
+          }
+
+          // Wrap softly inside cube boundaries
+          if (a.pos.x > halfW) a.pos.x = -halfW;
+          if (a.pos.x < -halfW) a.pos.x = halfW;
+          if (a.pos.z > halfD) a.pos.z = -halfD;
+          if (a.pos.z < -halfD) a.pos.z = halfD;
+
+          _dummy.position.copy(a.pos);
+          _lookTarget.set(a.pos.x + a.vel.x + curlX, a.pos.y, a.pos.z + a.vel.z + curlZ);
+          _dummy.lookAt(_lookTarget);
+          _dummy.scale.setScalar(scaleBoost);
+          _dummy.updateMatrix();
+          microAgentsMesh.setMatrixAt(i, _dummy.matrix);
+        }
+        microAgentsMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // 3. Update Mycelium Liquidity Pulses
+      if (myceliumPulsePoints && myceliumPulsePoints.visible) {
+        const pulseArr = myceliumPulsePoints.geometry.attributes.position.array;
+        const speedMult = disturbance.active && disturbance.type === 'qe' ? 1.85 :
+                          (disturbance.active && disturbance.type === 'shock' ? 0.45 : 1.0);
+
+        for (let i = 0; i < myceliumPulseData.length; i++) {
+          const p = myceliumPulseData[i];
+          p.t += p.speed * effectiveDt * speedMult;
+          if (p.t > 1) p.t -= 1;
+          if (p.t < 0) p.t += 1;
+
+          const pt = myceliumCurves[p.curveIdx].getPoint(p.t);
+          pulseArr[i * 3] = pt.x;
+          pulseArr[i * 3 + 1] = pt.y;
+          pulseArr[i * 3 + 2] = pt.z;
+        }
+        myceliumPulsePoints.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // 4. Update Labile Capital & Creative Destruction Flows
+      if (labilePoints && labilePoints.visible) {
+        const flowArr = labilePoints.geometry.attributes.position.array;
+        const halfH = BOX_H / 2 - 0.3;
+
+        for (let i = 0; i < labileData.length; i++) {
+          const f = labileData[i];
+          f.y += f.vy * effectiveDt;
+          if (f.y > halfH) f.y = -halfH;
+
+          const sx = f.x + Math.cos(elapsed * 1.1 + f.swirlPhase) * f.swirlRadius;
+          const sz = f.z + Math.sin(elapsed * 1.1 + f.swirlPhase) * f.swirlRadius;
+
+          flowArr[i * 3] = sx;
+          flowArr[i * 3 + 1] = f.y;
+          flowArr[i * 3 + 2] = sz;
+        }
+        labilePoints.geometry.attributes.position.needsUpdate = true;
+
+        // Creative destruction vortex particles
+        const destArr = destructionPoints.geometry.attributes.position.array;
+        for (let i = 0; i < destructionData.length; i++) {
+          const d = destructionData[i];
+          d.angle += d.speed * effectiveDt;
+          const rPulse = d.radius * (0.85 + 0.25 * Math.sin(elapsed * 2 + i));
+          destArr[i * 3] = d.hub.x + Math.cos(d.angle) * rPulse;
+          destArr[i * 3 + 1] = d.hub.y + d.yOffset + Math.sin(elapsed * 1.5 + i) * 0.25;
+          destArr[i * 3 + 2] = d.hub.z + Math.sin(d.angle) * rPulse;
+        }
+        destructionPoints.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // 5. Subtle Crystal Displacement when Mega-Merger or Shock passes
+      if (fixedCrystalsMesh && fixedCrystalsMesh.visible && disturbance.active) {
+        for (let i = 0; i < fixedCrystalData.length; i++) {
+          const c = fixedCrystalData[i];
+          _diff.subVectors(c.basePos, disturbance.headPos);
+          const dist = _diff.length();
+          if (dist < disturbance.radius) {
+            const push = (1 - dist / disturbance.radius) * 0.55;
+            c.currentPos.copy(c.basePos).addScaledVector(_diff.normalize(), push);
+          } else {
+            c.currentPos.lerp(c.basePos, 0.08);
+          }
+          _dummy.position.copy(c.currentPos);
+          _dummy.rotation.copy(c.rot);
+          _dummy.scale.copy(c.baseScale);
+          _dummy.updateMatrix();
+          fixedCrystalsMesh.setMatrixAt(i, _dummy.matrix);
+        }
+        fixedCrystalsMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      updateCameraTransform(false);
+      updateSimulation(dt, elapsed);
+      renderer.render(scene, camera);
+    }
+
+    // --- 7. UI CONTROLS: CATEGORY TOGGLES (FULL / DIM / OFF) ---
+    function renderCategoryControls() {
+      const container = document.getElementById('category-controls');
+      container.innerHTML = '';
+
+      CATEGORIES.forEach(cat => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900/65 rounded-xl p-2.5 border border-slate-800/80 flex flex-col gap-2';
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2">
+              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background:${cat.color}; box-shadow: 0 0 8px ${cat.color}88;"></span>
+              <div>
+                <div class="text-xs font-semibold text-slate-100 leading-tight">${cat.name}</div>
+                <div class="text-[10px] text-slate-400 leading-tight mt-0.5">${cat.subtitle}</div>
+                <div class="text-[9px] font-mono-tech text-slate-500 mt-0.5">Soil: ${cat.soilAnalogy}</div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800/80">
+            <button onclick="setCategoryMode('${cat.id}', 'full')"
+              class="py-1 rounded-md text-[10px] font-mono-tech font-medium transition ${cat.mode === 'full' ? 'bg-sky-500/25 text-sky-300 border border-sky-500/40' : 'text-slate-400 hover:text-slate-200'}">
+              Full
+            </button>
+            <button onclick="setCategoryMode('${cat.id}', 'dim')"
+              class="py-1 rounded-md text-[10px] font-mono-tech font-medium transition ${cat.mode === 'dim' ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40' : 'text-slate-400 hover:text-slate-200'}">
+              Dim
+            </button>
+            <button onclick="setCategoryMode('${cat.id}', 'off')"
+              class="py-1 rounded-md text-[10px] font-mono-tech font-medium transition ${cat.mode === 'off' ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40' : 'text-slate-400 hover:text-slate-200'}">
+              Off
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function setCategoryMode(id, mode) {
+      const cat = CATEGORIES.find(c => c.id === id);
+      if (!cat) return;
+      cat.mode = mode;
+
+      const isVisible = mode !== 'off';
+      const isDim = mode === 'dim';
+
+      if (id === 'agents' && microAgentsMesh) {
+        microAgentsMesh.visible = isVisible;
+        microAgentsMesh.material.opacity = isDim ? 0.14 : 0.9;
+      } else if (id === 'mycelium' && myceliumMesh) {
+        myceliumMesh.visible = isVisible;
+        myceliumPulsePoints.visible = isVisible;
+        myceliumMesh.material.opacity = isDim ? 0.12 : 0.68;
+        myceliumPulsePoints.material.opacity = isDim ? 0.15 : 0.92;
+      } else if (id === 'labile' && labilePoints) {
+        labilePoints.visible = isVisible;
+        destructionPoints.visible = isVisible;
+        labilePoints.material.opacity = isDim ? 0.14 : 0.78;
+        destructionPoints.material.opacity = isDim ? 0.14 : 0.85;
+      } else if (id === 'fixed' && fixedCrystalsMesh) {
+        fixedCrystalsMesh.visible = isVisible;
+        fixedCrystalsMesh.material.opacity = isDim ? 0.12 : 0.78;
+      } else if (id === 'lattice' && latticeGroup) {
+        latticeGroup.visible = isVisible;
+        strataPlanes.forEach((p, idx) => {
+          const baseOp = idx === 0 || idx === 4 ? 0.28 : 0.16;
+          p.material.opacity = isDim ? 0.04 : baseOp;
+        });
+      }
+
+      renderCategoryControls();
+    }
+
+    function resetAllCategories() {
+      CATEGORIES.forEach(c => setCategoryMode(c.id, 'full'));
+      document.getElementById('slice-slider').value = 100;
+      document.getElementById('slice-val').textContent = '100%';
+      slicePlane.constant = BOX_D / 2 + 0.5;
+      selectStratum(-1);
+    }
+
+    // --- 8. STRATUM SELECTION & CAMERA PRESETS ---
+    function selectStratum(index) {
+      const tagEl = document.getElementById('stratum-tag');
+      const titleEl = document.getElementById('stratum-title');
+      const analogyEl = document.getElementById('stratum-analogy');
+      const descEl = document.getElementById('stratum-desc');
+
+      // Highlight selected horizon boundary plane subtly
+      strataPlanes.forEach((p, idx) => {
+        if (index >= 0 && (idx === index || idx === index + 1)) {
+          p.material.opacity = 0.42;
+        } else {
+          const latticeCat = CATEGORIES.find(c => c.id === 'lattice');
+          const baseOp = idx === 0 || idx === 4 ? 0.28 : 0.16;
+          p.material.opacity = latticeCat && latticeCat.mode === 'dim' ? 0.04 : baseOp;
+        }
+      });
+
+      if (index < 0 || index >= STRATA_INFO.length) {
+        tagEl.textContent = 'ALL HORIZONS';
+        titleEl.textContent = 'Full Stratified Economic Cube';
+        analogyEl.textContent = 'Soil Parallel: Complete O-A-B-C-R Soil Profile';
+        descEl.textContent = 'Click any horizontal layer in the 3D volume or use the horizon tabs above to examine how high-velocity spot transactions rest atop banking mycelium, fixed capital crystals, and sovereign energy bedrock.';
+        document.getElementById('metric-velocity').textContent = '1.42x / yr';
+        document.getElementById('metric-porosity').textContent = '68.4%';
+        document.getElementById('metric-lockin').textContent = '$142.8T';
+        document.getElementById('metric-turnover').textContent = '4.1% / qtr';
+        return;
+      }
+
+      const s = STRATA_INFO[index];
+      tagEl.textContent = s.tag;
+      titleEl.textContent = s.title;
+      analogyEl.textContent = s.analogy;
+      descEl.textContent = s.desc;
+      document.getElementById('metric-velocity').textContent = s.metrics.velocity;
+      document.getElementById('metric-porosity').textContent = s.metrics.porosity;
+      document.getElementById('metric-lockin').textContent = s.metrics.lockin;
+      document.getElementById('metric-turnover').textContent = s.metrics.turnover;
+
+      // Gently focus camera Y target toward selected stratum
+      camState.target.y = (s.yMin + s.yMax) / 2;
+    }
+
+    function setCameraPreset(preset) {
+      if (preset === 'overview') {
+        camState.target.set(0, -0.3, 0);
+        camState.targetRadius = 25;
+        camState.targetTheta = Math.PI / 4.2;
+        camState.targetPhi = Math.PI / 2.65;
+        selectStratum(-1);
+      } else if (preset === 'surface') {
+        camState.target.set(0, 5.1, 0);
+        camState.targetRadius = 15.5;
+        camState.targetTheta = Math.PI / 3.5;
+        camState.targetPhi = Math.PI / 3.2;
+        selectStratum(0);
+      } else if (preset === 'mycelium') {
+        camState.target.set(0, 1.4, 0);
+        camState.targetRadius = 15.0;
+        camState.targetTheta = -Math.PI / 4.5;
+        camState.targetPhi = Math.PI / 2.15;
+        selectStratum(1);
+      } else if (preset === 'bedrock') {
+        camState.target.set(0, -4.8, 0);
+        camState.targetRadius = 16.5;
+        camState.targetTheta = Math.PI / 5;
+        camState.targetPhi = Math.PI / 1.85;
+        selectStratum(3);
+      }
+    }
+
+    // --- 9. ORBIT, ZOOM, TOUCH & RAYCAST INTERACTION ---
+    function updateCameraTransform(instant) {
+      const lerpFactor = instant ? 1.0 : 0.12;
+      camState.radius += (camState.targetRadius - camState.radius) * lerpFactor;
+      camState.theta += (camState.targetTheta - camState.theta) * lerpFactor;
+      camState.phi += (camState.targetPhi - camState.phi) * lerpFactor;
+
+      const sinPhi = Math.sin(camState.phi);
+      camera.position.x = camState.target.x + camState.radius * sinPhi * Math.sin(camState.theta);
+      camera.position.y = camState.target.y + camState.radius * Math.cos(camState.phi);
+      camera.position.z = camState.target.z + camState.radius * sinPhi * Math.cos(camState.theta);
+      camera.lookAt(camState.target);
+    }
+
+    function setupInteractions() {
+      const dom = renderer.domElement;
+
+      // Cross-Section Cutaway Slider
+      const sliceSlider = document.getElementById('slice-slider');
+      sliceSlider.addEventListener('input', (e) => {
+        const pct = Number(e.target.value);
+        document.getElementById('slice-val').textContent = pct + '%';
+        // Map 100% -> +8.0 (full cube), 15% -> -5.5 (deep interior slice)
+        slicePlane.constant = THREE.MathUtils.lerp(-5.5, BOX_D / 2 + 0.5, (pct - 15) / 85);
+      });
+
+      // Simulation Speed Slider
+      const speedSlider = document.getElementById('speed-slider');
+      speedSlider.addEventListener('input', (e) => {
+        simSpeed = Number(e.target.value) / 100;
+        document.getElementById('speed-val').textContent = simSpeed.toFixed(1) + 'x';
+      });
+
+      // Mouse Orbit & Pan
+      dom.addEventListener('mousedown', (e) => {
+        camState.isDragging = true;
+        camState.isPanning = e.shiftKey || e.button === 2;
+        camState.prevX = e.clientX;
+        camState.prevY = e.clientY;
+        camState.downX = e.clientX;
+        camState.downY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!camState.isDragging) return;
+        const dx = e.clientX - camState.prevX;
+        const dy = e.clientY - camState.prevY;
+        camState.prevX = e.clientX;
+        camState.prevY = e.clientY;
+
+        if (camState.isPanning) {
+          camState.target.y = THREE.MathUtils.clamp(camState.target.y + dy * 0.025, -7, 7);
+        } else {
+          camState.targetTheta -= dx * 0.0075;
+          camState.targetPhi = THREE.MathUtils.clamp(camState.targetPhi - dy * 0.0075, 0.25, Math.PI - 0.25);
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (camState.isDragging) {
+          const moveDist = Math.hypot(e.clientX - camState.downX, e.clientY - camState.downY);
+          if (moveDist < 5) {
+            handleCanvasClick(e.clientX, e.clientY);
+          }
+        }
+        camState.isDragging = false;
+      });
+
+      dom.addEventListener('contextmenu', e => e.preventDefault());
+
+      // Mouse Wheel Zoom
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.targetRadius = THREE.MathUtils.clamp(camState.targetRadius + e.deltaY * 0.015, 9, 44);
+      }, { passive: false });
+
+      // Touch Orbit & Pinch Zoom
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          camState.isDragging = true;
+          camState.prevX = e.touches[0].clientX;
+          camState.prevY = e.touches[0].clientY;
+          camState.downX = e.touches[0].clientX;
+          camState.downY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          camState.isDragging = false;
+          camState.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && camState.isDragging) {
+          const dx = e.touches[0].clientX - camState.prevX;
+          const dy = e.touches[0].clientY - camState.prevY;
+          camState.prevX = e.touches[0].clientX;
+          camState.prevY = e.touches[0].clientY;
+          camState.targetTheta -= dx * 0.0085;
+          camState.targetPhi = THREE.MathUtils.clamp(camState.targetPhi - dy * 0.0085, 0.25, Math.PI - 0.25);
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const delta = camState.pinchDist - dist;
+          camState.pinchDist = dist;
+          camState.targetRadius = THREE.MathUtils.clamp(camState.targetRadius + delta * 0.05, 9, 44);
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchend', (e) => {
+        if (camState.isDragging && e.changedTouches.length === 1) {
+          const moveDist = Math.hypot(
+            e.changedTouches[0].clientX - camState.downX,
+            e.changedTouches[0].clientY - camState.downY
+          );
+          if (moveDist < 8) {
+            handleCanvasClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+          }
+        }
+        camState.isDragging = false;
+      });
+    }
+
+    function handleCanvasClick(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(strataHitboxes);
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.stratumIndex;
+        selectStratum(idx);
+        showToast(`Inspecting ${STRATA_INFO[idx].tag}`, '#38bdf8');
+      }
+    }
+
+    // Mobile Drawer Toggle
+    function toggleDrawer(side) {
+      const left = document.getElementById('left-drawer');
+      const right = document.getElementById('right-drawer');
+      if (side === 'left') {
+        const isClosed = left.classList.contains('-translate-x-[110%]');
+        left.classList.toggle('-translate-x-[110%]', !isClosed);
+        right.classList.add('translate-x-[110%]');
+      } else {
+        const isClosed = right.classList.contains('translate-x-[110%]');
+        right.classList.toggle('translate-x-[110%]', !isClosed);
+        left.classList.add('-translate-x-[110%]');
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, dotColor) {
+      const toast = document.getElementById('event-toast');
+      document.getElementById('toast-text').textContent = msg;
+      document.getElementById('toast-dot').style.backgroundColor = dotColor || '#38bdf8';
+      toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 3200);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // Start the 3D prototype once window loads
+    window.onload = function () {
+      initScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
