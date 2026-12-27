@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Response-Ability — 3D Social &amp; Ideological Topology</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base full-viewport mobile-first layout */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #050814;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      touch-action: none; /* Prevent browser pinch/scroll while orbiting 3D scene */
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Custom touch-friendly range sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid var(--thumb-color, #38bdf8);
+      box-shadow: 0 0 14px var(--thumb-glow, rgba(56, 189, 248, 0.7));
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb:active {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid var(--thumb-color, #38bdf8);
+      box-shadow: 0 0 14px var(--thumb-glow, rgba(56, 189, 248, 0.7));
+    }
+
+    /* Custom subtle scrollbar for control sheet */
+    .soft-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .soft-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .soft-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- 3D WebGL Viewport Container -->
+  <div id="canvas-container" aria-label="Interactive 3D Response-Ability Topology"></div>
+
+  <!-- Top HUD Bar (Header & Live Ideological Resonance) -->
+  <header class="fixed top-0 inset-x-0 z-20 pointer-events-none px-3 pt-3 sm:px-5 sm:pt-4 flex flex-col gap-2">
+    <div class="flex items-start justify-between gap-2">
+      <!-- Title & Live Ideology Badge -->
+      <div class="pointer-events-auto flex flex-col gap-1.5 max-w-[74%] sm:max-w-md">
+        <div class="flex items-center gap-2 bg-slate-950/75 backdrop-blur-xl border border-white/10 rounded-2xl px-3.5 py-2 shadow-xl">
+          <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee] animate-pulse shrink-0"></div>
+          <div class="min-w-0">
+            <h1 class="text-xs sm:text-sm font-semibold tracking-wide text-white truncate">
+              RESPONSE-ABILITY
+            </h1>
+            <p class="text-[10px] sm:text-xs text-slate-400 truncate">
+              Individuals · Nested Bodies · Ideological Manifold
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Ideological Resonance Pill -->
+        <button id="btn-ideology-pill" type="button"
+          class="flex items-center justify-between gap-2 bg-slate-900/80 hover:bg-slate-800/90 active:scale-[0.98] transition backdrop-blur-xl border border-indigo-400/30 rounded-xl px-3 py-1.5 text-left shadow-lg">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[10px] uppercase tracking-wider font-semibold text-indigo-300 shrink-0">Ideology</span>
+            <span id="hud-ideology-name" class="text-xs font-medium text-white truncate">Personalist Subsidiarity</span>
+          </div>
+          <span id="hud-ideology-match" class="text-[11px] font-semibold text-cyan-300 bg-cyan-950/70 px-1.5 py-0.5 rounded-md shrink-0">94%</span>
+        </button>
+      </div>
+
+      <!-- Quick Action Icons (Orbit, Reset, Info) -->
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button id="btn-toggle-orbit" type="button" title="Toggle Auto-Orbit"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-950/75 hover:bg-slate-800/90 active:scale-95 transition backdrop-blur-xl border border-cyan-400/40 text-cyan-300 flex items-center justify-center shadow-lg">
+          <!-- Orbit SVG Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-25 12 12)"></ellipse>
+            <ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(35 12 12)"></ellipse>
+          </svg>
+        </button>
+
+        <button id="btn-reset-view" type="button" title="Reset Camera View"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-950/75 hover:bg-slate-800/90 active:scale-95 transition backdrop-blur-xl border border-white/10 text-slate-200 flex items-center justify-center shadow-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.49 9A9 9 0 0 0 5.64 5.64L4 9m16 6-1.64 3.36A9 9 0 0 1 3.51 15"></path>
+          </svg>
+        </button>
+
+        <button id="btn-open-guide" type="button" title="Legend & Conceptual Guide"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-950/75 hover:bg-slate-800/90 active:scale-95 transition backdrop-blur-xl border border-white/10 text-slate-200 flex items-center justify-center shadow-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Compact Flow Legend Strip (Desktop / Tablet, subtle) -->
+    <div class="hidden sm:flex items-center gap-3 self-start bg-slate-950/60 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-1 text-[11px] text-slate-300">
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-300"></span>I↔I Peer</span>
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>I→G Duty</span>
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>G→I Care</span>
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-fuchsia-400"></span>G↔G Inter-Body</span>
+    </div>
+  </header>
+
+  <!-- Interactive 3D Entity Inspector Card (Appears when tapping any Node, Sub-Group, Body, or Ideology) -->
+  <div id="inspector-card" class="fixed top-24 right-3 sm:right-5 z-30 w-64 sm:w-72 bg-slate-950/90 backdrop-blur-2xl border border-white/15 rounded-2xl p-3.5 shadow-2xl transition-all duration-200 opacity-0 pointer-events-none translate-y-2">
+    <div class="flex items-start justify-between gap-2 mb-1.5">
+      <div>
+        <span id="inspector-badge" class="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 mb-1">Entity</span>
+        <h3 id="inspector-title" class="text-sm font-semibold text-white leading-tight">Individual</h3>
+      </div>
+      <button id="btn-close-inspector" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <p id="inspector-hierarchy" class="text-[11px] text-cyan-300/90 font-medium mb-1.5"></p>
+    <p id="inspector-desc" class="text-xs text-slate-300 leading-relaxed mb-2.5"></p>
+    <div id="inspector-metrics" class="grid grid-cols-2 gap-1.5 text-[11px]"></div>
+    <button id="inspector-action-btn" type="button" class="hidden mt-2.5 w-full py-1.5 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition">
+      Morph to Ideology
+    </button>
+  </div>
+
+  <!-- Bottom Control Console (Phone-first Thumb Bar + Expandable Multi-Dimension Drawer) -->
+  <section id="control-console" class="fixed bottom-0 inset-x-0 sm:inset-x-auto sm:left-5 sm:bottom-5 sm:w-[400px] z-30 flex flex-col">
+    <div class="bg-slate-950/85 backdrop-blur-2xl border-t sm:border border-white/15 sm:rounded-3xl rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.65)] overflow-hidden transition-all duration-300">
+
+      <!-- Always-Visible Hero Control: Valuing Self-Determination + Drawer Toggle -->
+      <div class="px-4 pt-3 pb-3.5 sm:px-5">
+        <!-- Drag Handle / Expand Trigger -->
+        <button id="btn-toggle-drawer" type="button"
+          class="w-full flex items-center justify-between gap-2 mb-2.5 group focus:outline-none">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+            <span class="text-xs font-semibold tracking-wide text-slate-200 uppercase">Valuing Self-Determination</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="val-selfDet-hero" class="text-xs font-bold text-cyan-300 tabular-nums">65%</span>
+            <span id="drawer-toggle-pill" class="flex items-center gap-1 text-[11px] font-medium bg-white/10 group-hover:bg-white/15 text-slate-200 px-2.5 py-1 rounded-full transition">
+              <span id="drawer-toggle-label">All Dimensions</span>
+              <svg id="drawer-chevron" class="w-3.5 h-3.5 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path>
+              </svg>
+            </span>
+          </div>
+        </button>
+
+        <!-- Primary Thumb Slider: Self-Determination -->
+        <div class="flex items-center gap-3">
+          <span class="text-[10px] font-medium text-slate-400 shrink-0">Collective</span>
+          <input id="slider-selfDet" type="range" min="0" max="100" value="65"
+            class="studio-slider"
+            style="--thumb-color: #22d3ee; --thumb-glow: rgba(34,211,238,0.75);" />
+          <span class="text-[10px] font-medium text-cyan-300 shrink-0">Autonomous</span>
+        </div>
+      </div>
+
+      <!-- Expandable Multi-Dimensional Drawer -->
+      <div id="drawer-body" class="max-h-0 opacity-0 overflow-hidden transition-all duration-300 ease-out border-t border-white/0">
+        <!-- Drawer Navigation Tabs -->
+        <div class="flex p-1.5 mx-3.5 mt-3 bg-slate-900/90 rounded-2xl border border-white/10">
+          <button data-tab="dimensions" type="button" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+            Dimensions
+          </button>
+          <button data-tab="ideologies" type="button" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl text-slate-400 hover:text-slate-200 border border-transparent transition">
+            Ideologies
+          </button>
+          <button data-tab="bodies" type="button" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl text-slate-400 hover:text-slate-200 border border-transparent transition">
+            Bodies &amp; Map
+          </button>
+        </div>
+
+        <!-- Scrollable Tab Content Area -->
+        <div class="p-4 max-h-[46dvh] sm:max-h-[48vh] overflow-y-auto soft-scroll">
+
+          <!-- TAB 1: All Responsibility Dimensions -->
+          <div id="panel-dimensions" class="tab-panel space-y-4">
+            <!-- Individual to Individual -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="slider-i2i" class="text-xs font-medium text-sky-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-sky-300"></span>
+                  Individual ↔ Individual
+                </label>
+                <span id="val-i2i" class="text-xs font-semibold text-sky-300 tabular-nums">70%</span>
+              </div>
+              <input id="slider-i2i" type="range" min="0" max="100" value="70" class="studio-slider"
+                style="--thumb-color: #7dd3fc; --thumb-glow: rgba(125,211,252,0.7);" />
+              <p class="text-[10px] text-slate-400 mt-1">Direct peer empathy, mutual aid &amp; cross-group interpersonal bonds.</p>
+            </div>
+
+            <!-- Individual to Group -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="slider-i2g" class="text-xs font-medium text-amber-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  Individual → Group
+                </label>
+                <span id="val-i2g" class="text-xs font-semibold text-amber-300 tabular-nums">65%</span>
+              </div>
+              <input id="slider-i2g" type="range" min="0" max="100" value="65" class="studio-slider"
+                style="--thumb-color: #fbbf24; --thumb-glow: rgba(251,191,36,0.7);" />
+              <p class="text-[10px] text-slate-400 mt-1">Civic duty, contribution, fidelity &amp; stewarding nested communities.</p>
+            </div>
+
+            <!-- Group to Individual -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="slider-g2i" class="text-xs font-medium text-emerald-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  Group → Individual
+                </label>
+                <span id="val-g2i" class="text-xs font-semibold text-emerald-300 tabular-nums">75%</span>
+              </div>
+              <input id="slider-g2i" type="range" min="0" max="100" value="75" class="studio-slider"
+                style="--thumb-color: #34d399; --thumb-glow: rgba(52,211,153,0.7);" />
+              <p class="text-[10px] text-slate-400 mt-1">Protection, dignity, mentorship &amp; empowerment returned to members.</p>
+            </div>
+
+            <!-- Group to Group -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="slider-g2g" class="text-xs font-medium text-fuchsia-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-fuchsia-400"></span>
+                  Group ↔ Group
+                </label>
+                <span id="val-g2g" class="text-xs font-semibold text-fuchsia-300 tabular-nums">68%</span>
+              </div>
+              <input id="slider-g2g" type="range" min="0" max="100" value="68" class="studio-slider"
+                style="--thumb-color: #e879f9; --thumb-glow: rgba(232,121,249,0.7);" />
+              <p class="text-[10px] text-slate-400 mt-1">Inter-institutional federation, diplomacy &amp; cross-body covenants.</p>
+            </div>
+
+            <!-- Institutional Embodiment (Groups becoming Bodies) -->
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="slider-embodiment" class="text-xs font-medium text-violet-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                  Groups → Living Bodies
+                </label>
+                <span id="val-embodiment" class="text-xs font-semibold text-violet-300 tabular-nums">62%</span>
+              </div>
+              <input id="slider-embodiment" type="range" min="0" max="100" value="62" class="studio-slider"
+                style="--thumb-color: #a78bfa; --thumb-glow: rgba(167,139,250,0.7);" />
+              <p class="text-[10px] text-slate-400 mt-1">Coalescence of groups into distinct corporate, congregational &amp; civic bodies.</p>
+            </div>
+          </div>
+
+          <!-- TAB 2: Ideologies Multi-Dimensional Map -->
+          <div id="panel-ideologies" class="tab-panel hidden space-y-2.5">
+            <div class="flex items-center justify-between bg-slate-900/70 border border-white/10 rounded-xl px-3 py-2 mb-1">
+              <span class="text-xs text-slate-300 font-medium">3D Ideology Manifold Beacons</span>
+              <button id="toggle-ideology-map" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 transition">
+                Visible
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 px-0.5">Tap any ideology to animate all 6 responsibility dimensions and watch social bodies reorganize:</p>
+            <div id="ideology-preset-list" class="grid grid-cols-1 gap-2"></div>
+          </div>
+
+          <!-- TAB 3: Functional Bodies & Layer Visibility -->
+          <div id="panel-bodies" class="tab-panel hidden space-y-3">
+            <div>
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Social Function Dimensions (Nested Bodies)</h4>
+              <div id="domain-filter-grid" class="grid grid-cols-2 gap-2">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="pt-1 border-t border-white/10">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Visual Layers</h4>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-layer="flows" type="button" class="layer-btn py-2 px-3 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+                  Response Pulses
+                </button>
+                <button data-layer="shells" type="button" class="layer-btn py-2 px-3 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+                  Body Membranes
+                </button>
+                <button data-layer="labels" type="button" class="layer-btn py-2 px-3 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+                  3D Labels
+                </button>
+                <button data-layer="grid" type="button" class="layer-btn py-2 px-3 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+                  Manifold Axes
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Conceptual Guide Modal (No alert/confirm, sleek glass modal) -->
+  <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="w-full max-w-md bg-slate-900/95 border border-white/15 rounded-3xl p-5 shadow-2xl max-h-[85dvh] overflow-y-auto soft-scroll">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-white">Mapping Response-Ability</h2>
+        <button id="btn-close-guide" type="button" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <p>
+          <strong class="text-cyan-300">Response-ability</strong> is the living capacity to answer and care across scales of human life—from person-to-person reciprocity to nested institutions that form social <strong class="text-violet-300">Bodies</strong> (corporations, congregations, polities, and kinship commons).
+        </p>
+        <div class="bg-slate-950/70 rounded-2xl p-3 border border-white/10 space-y-1.5">
+          <div class="font-semibold text-white mb-1">How to Explore on Mobile &amp; Desktop</div>
+          <p>• <strong>Drag / Swipe:</strong> Orbit the 3D topology from any angle.</p>
+          <p>• <strong>Pinch / Scroll:</strong> Zoom deep inside nested sub-groups or pull back to view the Ideological Manifold.</p>
+          <p>• <strong>Tap Any Sphere or Body:</strong> Inspect its nested hierarchy, functional role, and live response-ability balance.</p>
+          <p>• <strong>Slide Self-Determination:</strong> Watch individuals gain personal orbital agency while institutional membranes shift from rigid shells to porous voluntary associations.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-amber-500/10 border border-amber-400/20 rounded-xl p-2.5">
+            <div class="font-semibold text-amber-300">Corporation</div>
+            <div class="text-[11px] text-slate-400">Economic guilds, syndicates &amp; boards.</div>
+          </div>
+          <div class="bg-purple-500/10 border border-purple-400/20 rounded-xl p-2.5">
+            <div class="font-semibold text-purple-300">Congregation</div>
+            <div class="text-[11px] text-slate-400">Spiritual fellowships, choirs &amp; councils.</div>
+          </div>
+          <div class="bg-cyan-500/10 border border-cyan-400/20 rounded-xl p-2.5">
+            <div class="font-semibold text-cyan-300">Polity</div>
+            <div class="text-[11px] text-slate-400">Assemblies, courts &amp; civic stewards.</div>
+          </div>
+          <div class="bg-emerald-500/10 border border-emerald-400/20 rounded-xl p-2.5">
+            <div class="font-semibold text-emerald-300">Commons</div>
+            <div class="text-[11px] text-slate-400">Kinship circles, care hubs &amp; mentors.</div>
+          </div>
+        </div>
+      </div>
+      <button id="btn-start-exploring" type="button" class="mt-4 w-full py-2.5 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition">
+        Explore the 3D Topology
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * RESPONSE-ABILITY: 3D SOCIAL & IDEOLOGICAL TOPOLOGY
+     * ============================================================================
+     * Architecture:
+     * 1. Conceptual Data Model:
+     *    - 4 Macro-Bodies (Social Function Dimensions: Corporation, Congregation, Polity, Commons)
+     *    - 12 Nested Sub-Groups (Meso-Groups within Macro-Bodies)
+     *    - 60 Individuals (Nested within Meso-Groups, with cross-cutting peer ties)
+     *    - 7 Multi-Dimensional Ideologies mapped in 3D coordinate space
+     * 2. Real-Time Dynamic Simulation:
+     *    - Smoothly interpolates slider values & ideology morph presets
+     *    - Dynamically updates positions, institutional membranes ("Bodies"),
+     *      4 distinct relational link networks (I↔I, I→G, G→I, G↔G),
+     *      and an animated directional particle-flow system.
+     * 3. Mobile-First Touch & Mouse Interaction:
+     *    - Custom inertia-smoothed spherical Orbit + Pinch-Zoom
+     *    - Tap-to-Inspect Raycaster for Individuals, Meso-Groups, Macro-Bodies & Ideologies
+     * ============================================================================
+     */
+
+    (function () {
+      'use strict';
+
+      // --------------------------------------------------------------------------
+      // 1. CONCEPTUAL DATA: DOMAINS (BODIES), SUB-GROUPS & IDEOLOGIES
+      // --------------------------------------------------------------------------
+
+      const MACRO_DOMAINS = [
+        {
+          id: 'corporation',
+          name: 'Corporate Body',
+          shortName: 'Corporation',
+          functionLabel: 'Economic & Productive',
+          colorHex: 0xf59e0b,
+          cssColor: '#f59e0b',
+          tailwindAccent: 'amber',
+          baseDir: new THREE.Vector3(1.05, 0.28, 0.72),
+          description: 'Productive enterprise where individual crafts coalesce into a chartered legal and economic body.',
+          subGroups: [
+            { id: 'corp-guild', name: 'Artisan Guild', role: 'Skill Craft & Production' },
+            { id: 'corp-ops', name: 'Operations Syndicate', role: 'Logistics & Stewardship' },
+            { id: 'corp-board', name: 'Fiduciary Council', role: 'Charter & Strategy' }
+          ]
+        },
+        {
+          id: 'congregation',
+          name: 'Congregational Body',
+          shortName: 'Congregation',
+          functionLabel: 'Spiritual & Cultural',
+          colorHex: 0xa855f7,
+          cssColor: '#a855f7',
+          tailwindAccent: 'purple',
+          baseDir: new THREE.Vector3(-1.02, 0.45, 0.65),
+          description: 'Covenantal gathering of persons forming a shared spiritual, ethical, and liturgical body.',
+          subGroups: [
+            { id: 'cong-fellow', name: 'Fellowship Circle', role: 'Hospitality & Belonging' },
+            { id: 'cong-outreach', name: 'Service Mission', role: 'Compassion & Charity' },
+            { id: 'cong-elders', name: 'Wisdom Council', role: 'Tradition & Discernment' }
+          ]
+        },
+        {
+          id: 'polity',
+          name: 'Civic Polity',
+          shortName: 'Polity',
+          functionLabel: 'Governance & Justice',
+          colorHex: 0x06b6d4,
+          cssColor: '#06b6d4',
+          tailwindAccent: 'cyan',
+          baseDir: new THREE.Vector3(0.04, 0.68, -1.05),
+          description: 'Constitutional body politic balancing rule of law, representation, and public accountability.',
+          subGroups: [
+            { id: 'pol-assembly', name: 'Neighborhood Assembly', role: 'Local Deliberation' },
+            { id: 'pol-court', name: 'Restorative Bench', role: 'Rights & Arbitration' },
+            { id: 'pol-infra', name: 'Civic Commons Trust', role: 'Public Infrastructure' }
+          ]
+        },
+        {
+          id: 'commons',
+          name: 'Kinship Commons',
+          shortName: 'Commons',
+          functionLabel: 'Care, Family & Mutual Aid',
+          colorHex: 0x10b981,
+          cssColor: '#10b981',
+          tailwindAccent: 'emerald',
+          baseDir: new THREE.Vector3(-0.04, -0.92, 0.15),
+          description: 'Foundational web of households, neighbors, and mutual-aid circles sustaining human flourishing.',
+          subGroups: [
+            { id: 'com-kin', name: 'Extended Households', role: 'Intergenerational Care' },
+            { id: 'com-aid', name: 'Mutual Aid Hub', role: 'Resilience & Sharing' },
+            { id: 'com-mentor', name: 'Mentorship Circle', role: 'Formation & Learning' }
+          ]
+        }
+      ];
+
+      // 7 Ideologies mapped across all 6 dimensions (values 0..1)
+      const IDEOLOGIES = [
+        {
+          id: 'subsidiarity',
+          name: 'Personalist Subsidiarity',
+          tagline: 'Nested bodies empower local agency',
+          color: 0x38bdf8,
+          css: '#38bdf8',
+          desc: 'Responsibility resolves at the most local capable group; corporations, congregations, and polities serve human dignity without absorbing it.',
+          vec: { selfDet: 0.65, i2i: 0.70, i2g: 0.65, g2i: 0.75, g2g: 0.68, embodiment: 0.62 }
+        },
+        {
+          id: 'liberalism',
+          name: 'Classical Liberalism',
+          tagline: 'High autonomy, voluntary peer ties',
+          color: 0x22d3ee,
+          css: '#22d3ee',
+          desc: 'Prioritizes individual self-determination, voluntary contracts (I↔I), and porous, minimal institutional bodies.',
+          vec: { selfDet: 0.94, i2i: 0.85, i2g: 0.25, g2i: 0.30, g2g: 0.35, embodiment: 0.22 }
+        },
+        {
+          id: 'communitarianism',
+          name: 'Civic Communitarianism',
+          tagline: 'Vibrant congregations & mutual duty',
+          color: 0xc084fc,
+          css: '#c084fc',
+          desc: 'Balances personal agency with deep loyalty to families, congregations, and civic assemblies that reciprocate care.',
+          vec: { selfDet: 0.48, i2i: 0.78, i2g: 0.84, g2i: 0.86, g2g: 0.62, embodiment: 0.76 }
+        },
+        {
+          id: 'corporatism',
+          name: 'Institutional Corporatism',
+          tagline: 'Crystallized bodies & inter-body pacts',
+          color: 0xf59e0b,
+          css: '#f59e0b',
+          desc: 'Society organizes through powerful, embodied institutions (corporations, syndicates, estates) negotiating in G↔G compacts.',
+          vec: { selfDet: 0.26, i2i: 0.34, i2g: 0.86, g2i: 0.62, g2g: 0.92, embodiment: 0.95 }
+        },
+        {
+          id: 'mutualism',
+          name: 'Mutualist Federation',
+          tagline: 'Self-governed peers & horizontal leagues',
+          color: 0x34d399,
+          css: '#34d399',
+          desc: 'High self-determination paired with dense horizontal peer networks and non-hierarchical federations of free associations.',
+          vec: { selfDet: 0.88, i2i: 0.95, i2g: 0.55, g2i: 0.70, g2g: 0.78, embodiment: 0.30 }
+        },
+        {
+          id: 'social_democracy',
+          name: 'Social Democracy',
+          tagline: 'Strong collective safety net & rights',
+          color: 0x60a5fa,
+          css: '#60a5fa',
+          desc: 'Combines substantial personal freedom with robust group-to-individual welfare, regulated corporate bodies, and civic solidarity.',
+          vec: { selfDet: 0.62, i2i: 0.60, i2g: 0.72, g2i: 0.94, g2g: 0.80, embodiment: 0.74 }
+        },
+        {
+          id: 'collectivism',
+          name: 'Monolithic Collectivism',
+          tagline: 'Individuals merged into unified body',
+          color: 0xf43f5e,
+          css: '#f43f5e',
+          desc: 'Subordinates self-determination to maximal individual-to-group obligation inside dense, impermeable institutional shells.',
+          vec: { selfDet: 0.08, i2i: 0.22, i2g: 0.98, g2i: 0.52, g2g: 0.88, embodiment: 0.98 }
+        }
+      ];
+
+      // Convert a 6D responsibility vector into a 3D coordinate on the Ideological Manifold
+      function vectorToManifoldPos(v, radius = 25) {
+        // X: Self-Determination (+) vs Collectivism (-)
+        const x = (v.selfDet - 0.5) * 2.0;
+        // Y: Institutional Embodiment & G↔G Structure (+) vs Fluid Horizontalism (-)
+        const y = ((v.embodiment * 0.65 + v.g2g * 0.35) - 0.5) * 2.0;
+        // Z: Relational Reciprocity (I↔I, G→I, I→G)
+        const z = (((v.i2i * 0.4 + v.g2i * 0.35 + v.i2g * 0.25) - 0.5) * 2.0);
+        return new THREE.Vector3(x * radius, y * (radius * 0.78), z * radius);
+      }
+
+      // --------------------------------------------------------------------------
+      // 2. APPLICATION STATE
+      // --------------------------------------------------------------------------
+
+      const state = {
+        // Live animated parameter values (smoothly lerp toward target)
+        params: {
+          selfDet: 0.65,
+          i2i: 0.70,
+          i2g: 0.65,
+          g2i: 0.75,
+          g2g: 0.68,
+          embodiment: 0.62
+        },
+        target: {
+          selfDet: 0.65,
+          i2i: 0.70,
+          i2g: 0.65,
+          g2i: 0.75,
+          g2g: 0.68,
+          embodiment: 0.62
+        },
+        activeDomainFilter: 'all', // 'all' or domain id
+        layers: {
+          flows: true,
+          shells: true,
+          labels: true,
+          grid: true,
+          ideologies: true
+        },
+        autoOrbit: true,
+        drawerOpen: false,
+        selectedEntity: null,
+        time: 0
+      };
+
+      // --------------------------------------------------------------------------
+      // 3. THREE.JS SCENE GLOBALS & PROCEDURAL TEXTURES
+      // --------------------------------------------------------------------------
+
+      let scene, camera, renderer;
+      let rootGroup, ideologyGroup, gridGroup, linkGroup;
+      let raycaster = new THREE.Raycaster();
+      let pickables = [];
+
+      // Entities arrays
+      const macroBodies = [];
+      const mesoGroups = [];
+      const individuals = [];
+      const ideologyBeacons = [];
+      let systemCompassMesh, systemCompassRing, ideologyTetherLines;
+
+      // Dynamic link networks
+      let i2iLinkData = []; // { a, b, crossDomain }
+      let i2gLinkData = []; // { fromInd, toMeso } & { fromMeso, toMacro }
+      let g2gLinkData = []; // { a, b, level }
+
+      let linesI2I, linesI2G, linesG2I, linesG2G;
+      let pulseSystem; // THREE.Points for animated response-ability packets
+      let pulseMeta = []; // Metadata for each particle
+
+      // Camera spherical orbit controls state
+      const orbit = {
+        theta: 0.65,
+        phi: 1.18,
+        radius: 44,
+        targetTheta: 0.65,
+        targetPhi: 1.18,
+        targetRadius: 44,
+        minRadius: 15,
+        maxRadius: 82,
+        isDragging: false,
+        pointerDownPos: { x: 0, y: 0 },
+        lastPointerPos: { x: 0, y: 0 },
+        lastPinchDist: 0,
+        movedDist: 0
+      };
+
+      // Generate a soft glowing radial particle texture via offscreen canvas (no external URLs)
+      function createGlowTexture(innerColor = '#ffffff', outerColor = 'rgba(255,255,255,0)') {
+        const size = 64;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(0.35, innerColor);
+        grad.addColorStop(1, outerColor);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // Generate crisp pill-shaped floating 3D label sprite
+      function createLabelSprite(text, accentColor = '#38bdf8', fontSize = 26, scaleFactor = 1.0) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+        const metrics = ctx.measureText(text);
+        const padX = 22;
+        const padY = 12;
+        canvas.width = Math.ceil(metrics.width + padX * 2);
+        canvas.height = Math.ceil(fontSize + padY * 2);
+
+        // Rounded pill background
+        const r = canvas.height / 2;
+        ctx.fillStyle = 'rgba(7, 12, 28, 0.80)';
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(r, 2);
+        ctx.lineTo(canvas.width - r, 2);
+        ctx.quadraticCurveTo(canvas.width - 2, 2, canvas.width - 2, r);
+        ctx.quadraticCurveTo(canvas.width - 2, canvas.height - 2, canvas.width - r, canvas.height - 2);
+        ctx.lineTo(r, canvas.height - 2);
+        ctx.quadraticCurveTo(2, canvas.height - 2, 2, r);
+        ctx.quadraticCurveTo(2, 2, r, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp text
+        ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(material);
+        const aspect = canvas.width / canvas.height;
+        sprite.scale.set(aspect * 1.9 * scaleFactor, 1.9 * scaleFactor, 1);
+        return sprite;
+      }
+
+      // --------------------------------------------------------------------------
+      // 4. BUILD THE 3D WORLD
+      // --------------------------------------------------------------------------
+
+      function initScene() {
+        const container = document.getElementById('canvas-container');
+        const width = container.clientWidth || window.innerWidth;
+        const height = container.clientHeight || window.innerHeight;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050814);
+        scene.fog = new THREE.FogExp2(0x050814, 0.0085);
+
+        camera = new THREE.PerspectiveCamera(48, width / height, 0.5, 220);
+
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height);
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.9);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xe0f2fe, 1.1);
+        dirLight1.position.set(25, 35, 30);
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0xc084fc, 0.7);
+        dirLight2.position.set(-30, -15, -25);
+        scene.add(dirLight2);
+
+        const centerPoint = new THREE.PointLight(0x38bdf8, 1.2, 60);
+        scene.add(centerPoint);
+
+        rootGroup = new THREE.Group();
+        scene.add(rootGroup);
+
+        buildStarfield();
+        buildManifoldAxes();
+        buildSocialHolarchy();
+        buildRelationshipLinks();
+        buildResponsePulseSystem();
+        buildIdeologyManifold();
+
+        // Adjust initial camera radius slightly for narrow mobile portrait screens
+        if (width < 600) {
+          orbit.radius = 56;
+          orbit.targetRadius = 56;
+        }
+        updateCameraFromOrbit();
+      }
+
+      // Subtle atmospheric starfield
+      function buildStarfield() {
+        const count = 420;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const c = new THREE.Color();
+
+        for (let i = 0; i < count; i++) {
+          const r = 55 + Math.random() * 75;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = r * Math.cos(phi);
+          positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+          c.setHSL(0.55 + Math.random() * 0.2, 0.5, 0.55 + Math.random() * 0.3);
+          colors[i * 3] = c.r;
+          colors[i * 3 + 1] = c.g;
+          colors[i * 3 + 2] = c.b;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const mat = new THREE.PointsMaterial({
+          size: 0.75,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+
+        scene.add(new THREE.Points(geo, mat));
+      }
+
+      // 3D Reference Manifold Axes (Self-Determination, Embodiment, Reciprocity)
+      function buildManifoldAxes() {
+        gridGroup = new THREE.Group();
+        rootGroup.add(gridGroup);
+
+        const axisLen = 28;
+        const makeAxis = (from, to, color) => {
+          const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
+          const mat = new THREE.LineBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.24
+          });
+          return new THREE.Line(geo, mat);
+        };
+
+        // X Axis: Collectivism <-> Self-Determination
+        gridGroup.add(makeAxis(new THREE.Vector3(-axisLen, 0, 0), new THREE.Vector3(axisLen, 0, 0), 0x22d3ee));
+        // Y Axis: Horizontal Fluidity <-> Embodied Institutions
+        gridGroup.add(makeAxis(new THREE.Vector3(0, -axisLen * 0.78, 0), new THREE.Vector3(0, axisLen * 0.78, 0), 0xa855f7));
+        // Z Axis: Insularity <-> Reciprocity
+        gridGroup.add(makeAxis(new THREE.Vector3(0, 0, -axisLen), new THREE.Vector3(0, 0, axisLen), 0x10b981));
+
+        // Concentric equatorial reference rings
+        [14, 24].forEach((rad, idx) => {
+          const ringGeo = new THREE.RingGeometry(rad - 0.06, rad + 0.06, 80);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: idx === 0 ? 0x38bdf8 : 0x6366f1,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: idx === 0 ? 0.10 : 0.14
+          });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.rotation.x = Math.PI / 2;
+          gridGroup.add(ring);
+        });
+
+        // Subtle axis pole labels
+        const poleDefs = [
+          { text: '+ Self-Determination', pos: [axisLen + 1.5, 0, 0], color: '#22d3ee' },
+          { text: 'Collective Absorption', pos: [-axisLen - 1.5, 0, 0], color: '#f43f5e' },
+          { text: 'Embodied Institutions', pos: [0, axisLen * 0.78 + 1.5, 0], color: '#c084fc' },
+          { text: 'Fluid Networks', pos: [0, -axisLen * 0.78 - 1.5, 0], color: '#34d399' }
+        ];
+
+        poleDefs.forEach(p => {
+          const sp = createLabelSprite(p.text, p.color, 20, 0.72);
+          sp.position.set(p.pos[0], p.pos[1], p.pos[2]);
+          sp.userData.isLabel = true;
+          gridGroup.add(sp);
+        });
+      }
+
+      // Build Nested Social Holarchy: 4 Macro-Bodies -> 12 Meso-Groups -> 60 Individuals
+      function buildSocialHolarchy() {
+        const glowTex = createGlowTexture('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)');
+        const indRoles = ['Steward', 'Artisan', 'Neighbor', 'Witness', 'Builder'];
+
+        MACRO_DOMAINS.forEach((dom, dIdx) => {
+          const group = new THREE.Group();
+          rootGroup.add(group);
+
+          // Macro-Body Nucleus (Institutional Heart)
+          const coreGeo = new THREE.OctahedronGeometry(1.15, 1);
+          const coreMat = new THREE.MeshStandardMaterial({
+            color: dom.colorHex,
+            emissive: dom.colorHex,
+            emissiveIntensity: 0.55,
+            roughness: 0.25,
+            metalness: 0.4
+          });
+          const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+          group.add(coreMesh);
+
+          // Macro-Body Translucent Living Membrane ("Group becoming a Body")
+          const shellGeo = new THREE.IcosahedronGeometry(6.8, 2);
+          const shellMat = new THREE.MeshPhongMaterial({
+            color: dom.colorHex,
+            emissive: dom.colorHex,
+            emissiveIntensity: 0.16,
+            transparent: true,
+            opacity: 0.14,
+            shininess: 90,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          });
+          const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+          group.add(shellMesh);
+
+          // Macro-Body Structural Wireframe Membrane
+          const wireGeo = new THREE.IcosahedronGeometry(6.88, 1);
+          const wireMat = new THREE.MeshBasicMaterial({
+            color: dom.colorHex,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.25
+          });
+          const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+          group.add(wireMesh);
+
+          // Floating Macro-Body Label
+          const label = createLabelSprite(dom.name, dom.cssColor, 26, 0.95);
+          label.position.set(0, 7.6, 0);
+          label.userData.isLabel = true;
+          group.add(label);
+
+          const macroObj = {
+            type: 'macro',
+            id: dom.id,
+            domainId: dom.id,
+            name: dom.name,
+            shortName: dom.shortName,
+            functionLabel: dom.functionLabel,
+            description: dom.description,
+            colorHex: dom.colorHex,
+            cssColor: dom.cssColor,
+            baseDir: dom.baseDir.clone().normalize(),
+            group,
+            coreMesh,
+            shellMesh,
+            wireMesh,
+            label,
+            pos: new THREE.Vector3(),
+            phase: dIdx * 1.57,
+            mesoChildren: []
+          };
+
+          coreMesh.userData = { entity: macroObj };
+          shellMesh.userData = { entity: macroObj };
+          pickables.push(coreMesh);
+
+          // Build 3 Nested Meso-Groups inside each Macro-Body
+          dom.subGroups.forEach((sg, sIdx) => {
+            const mesoGroupNode = new THREE.Group();
+            rootGroup.add(mesoGroupNode);
+
+            const mCoreGeo = new THREE.DodecahedronGeometry(0.62, 0);
+            const mCoreMat = new THREE.MeshStandardMaterial({
+              color: dom.colorHex,
+              emissive: dom.colorHex,
+              emissiveIntensity: 0.45,
+              roughness: 0.3,
+              metalness: 0.3
+            });
+            const mCoreMesh = new THREE.Mesh(mCoreGeo, mCoreMat);
+            mesoGroupNode.add(mCoreMesh);
+
+            // Meso-Group Nested Membrane
+            const mShellGeo = new THREE.IcosahedronGeometry(2.7, 1);
+            const mShellMat = new THREE.MeshPhongMaterial({
+              color: dom.colorHex,
+              emissive: dom.colorHex,
+              emissiveIntensity: 0.14,
+              transparent: true,
+              opacity: 0.15,
+              depthWrite: false,
+              side: THREE.DoubleSide
+            });
+            const mShellMesh = new THREE.Mesh(mShellGeo, mShellMat);
+            mesoGroupNode.add(mShellMesh);
+
+            const mWireMat = new THREE.MeshBasicMaterial({
+              color: dom.colorHex,
+              wireframe: true,
+              transparent: true,
+              opacity: 0.22
+            });
+            const mWireMesh = new THREE.Mesh(mShellGeo, mWireMat);
+            mesoGroupNode.add(mWireMesh);
+
+            // Sub-group orbital angle around Macro-Body
+            const angle = (sIdx / dom.subGroups.length) * Math.PI * 2 + dIdx * 0.7;
+            const elev = (sIdx - 1) * 0.55;
+            const localDir = new THREE.Vector3(
+              Math.cos(angle) * Math.cos(elev),
+              Math.sin(elev),
+              Math.sin(angle) * Math.cos(elev)
+            ).normalize();
+
+            const mesoObj = {
+              type: 'meso',
+              id: sg.id,
+              domainId: dom.id,
+              name: sg.name,
+              role: sg.role,
+              parentMacro: macroObj,
+              colorHex: dom.colorHex,
+              cssColor: dom.cssColor,
+              group: mesoGroupNode,
+              coreMesh: mCoreMesh,
+              shellMesh: mShellMesh,
+              wireMesh: mWireMesh,
+              localDir,
+              phase: dIdx * 2.1 + sIdx * 1.9,
+              pos: new THREE.Vector3(),
+              individuals: []
+            };
+
+            mCoreMesh.userData = { entity: mesoObj };
+            pickables.push(mCoreMesh);
+            macroObj.mesoChildren.push(mesoObj);
+            mesoGroups.push(mesoObj);
+
+            // Build 5 Individuals inside each Meso-Group (60 total)
+            const countPerMeso = 5;
+            for (let i = 0; i < countPerMeso; i++) {
+              const indGroup = new THREE.Group();
+              rootGroup.add(indGroup);
+
+              const indGeo = new THREE.SphereGeometry(0.32, 16, 16);
+              const indMat = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                emissive: dom.colorHex,
+                emissiveIntensity: 0.55,
+                roughness: 0.2,
+                metalness: 0.2
+              });
+              const indMesh = new THREE.Mesh(indGeo, indMat);
+              indGroup.add(indMesh);
+
+              // Personal Self-Determination Halo Ring (scales with Self-Determination!)
+              const haloGeo = new THREE.RingGeometry(0.46, 0.56, 24);
+              const haloMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.65
+              });
+              const haloRing = new THREE.Mesh(haloGeo, haloMat);
+              indGroup.add(haloRing);
+
+              // Soft luminous aura sprite (scales with G→I care!)
+              const auraMat = new THREE.SpriteMaterial({
+                map: glowTex,
+                color: dom.colorHex,
+                transparent: true,
+                opacity: 0.5,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+              });
+              const auraSprite = new THREE.Sprite(auraMat);
+              auraSprite.scale.set(1.5, 1.5, 1);
+              indGroup.add(auraSprite);
+
+              // Individual unique 3D orbital orientation
+              const iTheta = (i / countPerMeso) * Math.PI * 2 + sIdx * 0.9;
+              const iPhi = ((i % 2 === 0 ? 1 : -1) * 0.45) + (i * 0.12);
+              const orbitDir = new THREE.Vector3(
+                Math.cos(iTheta) * Math.cos(iPhi),
+                Math.sin(iPhi),
+                Math.sin(iTheta) * Math.cos(iPhi)
+              ).normalize();
+
+              const indObj = {
+                type: 'individual',
+                id: `${sg.id}-ind-${i}`,
+                domainId: dom.id,
+                name: `${indRoles[i % indRoles.length]} #${dIdx * 15 + sIdx * 5 + i + 1}`,
+                role: sg.role,
+                parentMeso: mesoObj,
+                parentMacro: macroObj,
+                colorHex: dom.colorHex,
+                cssColor: dom.cssColor,
+                group: indGroup,
+                mesh: indMesh,
+                haloRing,
+                auraSprite,
+                orbitDir,
+                orbitSpeed: 0.35 + (i * 0.11),
+                phase: i * 1.3 + sIdx * 2.4 + dIdx,
+                pos: new THREE.Vector3()
+              };
+
+              indMesh.userData = { entity: indObj };
+              pickables.push(indMesh);
+              mesoObj.individuals.push(indObj);
+              individuals.push(indObj);
+            }
+          });
+
+          macroBodies.push(macroObj);
+        });
+      }
+
+      // Build Dynamic Relational Line Meshes (I↔I, I→G, G→I, G↔G)
+      function buildRelationshipLinks() {
+        linkGroup = new THREE.Group();
+        rootGroup.add(linkGroup);
+
+        // 1. Individual <-> Individual (I-I): Intra-group peer rings + Cross-domain bridges
+        mesoGroups.forEach(m => {
+          for (let i = 0; i < m.individuals.length; i++) {
+            const a = m.individuals[i];
+            const b = m.individuals[(i + 1) % m.individuals.length];
+            i2iLinkData.push({ a, b, crossDomain: false });
+          }
+        });
+        // Cross-domain peer bridges (individuals spanning Corporation, Congregation, Polity, Commons)
+        for (let i = 0; i < individuals.length; i += 3) {
+          const a = individuals[i];
+          const b = individuals[(i + 17) % individuals.length];
+          if (a.domainId !== b.domainId) {
+            i2iLinkData.push({ a, b, crossDomain: true });
+          }
+        }
+
+        // 2. Individual <-> Group (I->G and G->I share topological edges, styled distinctly)
+        individuals.forEach(ind => {
+          i2gLinkData.push({ from: ind, to: ind.parentMeso, level: 'ind-meso' });
+        });
+        mesoGroups.forEach(m => {
+          i2gLinkData.push({ from: m, to: m.parentMacro, level: 'meso-macro' });
+        });
+
+        // 3. Group <-> Group (G-G): Macro-Body covenants + Cross-Meso federations
+        for (let i = 0; i < macroBodies.length; i++) {
+          for (let j = i + 1; j < macroBodies.length; j++) {
+            g2gLinkData.push({ a: macroBodies[i], b: macroBodies[j], level: 'macro' });
+          }
+        }
+        // Selected Meso-to-Meso bridges across different Macro-Bodies
+        for (let i = 0; i < mesoGroups.length; i++) {
+          const a = mesoGroups[i];
+          const b = mesoGroups[(i + 4) % mesoGroups.length];
+          if (a.domainId !== b.domainId) {
+            g2gLinkData.push({ a, b, level: 'meso' });
+          }
+        }
+
+        const makeDynamicLineMesh = (segmentCount, hexColor, opacity) => {
+          const geo = new THREE.BufferGeometry();
+          const positions = new Float32Array(segmentCount * 2 * 3);
+          geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          const mat = new THREE.LineBasicMaterial({
+            color: hexColor,
+            transparent: true,
+            opacity,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const mesh = new THREE.LineSegments(geo, mat);
+          linkGroup.add(mesh);
+          return mesh;
+        };
+
+        linesI2I = makeDynamicLineMesh(i2iLinkData.length, 0x7dd3fc, 0.35);
+        linesI2G = makeDynamicLineMesh(i2gLinkData.length, 0xfbbf24, 0.32);
+        linesG2I = makeDynamicLineMesh(i2gLinkData.length, 0x34d399, 0.30);
+        linesG2G = makeDynamicLineMesh(g2gLinkData.length, 0xe879f9, 0.45);
+      }
+
+      // Build Animated Particle Pulse System (Response-Ability energy packets flowing along links)
+      function buildResponsePulseSystem() {
+        pulseMeta = [];
+
+        // Allocate particles for each relational flow type
+        // I↔I peer sparks
+        i2iLinkData.forEach((link, idx) => {
+          pulseMeta.push({ kind: 'i2i', link, t: Math.random(), dir: idx % 2 === 0 ? 1 : -1, speed: 0.28 + Math.random() * 0.25 });
+        });
+        // I→G inward duty streams
+        i2gLinkData.forEach(link => {
+          pulseMeta.push({ kind: 'i2g', link, t: Math.random(), dir: 1, speed: 0.32 + Math.random() * 0.22 });
+        });
+        // G→I outward care/empowerment streams
+        i2gLinkData.forEach(link => {
+          pulseMeta.push({ kind: 'g2i', link, t: Math.random(), dir: -1, speed: 0.30 + Math.random() * 0.22 });
+        });
+        // G↔G inter-body pulses (2 per link for rich visual cadence)
+        g2gLinkData.forEach(link => {
+          pulseMeta.push({ kind: 'g2g', link, t: Math.random(), dir: 1, speed: 0.22 + Math.random() * 0.18 });
+          pulseMeta.push({ kind: 'g2g', link, t: (Math.random() + 0.5) % 1, dir: -1, speed: 0.22 + Math.random() * 0.18 });
+        });
+
+        const count = pulseMeta.length;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+
+        const cMap = {
+          i2i: new THREE.Color(0xbae6fd),
+          i2g: new THREE.Color(0xfbbf24),
+          g2i: new THREE.Color(0x34d399),
+          g2g: new THREE.Color(0xf0abfc)
+        };
+
+        for (let i = 0; i < count; i++) {
+          const c = cMap[pulseMeta[i].kind];
+          colors[i * 3] = c.r;
+          colors[i * 3 + 1] = c.g;
+          colors[i * 3 + 2] = c.b;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const mat = new THREE.PointsMaterial({
+          size: 1.25,
+          map: createGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)'),
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+
+        pulseSystem = new THREE.Points(geo, mat);
+        rootGroup.add(pulseSystem);
+      }
+
+      // Build 3D Ideological Manifold (7 Ideology Beacons + Dynamic System Compass)
+      function buildIdeologyManifold() {
+        ideologyGroup = new THREE.Group();
+        rootGroup.add(ideologyGroup);
+
+        IDEOLOGIES.forEach(ideo => {
+          const pos = vectorToManifoldPos(ideo.vec, 25);
+          const nodeGroup = new THREE.Group();
+          nodeGroup.position.copy(pos);
+          ideologyGroup.add(nodeGroup);
+
+          const gemGeo = new THREE.OctahedronGeometry(0.95, 0);
+          const gemMat = new THREE.MeshStandardMaterial({
+            color: ideo.color,
+            emissive: ideo.color,
+            emissiveIntensity: 0.65,
+            roughness: 0.2,
+            metalness: 0.5
+          });
+          const gemMesh = new THREE.Mesh(gemGeo, gemMat);
+          nodeGroup.add(gemMesh);
+
+          const ringGeo = new THREE.RingGeometry(1.25, 1.42, 32);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: ideo.color,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.55
+          });
+          const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+          nodeGroup.add(ringMesh);
+
+          const label = createLabelSprite(ideo.name, ideo.css, 22, 0.85);
+          label.position.set(0, 2.0, 0);
+          label.userData.isLabel = true;
+          nodeGroup.add(label);
+
+          const beaconObj = {
+            type: 'ideology',
+            id: ideo.id,
+            ideology: ideo,
+            name: ideo.name,
+            pos,
+            group: nodeGroup,
+            gemMesh,
+            ringMesh,
+            label
+          };
+
+          gemMesh.userData = { entity: beaconObj };
+          pickables.push(gemMesh);
+          ideologyBeacons.push(beaconObj);
+        });
+
+        // Dynamic System Ideological Gravity Compass (moves live as sliders move!)
+        const compGeo = new THREE.IcosahedronGeometry(0.85, 0);
+        const compMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.9
+        });
+        systemCompassMesh = new THREE.Mesh(compGeo, compMat);
+        ideologyGroup.add(systemCompassMesh);
+
+        const cRingGeo = new THREE.RingGeometry(1.15, 1.45, 36);
+        const cRingMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85
+        });
+        systemCompassRing = new THREE.Mesh(cRingGeo, cRingMat);
+        ideologyGroup.add(systemCompassRing);
+
+        // Proximity tether lines from System Compass to nearest 3 ideologies
+        const tetherGeo = new THREE.BufferGeometry();
+        tetherGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 2 * 3), 3));
+        const tetherMat = new THREE.LineBasicMaterial({
+          color: 0x818cf8,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending
+        });
+        ideologyTetherLines = new THREE.LineSegments(tetherGeo, tetherMat);
+        ideologyGroup.add(ideologyTetherLines);
+      }
+
+      // --------------------------------------------------------------------------
+      // 5. SIMULATION & ANIMATION UPDATE LOOP
+      // --------------------------------------------------------------------------
+
+      const _tmpVec = new THREE.Vector3();
+
+      function computeIdeologyResonance() {
+        const p = state.params;
+        const scores = IDEOLOGIES.map(ideo => {
+          const v = ideo.vec;
+          const distSq =
+            Math.pow((p.selfDet - v.selfDet) * 1.35, 2) +
+            Math.pow(p.i2i - v.i2i, 2) +
+            Math.pow(p.i2g - v.i2g, 2) +
+            Math.pow(p.g2i - v.g2i, 2) +
+            Math.pow(p.g2g - v.g2g, 2) +
+            Math.pow(p.embodiment - v.embodiment, 2);
+          const dist = Math.sqrt(distSq);
+          // Map distance into a clean 0..100% resonance score
+          const pct = Math.max(5, Math.min(99, Math.round((1 - dist / 1.95) * 100)));
+          return { ideo, dist, pct };
+        });
+        scores.sort((a, b) => a.dist - b.dist);
+        return scores;
+      }
+
+      let lastResonanceUpdate = 0;
+
+      function updateSimulation(dt) {
+        state.time += dt;
+        const t = state.time;
+
+        // Smoothly interpolate parameters toward targets
+        const lerpRate = Math.min(1, dt * 6.5);
+        for (const k in state.params) {
+          state.params[k] += (state.target[k] - state.params[k]) * lerpRate;
+        }
+
+        const { selfDet, i2i, i2g, g2i, g2g, embodiment } = state.params;
+
+        // 1. Update Macro-Bodies (Corporations, Congregations, Polities, Commons)
+        // High G↔G draws bodies into a tighter federated constellation; low G↔G separates them.
+        const macroSpread = 15.8 - g2g * 5.2 + selfDet * 1.4;
+        const bodyScale = 0.80 + embodiment * 0.45 + (i2g * 0.18) - (selfDet * 0.14);
+
+        macroBodies.forEach(mb => {
+          const isDimmed = state.activeDomainFilter !== 'all' && state.activeDomainFilter !== mb.domainId;
+          const bobY = Math.sin(t * 0.65 + mb.phase) * 0.55;
+          const driftX = Math.cos(t * 0.42 + mb.phase) * 0.4;
+
+          mb.pos.copy(mb.baseDir).multiplyScalar(macroSpread);
+          mb.pos.x += driftX;
+          mb.pos.y += bobY;
+
+          mb.group.position.copy(mb.pos);
+
+          // Rotate institutional heart & living membrane
+          mb.coreMesh.rotation.y = t * 0.45 + mb.phase;
+          mb.coreMesh.rotation.x = t * 0.25;
+          const coreScale = 0.72 + i2g * 0.55 + embodiment * 0.35;
+          mb.coreMesh.scale.setScalar(coreScale);
+
+          // Living Body Membrane visibility & morphology
+          const breath = 1 + Math.sin(t * 1.5 + mb.phase) * (0.025 + embodiment * 0.03);
+          mb.shellMesh.scale.setScalar(bodyScale * breath);
+          mb.wireMesh.scale.setScalar(bodyScale * breath * 1.015);
+          mb.shellMesh.rotation.y = t * 0.12 + mb.phase;
+          mb.wireMesh.rotation.y = -t * 0.08 + mb.phase;
+
+          const showShells = state.layers.shells;
+          mb.shellMesh.visible = showShells;
+          mb.wireMesh.visible = showShells;
+
+          // Higher embodiment solidifies the body membrane; higher self-determination keeps it permeable
+          const baseShellOpacity = Math.max(0.02, embodiment * 0.30 - selfDet * 0.08);
+          mb.shellMesh.material.opacity = isDimmed ? baseShellOpacity * 0.2 : baseShellOpacity;
+          mb.wireMesh.material.opacity = isDimmed ? 0.05 : (0.08 + embodiment * 0.36);
+          mb.coreMesh.material.emissiveIntensity = isDimmed ? 0.12 : (0.35 + i2g * 0.7);
+          mb.label.visible = state.layers.labels && !isDimmed;
+          mb.label.position.y = 6.8 * bodyScale + 1.3;
+        });
+
+        // 2. Update Nested Meso-Groups (Groups within Groups)
+        const mesoOrbitDist = (3.4 + selfDet * 1.5 - i2g * 1.0) * (0.85 + bodyScale * 0.2);
+
+        mesoGroups.forEach(mg => {
+          const isDimmed = state.activeDomainFilter !== 'all' && state.activeDomainFilter !== mg.domainId;
+          const rotSpeed = 0.14 + selfDet * 0.14;
+          const angle = t * rotSpeed + mg.phase;
+
+          // Slowly orbit nested sub-group inside its Macro-Body
+          const cosA = Math.cos(angle * 0.35);
+          const sinA = Math.sin(angle * 0.35);
+          const lx = mg.localDir.x * cosA - mg.localDir.z * sinA;
+          const lz = mg.localDir.x * sinA + mg.localDir.z * cosA;
+          const ly = mg.localDir.y + Math.sin(t * 0.8 + mg.phase) * 0.16;
+
+          mg.pos.set(
+            mg.parentMacro.pos.x + lx * mesoOrbitDist,
+            mg.parentMacro.pos.y + ly * mesoOrbitDist,
+            mg.parentMacro.pos.z + lz * mesoOrbitDist
+          );
+          mg.group.position.copy(mg.pos);
+
+          mg.coreMesh.rotation.y = -t * 0.6 + mg.phase;
+          const mScale = 0.75 + embodiment * 0.42 + g2i * 0.18;
+          mg.shellMesh.scale.setScalar(mScale);
+          mg.wireMesh.scale.setScalar(mScale * 1.02);
+
+          mg.shellMesh.visible = state.layers.shells;
+          mg.wireMesh.visible = state.layers.shells;
+          const mOp = Math.max(0.02, embodiment * 0.24 - selfDet * 0.06);
+          mg.shellMesh.material.opacity = isDimmed ? mOp * 0.18 : mOp;
+          mg.wireMesh.material.opacity = isDimmed ? 0.04 : (0.06 + embodiment * 0.28);
+          mg.coreMesh.material.emissiveIntensity = isDimmed ? 0.1 : (0.3 + (i2g + g2i) * 0.35);
+        });
+
+        // 3. Update Individuals (Agency, Personal Orbits, Care Auras)
+        // High Self-Determination expands personal orbit autonomy & brightens individual agency halos;
+        // High I→G pulls individuals closer toward their sub-group center.
+        const indOrbitBase = 1.25 + selfDet * 2.15 - i2g * 0.72;
+
+        individuals.forEach(ind => {
+          const isDimmed = state.activeDomainFilter !== 'all' && state.activeDomainFilter !== ind.domainId;
+          const ang = t * (ind.orbitSpeed * (0.35 + selfDet * 1.15)) + ind.phase;
+          const wobble = Math.sin(t * 1.6 + ind.phase) * (0.12 + selfDet * 0.38);
+
+          const ox = ind.orbitDir.x * Math.cos(ang) - ind.orbitDir.z * Math.sin(ang);
+          const oz = ind.orbitDir.x * Math.sin(ang) + ind.orbitDir.z * Math.cos(ang);
+          const oy = ind.orbitDir.y + wobble * 0.45;
+
+          ind.pos.set(
+            ind.parentMeso.pos.x + ox * indOrbitBase,
+            ind.parentMeso.pos.y + oy * indOrbitBase,
+            ind.parentMeso.pos.z + oz * indOrbitBase
+          );
+          ind.group.position.copy(ind.pos);
+
+          // Personal Agency Halo (Driven by Self-Determination)
+          const haloScale = 0.45 + selfDet * 1.15;
+          ind.haloRing.scale.setScalar(haloScale);
+          ind.haloRing.lookAt(camera.position);
+          ind.haloRing.material.opacity = isDimmed ? 0.05 : Math.max(0.04, selfDet * 0.85);
+
+          // Protective/Empowering Aura (Driven by Group → Individual)
+          const auraScale = 0.85 + g2i * 1.55;
+          ind.auraSprite.scale.set(auraScale, auraScale, 1);
+          ind.auraSprite.material.opacity = isDimmed ? 0.06 : (0.18 + g2i * 0.62);
+
+          // Individual body scale & luminosity
+          const nodeScale = 0.82 + selfDet * 0.35 + g2i * 0.2;
+          ind.mesh.scale.setScalar(nodeScale);
+          ind.mesh.material.emissiveIntensity = isDimmed ? 0.08 : (0.35 + selfDet * 0.45 + g2i * 0.35);
+        });
+
+        // 4. Update Dynamic Relationship Line Buffers
+        updateLineMesh(linesI2I, i2iLinkData, l => [l.a.pos, l.b.pos], i2i * 0.48, i2i > 0.03);
+        updateLineMesh(linesI2G, i2gLinkData, l => [l.from.pos, l.to.pos], i2g * 0.42, i2g > 0.03);
+        updateLineMesh(linesG2I, i2gLinkData, l => [l.to.pos, l.from.pos], g2i * 0.36, g2i > 0.03);
+        updateLineMesh(linesG2G, g2gLinkData, l => [l.a.pos, l.b.pos], g2g * 0.62, g2g > 0.03);
+
+        // 5. Update Animated Directional Response-Ability Pulses
+        pulseSystem.visible = state.layers.flows;
+        if (state.layers.flows) {
+          const pPos = pulseSystem.geometry.attributes.position.array;
+          const weightByKind = { i2i, i2g, g2i, g2g };
+
+          for (let i = 0; i < pulseMeta.length; i++) {
+            const pm = pulseMeta[i];
+            const w = weightByKind[pm.kind];
+
+            if (w < 0.05) {
+              // Hide inactive flow particles far away
+              pPos[i * 3] = 9999;
+              pPos[i * 3 + 1] = 9999;
+              pPos[i * 3 + 2] = 9999;
+              continue;
+            }
+
+            pm.t = (pm.t + dt * pm.speed * (0.4 + w * 1.45)) % 1.0;
+            const frac = pm.dir === 1 ? pm.t : (1.0 - pm.t);
+
+            let startPos, endPos;
+            if (pm.kind === 'i2i' || pm.kind === 'g2g') {
+              startPos = pm.link.a.pos;
+              endPos = pm.link.b.pos;
+            } else {
+              startPos = pm.link.from.pos;
+              endPos = pm.link.to.pos;
+            }
+
+            // Slight organic arc offset for visual grace
+            const arcLift = Math.sin(frac * Math.PI) * (pm.kind === 'g2g' ? 1.4 : 0.38);
+            pPos[i * 3] = startPos.x + (endPos.x - startPos.x) * frac;
+            pPos[i * 3 + 1] = startPos.y + (endPos.y - startPos.y) * frac + arcLift;
+            pPos[i * 3 + 2] = startPos.z + (endPos.z - startPos.z) * frac;
+          }
+          pulseSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // 6. Update Ideological Manifold & System Gravity Compass
+        ideologyGroup.visible = state.layers.ideologies;
+        if (state.layers.ideologies) {
+          const compassPos = vectorToManifoldPos(state.params, 25);
+          systemCompassMesh.position.lerp(compassPos, Math.min(1, dt * 8));
+          systemCompassMesh.rotation.y = t * 0.9;
+          systemCompassMesh.rotation.x = t * 0.55;
+
+          systemCompassRing.position.copy(systemCompassMesh.position);
+          systemCompassRing.lookAt(camera.position);
+
+          const scores = computeIdeologyResonance();
+          const topId = scores[0].ideo.id;
+
+          ideologyBeacons.forEach(b => {
+            b.gemMesh.rotation.y = t * 0.65;
+            b.ringMesh.lookAt(camera.position);
+            b.label.visible = state.layers.labels;
+            const isTop = b.id === topId;
+            const targetScale = isTop ? 1.38 : 0.92;
+            b.gemMesh.scale.lerp(_tmpVec.set(targetScale, targetScale, targetScale), 0.12);
+            b.ringMesh.material.opacity = isTop ? 0.95 : 0.38;
+          });
+
+          // Tether lines from System Compass to top 3 matching ideologies
+          const tArr = ideologyTetherLines.geometry.attributes.position.array;
+          for (let i = 0; i < 3; i++) {
+            const beacon = ideologyBeacons.find(b => b.id === scores[i].ideo.id);
+            if (beacon) {
+              tArr[i * 6] = systemCompassMesh.position.x;
+              tArr[i * 6 + 1] = systemCompassMesh.position.y;
+              tArr[i * 6 + 2] = systemCompassMesh.position.z;
+              tArr[i * 6 + 3] = beacon.pos.x;
+              tArr[i * 6 + 4] = beacon.pos.y;
+              tArr[i * 6 + 5] = beacon.pos.z;
+            }
+          }
+          ideologyTetherLines.geometry.attributes.position.needsUpdate = true;
+
+          // Throttle HUD text updates slightly (~6Hz) for smooth DOM performance
+          if (t - lastResonanceUpdate > 0.16) {
+            lastResonanceUpdate = t;
+            updateIdeologyHUD(scores[0]);
+          }
+        } else if (t - lastResonanceUpdate > 0.25) {
+          lastResonanceUpdate = t;
+          updateIdeologyHUD(computeIdeologyResonance()[0]);
+        }
+
+        // Toggle manifold reference grid & labels
+        gridGroup.visible = state.layers.grid;
+        if (state.layers.grid) {
+          gridGroup.children.forEach(ch => {
+            if (ch.userData && ch.userData.isLabel) {
+              ch.visible = state.layers.labels;
+            }
+          });
+        }
+
+        // 7. Smooth Orbit Camera Auto-Rotation & Damping
+        if (state.autoOrbit && !orbit.isDragging) {
+          orbit.targetTheta += dt * 0.14;
+        }
+        orbit.theta += (orbit.targetTheta - orbit.theta) * Math.min(1, dt * 8);
+        orbit.phi += (orbit.targetPhi - orbit.phi) * Math.min(1, dt * 8);
+        orbit.radius += (orbit.targetRadius - orbit.radius) * Math.min(1, dt * 8);
+        updateCameraFromOrbit();
+      }
+
+      function updateLineMesh(lineMesh, dataArr, getEndpoints, opacity, visible) {
+        lineMesh.visible = visible;
+        if (!visible) return;
+        lineMesh.material.opacity = opacity;
+        const posArr = lineMesh.geometry.attributes.position.array;
+        for (let i = 0; i < dataArr.length; i++) {
+          const [p1, p2] = getEndpoints(dataArr[i]);
+          const idx = i * 6;
+          posArr[idx] = p1.x;
+          posArr[idx + 1] = p1.y;
+          posArr[idx + 2] = p1.z;
+          posArr[idx + 3] = p2.x;
+          posArr[idx + 4] = p2.y;
+          posArr[idx + 5] = p2.z;
+        }
+        lineMesh.geometry.attributes.position.needsUpdate = true;
+      }
+
+      function updateCameraFromOrbit() {
+        const sinPhi = Math.sin(orbit.phi);
+        camera.position.set(
+          orbit.radius * sinPhi * Math.sin(orbit.theta),
+          orbit.radius * Math.cos(orbit.phi),
+          orbit.radius * sinPhi * Math.cos(orbit.theta)
+        );
+        camera.lookAt(0, 0, 0);
+      }
+
+      let lastFrameTime = 0;
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+        lastFrameTime = now;
+
+        updateSimulation(dt);
+        renderer.render(scene, camera);
+      }
+
+      // --------------------------------------------------------------------------
+      // 6. TOUCH & MOUSE CAMERA CONTROLS + 3D TAP RAYCASTING
+      // --------------------------------------------------------------------------
+
+      function setupViewportInteractions() {
+        const domEl = renderer.domElement;
+
+        // Mouse Down
+        domEl.addEventListener('mousedown', (e) => {
+          orbit.isDragging = true;
+          orbit.movedDist = 0;
+          orbit.pointerDownPos = { x: e.clientX, y: e.clientY };
+          orbit.lastPointerPos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!orbit.isDragging) return;
+          const dx = e.clientX - orbit.lastPointerPos.x;
+          const dy = e.clientY - orbit.lastPointerPos.y;
+          orbit.movedDist += Math.hypot(dx, dy);
+          orbit.lastPointerPos = { x: e.clientX, y: e.clientY };
+
+          orbit.targetTheta -= dx * 0.0065;
+          orbit.targetPhi = Math.max(0.22, Math.min(Math.PI - 0.22, orbit.targetPhi - dy * 0.0065));
+        });
+
+        window.addEventListener('mouseup', (e) => {
+          if (!orbit.isDragging) return;
+          orbit.isDragging = false;
+          if (orbit.movedDist < 7) {
+            handleCanvasTap(e.clientX, e.clientY);
+          }
+        });
+
+        // Mouse Wheel Zoom
+        domEl.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          orbit.targetRadius = Math.max(
+            orbit.minRadius,
+            Math.min(orbit.maxRadius, orbit.targetRadius + e.deltaY * 0.032)
+          );
+        }, { passive: false });
+
+        // Touch Events (1-finger orbit + tap, 2-finger pinch zoom)
+        domEl.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            orbit.isDragging = true;
+            orbit.movedDist = 0;
+            orbit.pointerDownPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            orbit.lastPointerPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          } else if (e.touches.length === 2) {
+            orbit.isDragging = false;
+            orbit.lastPinchDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+          }
+        }, { passive: true });
+
+        domEl.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          if (e.touches.length === 1 && orbit.isDragging) {
+            const dx = e.touches[0].clientX - orbit.lastPointerPos.x;
+            const dy = e.touches[0].clientY - orbit.lastPointerPos.y;
+            orbit.movedDist += Math.hypot(dx, dy);
+            orbit.lastPointerPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+
+            orbit.targetTheta -= dx * 0.0085;
+            orbit.targetPhi = Math.max(0.22, Math.min(Math.PI - 0.22, orbit.targetPhi - dy * 0.0085));
+          } else if (e.touches.length === 2) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            const delta = orbit.lastPinchDist - dist;
+            orbit.lastPinchDist = dist;
+            orbit.targetRadius = Math.max(
+              orbit.minRadius,
+              Math.min(orbit.maxRadius, orbit.targetRadius + delta * 0.12)
+            );
+          }
+        }, { passive: false });
+
+        domEl.addEventListener('touchend', (e) => {
+          if (orbit.isDragging && e.changedTouches.length === 1 && orbit.movedDist < 10) {
+            handleCanvasTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+          }
+          orbit.isDragging = false;
+        }, { passive: true });
+
+        // Responsive Window Resize
+        window.addEventListener('resize', () => {
+          const container = document.getElementById('canvas-container');
+          const w = container.clientWidth || window.innerWidth;
+          const h = container.clientHeight || window.innerHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        });
+      }
+
+      // Raycast tap/click to inspect any Individual, Sub-Group, Macro-Body, or Ideology
+      function handleCanvasTap(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((clientX - rect.left) / rect.width) * 2 - 1,
+          -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(pickables, false);
+
+        if (hits.length > 0) {
+          const entity = hits[0].object.userData && hits[0].object.userData.entity;
+          if (entity) {
+            showInspector(entity);
+            return;
+          }
+        }
+        hideInspector();
+      }
+
+      // --------------------------------------------------------------------------
+      // 7. UI BINDINGS, SLIDERS, IDEOLOGY MORPHING & INSPECTOR
+      // --------------------------------------------------------------------------
+
+      function showInspector(entity) {
+        state.selectedEntity = entity;
+        const card = document.getElementById('inspector-card');
+        const badge = document.getElementById('inspector-badge');
+        const title = document.getElementById('inspector-title');
+        const hier = document.getElementById('inspector-hierarchy');
+        const desc = document.getElementById('inspector-desc');
+        const metrics = document.getElementById('inspector-metrics');
+        const actionBtn = document.getElementById('inspector-action-btn');
+
+        const p = state.params;
+        actionBtn.classList.add('hidden');
+        actionBtn.onclick = null;
+
+        if (entity.type === 'individual') {
+          badge.textContent = 'Individual Person';
+          title.textContent = entity.name;
+          hier.textContent = `${entity.parentMacro.shortName} › ${entity.parentMeso.name}`;
+          desc.textContent = `Active member in ${entity.role}. Balances personal self-determination with peer ties and nested group obligations.`;
+          metrics.innerHTML = `
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Self-Det.</div><div class="font-semibold text-cyan-300">${Math.round(p.selfDet * 100)}%</div></div>
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Peer I↔I</div><div class="font-semibold text-sky-300">${Math.round(p.i2i * 100)}%</div></div>
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Duty I→G</div><div class="font-semibold text-amber-300">${Math.round(p.i2g * 100)}%</div></div>
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Care G→I</div><div class="font-semibold text-emerald-300">${Math.round(p.g2i * 100)}%</div></div>
+          `;
+        } else if (entity.type === 'meso') {
+          badge.textContent = 'Nested Sub-Group';
+          title.textContent = entity.name;
+          hier.textContent = `${entity.parentMacro.name} (${entity.parentMacro.functionLabel})`;
+          desc.textContent = `Intermediate association focused on ${entity.role}. Mediates response-ability between individuals and the wider macro-body.`;
+          metrics.innerHTML = `
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Members</div><div class="font-semibold text-white">${entity.individuals.length} Persons</div></div>
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Embodiment</div><div class="font-semibold text-violet-300">${Math.round(p.embodiment * 100)}%</div></div>
+          `;
+        } else if (entity.type === 'macro') {
+          badge.textContent = 'Living Institutional Body';
+          title.textContent = entity.name;
+          hier.textContent = `Dimension: ${entity.functionLabel}`;
+          desc.textContent = entity.description;
+          metrics.innerHTML = `
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Sub-Groups</div><div class="font-semibold text-white">${entity.mesoChildren.length} Nested</div></div>
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Inter-Body G↔G</div><div class="font-semibold text-fuchsia-300">${Math.round(p.g2g * 100)}%</div></div>
+          `;
+        } else if (entity.type === 'ideology') {
+          const ideo = entity.ideology;
+          badge.textContent = 'Ideological Attractor';
+          title.textContent = ideo.name;
+          hier.textContent = ideo.tagline;
+          desc.textContent = ideo.desc;
+          metrics.innerHTML = `
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Self-Det.</div><div class="font-semibold text-cyan-300">${Math.round(ideo.vec.selfDet * 100)}%</div></div>
+            <div class="bg-white/5 rounded-xl p-2"><div class="text-slate-400">Bodies</div><div class="font-semibold text-violet-300">${Math.round(ideo.vec.embodiment * 100)}%</div></div>
+          `;
+          actionBtn.textContent = `Morph Topology to ${ideo.name}`;
+          actionBtn.classList.remove('hidden');
+          actionBtn.onclick = () => applyIdeologyPreset(ideo);
+        }
+
+        card.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+        card.classList.add('opacity-100', 'pointer-events-auto', 'translate-y-0');
+      }
+
+      function hideInspector() {
+        state.selectedEntity = null;
+        const card = document.getElementById('inspector-card');
+        card.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+        card.classList.remove('opacity-100', 'pointer-events-auto', 'translate-y-0');
+      }
+
+      function updateIdeologyHUD(topScore) {
+        if (!topScore) return;
+        document.getElementById('hud-ideology-name').textContent = topScore.ideo.name;
+        document.getElementById('hud-ideology-match').textContent = `${topScore.pct}%`;
+      }
+
+      function applyIdeologyPreset(ideo) {
+        const keys = ['selfDet', 'i2i', 'i2g', 'g2i', 'g2g', 'embodiment'];
+        keys.forEach(k => {
+          state.target[k] = ideo.vec[k];
+          const slider = document.getElementById(`slider-${k}`);
+          if (slider) slider.value = Math.round(ideo.vec[k] * 100);
+          updateSliderValueLabel(k, Math.round(ideo.vec[k] * 100));
+        });
+        highlightActiveIdeologyButton(ideo.id);
+      }
+
+      function updateSliderValueLabel(key, pctInt) {
+        if (key === 'selfDet') {
+          document.getElementById('val-selfDet-hero').textContent = `${pctInt}%`;
+        } else {
+          const el = document.getElementById(`val-${key}`);
+          if (el) el.textContent = `${pctInt}%`;
+        }
+      }
+
+      function highlightActiveIdeologyButton(activeId) {
+        document.querySelectorAll('.ideo-preset-btn').forEach(btn => {
+          const isMatch = btn.dataset.ideo === activeId;
+          btn.classList.toggle('border-cyan-400/60', isMatch);
+          btn.classList.toggle('bg-cyan-500/15', isMatch);
+          btn.classList.toggle('border-white/10', !isMatch);
+          btn.classList.toggle('bg-slate-900/70', !isMatch);
+        });
+      }
+
+      function setDrawerOpen(open) {
+        state.drawerOpen = open;
+        const body = document.getElementById('drawer-body');
+        const chevron = document.getElementById('drawer-chevron');
+        const label = document.getElementById('drawer-toggle-label');
+
+        if (open) {
+          body.classList.remove('max-h-0', 'opacity-0', 'border-white/0');
+          body.classList.add('max-h-[65dvh]', 'opacity-100', 'border-white/10');
+          chevron.classList.add('rotate-180');
+          label.textContent = 'Hide Panel';
+        } else {
+          body.classList.add('max-h-0', 'opacity-0', 'border-white/0');
+          body.classList.remove('max-h-[65dvh]', 'opacity-100', 'border-white/10');
+          chevron.classList.remove('rotate-180');
+          label.textContent = 'All Dimensions';
+        }
+      }
+
+      function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('bg-cyan-500/20', active);
+          btn.classList.toggle('text-cyan-200', active);
+          btn.classList.toggle('border-cyan-400/30', active);
+          btn.classList.toggle('text-slate-400', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+        });
+      }
+
+      function initUI() {
+        // Bind all 6 responsibility sliders
+        const sliderKeys = ['selfDet', 'i2i', 'i2g', 'g2i', 'g2g', 'embodiment'];
+        sliderKeys.forEach(key => {
+          const slider = document.getElementById(`slider-${key}`);
+          if (!slider) return;
+          slider.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            state.target[key] = val / 100;
+            updateSliderValueLabel(key, val);
+            highlightActiveIdeologyButton(null);
+          });
+        });
+
+        // Drawer Toggle
+        document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+          setDrawerOpen(!state.drawerOpen);
+        });
+
+        // Ideology Pill opens Drawer directly to Ideologies Tab
+        document.getElementById('btn-ideology-pill').addEventListener('click', () => {
+          setDrawerOpen(true);
+          switchTab('ideologies');
+        });
+
+        // Tab Switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Populate Ideology Preset Cards
+        const presetList = document.getElementById('ideology-preset-list');
+        IDEOLOGIES.forEach(ideo => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.ideo = ideo.id;
+          btn.className = 'ideo-preset-btn w-full text-left p-2.5 rounded-2xl bg-slate-900/70 hover:bg-slate-800/90 border border-white/10 transition flex items-start justify-between gap-2';
+          btn.innerHTML = `
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${ideo.css}; box-shadow:0 0 8px ${ideo.css};"></span>
+                <span class="text-xs font-semibold text-white truncate">${ideo.name}</span>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-0.5 leading-snug">${ideo.tagline}</p>
+            </div>
+            <span class="text-[10px] font-medium text-cyan-300 bg-white/5 px-2 py-0.5 rounded-md shrink-0">
+              SD ${Math.round(ideo.vec.selfDet * 100)}%
+            </span>
+          `;
+          btn.addEventListener('click', () => applyIdeologyPreset(ideo));
+          presetList.appendChild(btn);
+        });
+        highlightActiveIdeologyButton('subsidiarity');
+
+        // Toggle 3D Ideology Map Beacons
+        const ideoMapBtn = document.getElementById('toggle-ideology-map');
+        ideoMapBtn.addEventListener('click', () => {
+          state.layers.ideologies = !state.layers.ideologies;
+          ideoMapBtn.textContent = state.layers.ideologies ? 'Visible' : 'Hidden';
+          ideoMapBtn.classList.toggle('bg-indigo-500/30', state.layers.ideologies);
+          ideoMapBtn.classList.toggle('text-indigo-200', state.layers.ideologies);
+          ideoMapBtn.classList.toggle('bg-white/5', !state.layers.ideologies);
+          ideoMapBtn.classList.toggle('text-slate-400', !state.layers.ideologies);
+        });
+
+        // Populate Functional Domain Filters
+        const domainGrid = document.getElementById('domain-filter-grid');
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.dataset.domain = 'all';
+        allBtn.className = 'domain-btn col-span-2 py-2 px-3 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition';
+        allBtn.textContent = 'All 4 Social Function Bodies';
+        domainGrid.appendChild(allBtn);
+
+        MACRO_DOMAINS.forEach(dom => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.domain = dom.id;
+          btn.className = 'domain-btn py-2 px-3 rounded-xl text-xs font-medium bg-slate-900/80 text-slate-300 border border-white/10 transition flex items-center gap-1.5';
+          btn.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0" style="background:${dom.cssColor};"></span><span class="truncate">${dom.shortName}</span>`;
+          domainGrid.appendChild(btn);
+        });
+
+        domainGrid.addEventListener('click', (e) => {
+          const btn = e.target.closest('.domain-btn');
+          if (!btn) return;
+          state.activeDomainFilter = btn.dataset.domain;
+          document.querySelectorAll('.domain-btn').forEach(b => {
+            const active = b.dataset.domain === state.activeDomainFilter;
+            b.classList.toggle('bg-cyan-500/20', active);
+            b.classList.toggle('text-cyan-200', active);
+            b.classList.toggle('border-cyan-400/30', active);
+            b.classList.toggle('bg-slate-900/80', !active);
+            b.classList.toggle('text-slate-300', !active);
+            b.classList.toggle('border-white/10', !active);
+          });
+        });
+
+        // Layer Toggles
+        document.querySelectorAll('.layer-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const layer = btn.dataset.layer;
+            state.layers[layer] = !state.layers[layer];
+            const on = state.layers[layer];
+            btn.classList.toggle('bg-cyan-500/20', on);
+            btn.classList.toggle('text-cyan-200', on);
+            btn.classList.toggle('border-cyan-400/30', on);
+            btn.classList.toggle('bg-slate-900/70', !on);
+            btn.classList.toggle('text-slate-400', !on);
+            btn.classList.toggle('border-white/10', !on);
+          });
+        });
+
+        // Auto-Orbit Toggle
+        const orbitBtn = document.getElementById('btn-toggle-orbit');
+        orbitBtn.addEventListener('click', () => {
+          state.autoOrbit = !state.autoOrbit;
+          orbitBtn.classList.toggle('border-cyan-400/40', state.autoOrbit);
+          orbitBtn.classList.toggle('text-cyan-300', state.autoOrbit);
+          orbitBtn.classList.toggle('border-white/10', !state.autoOrbit);
+          orbitBtn.classList.toggle('text-slate-400', !state.autoOrbit);
+        });
+
+        // Reset Camera View
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+          const isMobile = window.innerWidth < 600;
+          orbit.targetTheta = 0.65;
+          orbit.targetPhi = 1.18;
+          orbit.targetRadius = isMobile ? 56 : 44;
+          hideInspector();
+        });
+
+        // Close Inspector
+        document.getElementById('btn-close-inspector').addEventListener('click', hideInspector);
+
+        // Conceptual Guide Modal
+        const guideModal = document.getElementById('guide-modal');
+        const openGuide = () => {
+          guideModal.classList.remove('hidden');
+          guideModal.classList.add('flex');
+        };
+        const closeGuide = () => {
+          guideModal.classList.add('hidden');
+          guideModal.classList.remove('flex');
+        };
+        document.getElementById('btn-open-guide').addEventListener('click', openGuide);
+        document.getElementById('btn-close-guide').addEventListener('click', closeGuide);
+        document.getElementById('btn-start-exploring').addEventListener('click', closeGuide);
+        guideModal.addEventListener('click', (e) => {
+          if (e.target === guideModal) closeGuide();
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // 8. BOOTSTRAP ON WINDOW LOAD
+      // --------------------------------------------------------------------------
+
+      window.onload = function () {
+        try {
+          initScene();
+          setupViewportInteractions();
+          initUI();
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('Failed to initialize 3D topology:', err);
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

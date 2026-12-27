@@ -1,0 +1,2718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cox Farms Market (Dallas) — Interactive Store Layout Planner</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars and touch-friendly canvas rules */
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    canvas {
+      touch-action: none;
+      display: block;
+    }
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex flex-col h-screen select-none">
+
+  <!-- ==================== TOP HEADER / TOOLBAR ==================== -->
+  <header class="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md z-30 shrink-0">
+    <!-- Brand & Title -->
+    <div class="flex items-center gap-2.5">
+      <button id="btnToggleLeft" class="lg:hidden p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200" title="Toggle Fixture Library">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950 text-sm shadow">
+        CF
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold leading-tight tracking-tight">Cox Farms Market — Store Layout Studio</h1>
+        <p class="text-[11px] text-slate-400 leading-tight hidden sm:block">778 Fort Worth Ave, Building G (Sylvan Thirty) • 1 Grid Square = 1 ft</p>
+      </div>
+    </div>
+
+    <!-- Primary Tools -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <!-- Mode Toggle: Select vs Measure vs Pan vs Edit Shell -->
+      <div class="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+        <button id="toolSelect" class="tool-btn px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 bg-emerald-500 text-slate-950 transition" title="Select & Move Fixtures (V)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+          <span class="hidden md:inline">Select</span>
+        </button>
+        <button id="toolWallEdit" class="tool-btn px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 text-slate-300 hover:text-white transition" title="Drag Shared Demising Wall Handles (B)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          <span class="hidden md:inline">Edit Split</span>
+        </button>
+        <button id="toolMeasure" class="tool-btn px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 text-slate-300 hover:text-white transition" title="Measure Distance / Aisle Width (M)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 5L5 19M15 5l4 4M11 9l4 4M7 13l4 4"/></svg>
+          <span class="hidden md:inline">Measure</span>
+        </button>
+        <button id="toolPan" class="tool-btn px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 text-slate-300 hover:text-white transition" title="Pan Canvas (Space + Drag)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 11V6a2 2 0 00-2-2v0a2 2 0 00-2 2v0M14 10V4a2 2 0 00-2-2v0a2 2 0 00-2 2v2M10 10.5V6a2 2 0 00-2-2v0a2 2 0 00-2 2v8l-1.3-1.3a2 2 0 00-2.83 0v0a2 2 0 000 2.83L7 20.6A4 4 0 009.83 22H16a4 4 0 004-4v-5a2 2 0 00-2-2v0z"/></svg>
+          <span class="hidden md:inline">Pan</span>
+        </button>
+      </div>
+
+      <!-- Undo / Redo -->
+      <div class="flex items-center gap-1">
+        <button id="btnUndo" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40 transition" title="Undo (Ctrl+Z)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+        </button>
+        <button id="btnRedo" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40 transition" title="Redo (Ctrl+Y)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6"/></svg>
+        </button>
+      </div>
+
+      <!-- Snap Toggle -->
+      <button id="btnSnap" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-emerald-500/60 text-emerald-300 hover:bg-slate-700 text-xs font-medium transition" title="Toggle Grid Snap">
+        Snap: 0.5'
+      </button>
+
+      <!-- Save / Export / Reset -->
+      <button id="btnExportPNG" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium hidden sm:flex items-center gap-1.5 transition" title="Download Floor Plan as PNG">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        PNG
+      </button>
+      <button id="btnSaveLoad" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition" title="Save / Load JSON Layout">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+        <span class="hidden sm:inline">JSON</span>
+      </button>
+      <button id="btnToggleRight" class="lg:hidden p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200" title="Toggle Inspector">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== LIVE AREA TELEMETRY BAR ==================== -->
+  <div class="bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-3 text-xs overflow-x-auto shrink-0 z-20">
+    <div class="flex items-center gap-3 sm:gap-5 whitespace-nowrap">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span class="text-slate-500 font-medium">Cox Farms (excl. dock):</span>
+        <span id="statMarketArea" class="font-bold text-slate-900">8,268 sq ft</span>
+        <span id="statMarketTarget" class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">~8,000 net</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+        <span class="text-slate-500 font-medium">Sugoi Sushi:</span>
+        <span id="statSushiArea" class="font-bold text-slate-900">3,072 sq ft</span>
+        <span class="text-[11px] text-slate-400">(target ~3,100)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+        <span class="text-slate-500 font-medium">SE Dock:</span>
+        <span id="statDockArea" class="font-bold text-slate-900">1,560 sq ft</span>
+      </div>
+      <div class="flex items-center gap-1.5 hidden xl:flex">
+        <span class="text-slate-500 font-medium">Market + Full Dock:</span>
+        <span id="statMarketWithDock" class="font-bold text-slate-800">9,628 sq ft</span>
+      </div>
+      <div class="flex items-center gap-1.5 hidden 2xl:flex">
+        <span class="text-slate-500 font-medium">Zones Placed:</span>
+        <span id="statBackOfHouse" class="font-semibold text-sky-700">1,244 sq ft BOH</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 whitespace-nowrap">
+      <span id="statCursor" class="font-mono text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">X: 0.0'  Y: 0.0'</span>
+      <div class="flex items-center bg-slate-100 rounded-lg p-0.5">
+        <button id="btnZoomOut" class="px-2 py-0.5 hover:bg-white rounded text-slate-700 font-bold" title="Zoom Out">−</button>
+        <span id="statZoom" class="px-1.5 font-mono text-[11px] text-slate-600">100%</span>
+        <button id="btnZoomIn" class="px-2 py-0.5 hover:bg-white rounded text-slate-700 font-bold" title="Zoom In">+</button>
+        <button id="btnZoomFit" class="px-2 py-0.5 hover:bg-white rounded text-[11px] font-medium text-slate-700 ml-0.5" title="Fit Building to Screen">Fit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div class="flex-1 flex relative overflow-hidden">
+
+    <!-- LEFT SIDEBAR: FIXTURE CATALOG & BUILDING SHELL -->
+    <aside id="leftSidebar" class="fixed lg:static inset-y-0 left-0 top-[94px] lg:top-0 w-72 bg-white border-r border-slate-200 flex flex-col z-20 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none shrink-0">
+      <!-- Sidebar Tabs -->
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50 p-1 gap-1 shrink-0">
+        <button id="tabFixtures" class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+          Fixtures &amp; Walls
+        </button>
+        <button id="tabBuilding" class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+          Building &amp; Split
+        </button>
+      </div>
+
+      <!-- TAB 1: FIXTURES CATALOG -->
+      <div id="panelFixtures" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-4">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-[11px] text-emerald-900 leading-relaxed">
+          <strong>Click any item</strong> below to add it to the floor plan. Drag to move, drag blue corners to resize, or press <kbd class="px-1 py-0.5 bg-white rounded border border-emerald-300 font-mono">R</kbd> to rotate.
+        </div>
+
+        <!-- Dynamic Catalog Container -->
+        <div id="fixtureCatalog" class="space-y-4"></div>
+
+        <!-- Quick Floor Plan Actions -->
+        <div class="pt-2 border-t border-slate-200 space-y-1.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Starter Controls</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btnResetStarter" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">Reset Starter</button>
+            <button id="btnClearFixtures" class="px-2.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition">Clear Fixtures</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BUILDING SHELL & SHARED WALL SPLIT -->
+      <div id="panelBuilding" class="hidden flex-1 overflow-y-auto thin-scroll p-3 space-y-4">
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-[11px] text-sky-900 leading-relaxed">
+          Adjust Building G's shell, the <strong>Sugoi Sushi</strong> boundary (anchored at the North corner along NE Fort Worth Ave), and the <strong>SE Loading Dock</strong>. Use <strong>Edit Split</strong> in the top bar to drag handles directly on the map.
+        </div>
+
+        <!-- Layout Presets for Shared Wall -->
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Shared Split Presets</label>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button data-preset="sushi-corridor" class="preset-btn text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition">
+              <div class="text-xs font-semibold text-slate-800">Sushi Narrows to SE Dock Corridor</div>
+              <div class="text-[11px] text-slate-500">Sushi at North corner narrows to 10' corridor; Market backroom goes deeper</div>
+            </button>
+            <button data-preset="straight-strip" class="preset-btn text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition">
+              <div class="text-xs font-semibold text-slate-800">Pure Rectangular Market (Straight NE Wall)</div>
+              <div class="text-[11px] text-slate-500">Sushi runs full 126' at uniform 24' depth; Market is a 66'×126' rectangle</div>
+            </button>
+            <button data-preset="deep-backroom" class="preset-btn text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition">
+              <div class="text-xs font-semibold text-slate-800">Deep Walk-In / Breakroom Wing (8' Corridor)</div>
+              <div class="text-[11px] text-slate-500">Sushi wider at North corner (38'), narrows to 8' hallway to SE dock</div>
+            </button>
+            <button data-preset="sushi-no-corridor" class="preset-btn text-left px-3 py-2 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition">
+              <div class="text-xs font-semibold text-slate-800">Sushi at North Corner Only (No Dock Strip)</div>
+              <div class="text-[11px] text-slate-500">Market takes full SE Loading Dock wall behind Sushi</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Building Shell Dimensions -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Building G Shell</span>
+            <span id="lblShellSqft" class="text-[11px] font-mono font-semibold text-slate-600">11,340 sq ft</span>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Length along Fort Worth Ave (NW–SE)</span>
+              <span id="valShellW" class="font-mono font-semibold">126'</span>
+            </div>
+            <input id="rngShellW" type="range" min="90" max="160" step="1" value="126" class="w-full accent-emerald-600" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Depth NE (Road) to SW (Parking)</span>
+              <span id="valShellD" class="font-mono font-semibold">90'</span>
+            </div>
+            <input id="rngShellD" type="range" min="60" max="120" step="1" value="90" class="w-full accent-emerald-600" />
+          </div>
+        </div>
+
+        <!-- Demising Wall Controls (Cox Farms vs Sugoi Sushi) -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-500">Sugoi Sushi (North Corner &amp; NE Side)</span>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Sushi Depth at North Corner (NW Side)</span>
+              <span id="valSushiMainD" class="font-mono font-semibold">34'</span>
+            </div>
+            <input id="rngSushiMainD" type="range" min="0" max="65" step="1" value="34" class="w-full accent-rose-500" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Step / Narrowing Point (from NW)</span>
+              <span id="valSushiStepX" class="font-mono font-semibold">76'</span>
+            </div>
+            <input id="rngSushiStepX" type="range" min="15" max="120" step="1" value="76" class="w-full accent-rose-500" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Sushi Depth at SE Dock (Corridor)</span>
+              <span id="valSushiDockD" class="font-mono font-semibold">10'</span>
+            </div>
+            <input id="rngSushiDockD" type="range" min="0" max="65" step="1" value="10" class="w-full accent-rose-500" />
+          </div>
+        </div>
+
+        <!-- Loading Dock Controls -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">SE Loading Dock</span>
+            <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+              <input id="chkShowDock" type="checkbox" checked class="rounded accent-emerald-600" />
+              Show
+            </label>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Dock Depth (SE Outward)</span>
+              <span id="valDockW" class="font-mono font-semibold">20'</span>
+            </div>
+            <input id="rngDockW" type="range" min="8" max="35" step="1" value="20" class="w-full accent-slate-600" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Dock Length along SE Wall</span>
+              <span id="valDockL" class="font-mono font-semibold">78'</span>
+            </div>
+            <input id="rngDockL" type="range" min="20" max="90" step="1" value="78" class="w-full accent-slate-600" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">Dock Offset from East (NE) Corner</span>
+              <span id="valDockY" class="font-mono font-semibold">4'</span>
+            </div>
+            <input id="rngDockY" type="range" min="0" max="60" step="1" value="4" class="w-full accent-slate-600" />
+          </div>
+        </div>
+
+        <!-- Display Options -->
+        <div class="space-y-2 pt-2 border-t border-slate-200">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Canvas Display</span>
+          <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
+            <span>Show Dimension Callouts</span>
+            <input id="chkShowDims" type="checkbox" checked class="rounded accent-emerald-600" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
+            <span>Show 1-ft Floor Grid</span>
+            <input id="chkShowGrid" type="checkbox" checked class="rounded accent-emerald-600" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
+            <span>Show Fixture Sizes on Labels</span>
+            <input id="chkShowSizes" type="checkbox" checked class="rounded accent-emerald-600" />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER INTERACTIVE CANVAS -->
+    <main id="canvasContainer" class="flex-1 relative bg-slate-200/80 overflow-hidden cursor-default">
+      <canvas id="floorCanvas" class="w-full h-full"></canvas>
+
+      <!-- Floating Mode Hint Pill -->
+      <div id="modeBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-3.5 py-1.5 rounded-full text-xs font-medium shadow-lg backdrop-blur flex items-center gap-2 pointer-events-none">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="modeBannerText">Measure Mode: Click and drag anywhere to measure distance</span>
+      </div>
+
+      <!-- Floating Quick Selection Bar (Bottom Center) -->
+      <div id="quickBar" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-2.5 py-1.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-1.5 z-10">
+        <span id="quickBarTitle" class="text-xs font-semibold px-2 text-emerald-300 max-w-[160px] truncate">Selected</span>
+        <div class="w-px h-4 bg-slate-700"></div>
+        <button id="qbRotate" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-xs flex items-center gap-1 transition" title="Rotate 90° (R)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          90°
+        </button>
+        <button id="qbDuplicate" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-xs flex items-center gap-1 transition" title="Duplicate (D)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          Copy
+        </button>
+        <button id="qbDelete" class="px-2 py-1 rounded-lg hover:bg-rose-600/80 text-rose-300 hover:text-white text-xs flex items-center gap-1 transition" title="Delete (Del)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          Delete
+        </button>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: PROPERTIES INSPECTOR & LEGEND -->
+    <aside id="rightSidebar" class="fixed lg:static inset-y-0 right-0 top-[94px] lg:top-0 w-72 bg-white border-l border-slate-200 flex flex-col z-20 transform translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none shrink-0">
+      <div class="px-3 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Inspector</h2>
+        <span id="inspectorTypeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">None</span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto thin-scroll p-3 space-y-4">
+        <!-- Empty Selection State -->
+        <div id="inspectorEmpty" class="space-y-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-2">
+            <p class="font-semibold text-slate-800">Nothing Selected</p>
+            <p>Click any shelving unit, refrigerated case, produce table, door, wall, or room zone on the floor plan to edit its exact size, label, and rotation.</p>
+          </div>
+
+          <!-- Area Summary Card -->
+          <div class="border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+            <p class="font-semibold text-slate-800 flex items-center justify-between">
+              <span>Footprint Breakdown</span>
+              <span class="text-[10px] font-normal text-slate-400">Live Calc</span>
+            </p>
+            <div class="space-y-1.5 text-[11px]">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Building G Shell</span>
+                <span id="sumShell" class="font-mono font-semibold text-slate-800">11,340 sq ft</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-emerald-700 font-medium">Cox Farms (excl. dock)</span>
+                <span id="sumMarket" class="font-mono font-bold text-emerald-700">8,256 sq ft</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500 pl-2">↳ Est. Net Interior (~97%)</span>
+                <span id="sumMarketNet" class="font-mono text-slate-600">~8,008 sq ft</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-rose-600 font-medium">Sugoi Sushi (North / NE)</span>
+                <span id="sumSushi" class="font-mono font-bold text-rose-600">3,084 sq ft</span>
+              </div>
+              <div class="border-t border-slate-100 my-1"></div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">SE Exterior Loading Dock</span>
+                <span id="sumDock" class="font-mono font-semibold text-slate-700">1,560 sq ft</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-600">Market + Proportional Dock</span>
+                <span id="sumMarketShareDock" class="font-mono font-semibold text-slate-800">9,259 sq ft</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-600">Market + Entire Dock</span>
+                <span id="sumMarketFullDock" class="font-mono font-semibold text-slate-800">9,628 sq ft</span>
+              </div>
+              <div class="border-t border-slate-100 my-1"></div>
+              <div class="flex justify-between">
+                <span class="text-sky-700">Placed Back-of-House Zones</span>
+                <span id="sumBOH" class="font-mono font-semibold text-sky-700">1,244 sq ft</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-emerald-700">Remaining Sales Floor</span>
+                <span id="sumSales" class="font-mono font-semibold text-emerald-700">7,024 sq ft</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Standard Retail Reference Cheat Sheet -->
+          <div class="border border-slate-200 rounded-xl p-3 space-y-1.5 text-[11px] text-slate-600">
+            <p class="font-semibold text-slate-800 text-xs mb-1">Standard Grocery Sizes</p>
+            <div><strong class="text-slate-700">Produce Tables:</strong> 4'×3' dry bin, 4'×4' orchard square, 8'×4' island</div>
+            <div><strong class="text-slate-700">Gondola Aisle:</strong> 4' modular sections × 3.5'–4' deep (double-sided)</div>
+            <div><strong class="text-slate-700">Open Cooler Case:</strong> 8' or 12' long × 3.5' deep</div>
+            <div><strong class="text-slate-700">Glass Reach-In:</strong> ~2' per door × 3' deep (3-dr ≈ 6.5', 5-dr ≈ 10.5')</div>
+            <div><strong class="text-slate-700">Shopping Aisle:</strong> 5'–6' comfortable (3'–4' tight / ADA min 36")</div>
+            <div><strong class="text-slate-700">Standard Pallet:</strong> 48" × 40" (4' × 3.3')</div>
+          </div>
+
+          <!-- Keyboard Shortcuts -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
+            <p class="font-semibold text-slate-800 text-xs mb-1">Shortcuts</p>
+            <div class="flex justify-between"><span>Rotate 90°</span><kbd class="px-1.5 bg-white border rounded font-mono">R</kbd></div>
+            <div class="flex justify-between"><span>Duplicate item</span><kbd class="px-1.5 bg-white border rounded font-mono">D</kbd></div>
+            <div class="flex justify-between"><span>Delete item</span><kbd class="px-1.5 bg-white border rounded font-mono">Del</kbd></div>
+            <div class="flex justify-between"><span>Measure aisle</span><kbd class="px-1.5 bg-white border rounded font-mono">M</kbd></div>
+            <div class="flex justify-between"><span>Edit shared wall</span><kbd class="px-1.5 bg-white border rounded font-mono">B</kbd></div>
+            <div class="flex justify-between"><span>Pan canvas</span><kbd class="px-1.5 bg-white border rounded font-mono">Space+Drag</kbd></div>
+          </div>
+        </div>
+
+        <!-- Active Selection Inspector Form -->
+        <div id="inspectorForm" class="hidden space-y-3.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Label</label>
+            <input id="propLabel" type="text" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Length / W (ft)</label>
+              <input id="propW" type="number" step="0.5" min="0.5" max="120" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Depth / D (ft)</label>
+              <input id="propH" type="number" step="0.5" min="0.25" max="120" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Pos X (from NW)</label>
+              <input id="propX" type="number" step="0.5" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Pos Y (from NE)</label>
+              <input id="propY" type="number" step="0.5" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <!-- Rotation Controls -->
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-[11px] font-semibold text-slate-500 uppercase">Rotation</label>
+              <span id="propRotVal" class="text-xs font-mono font-semibold text-slate-700">0°</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1 mb-1.5">
+              <button data-rot="0" class="rot-quick py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-mono">0°</button>
+              <button data-rot="90" class="rot-quick py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-mono">90°</button>
+              <button data-rot="180" class="rot-quick py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-mono">180°</button>
+              <button data-rot="270" class="rot-quick py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-mono">270°</button>
+            </div>
+            <input id="propRot" type="range" min="0" max="345" step="15" value="0" class="w-full accent-emerald-600" />
+          </div>
+
+          <!-- Area & Inches Readout -->
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-500">Exact Inches:</span>
+              <span id="propInches" class="font-mono font-semibold text-slate-700">48" × 36"</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">Footprint Area:</span>
+              <span id="propArea" class="font-mono font-semibold text-slate-700">12.0 sq ft</span>
+            </div>
+          </div>
+
+          <!-- Custom Color Swatch -->
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Color Accent</label>
+            <div id="colorSwatches" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Notes -->
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Memory Notes</label>
+            <textarea id="propNotes" rows="2" placeholder="e.g., Milk crates 4-deep, Izzio sourdough, organic apples..." class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          </div>
+
+          <!-- Lock & Layer Controls -->
+          <div class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+              <input id="propLocked" type="checkbox" class="rounded accent-emerald-600" />
+              Lock position
+            </label>
+            <div class="flex gap-1">
+              <button id="btnSendBack" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium" title="Send to Back">Back</button>
+              <button id="btnBringFront" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium" title="Bring to Front">Front</button>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+            <button id="btnInspDuplicate" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">Duplicate</button>
+            <button id="btnInspDelete" class="px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">Delete</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== MODAL: SAVE / LOAD JSON ==================== -->
+  <div id="modalJSON" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Save / Load Floor Plan JSON</h3>
+        <button id="btnCloseJSON" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">Your layout auto-saves in your browser. Copy or download this JSON to back up versions or share your exact store layout.</p>
+      <textarea id="txtJSON" rows="9" class="w-full font-mono text-[11px] p-3 rounded-xl border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+      <div class="flex flex-wrap justify-between gap-2">
+        <div class="flex gap-2">
+          <button id="btnCopyJSON" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">Copy JSON</button>
+          <button id="btnDownloadJSON" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">Download .json</button>
+        </div>
+        <button id="btnLoadJSON" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Apply / Load JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMATION ==================== -->
+  <div id="modalConfirm" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4 border border-slate-200">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancel</button>
+        <button id="btnConfirmOK" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-xl opacity-0 translate-y-2 transition-all duration-200 z-50">
+    Notification
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------------
+         1. FIXTURE CATALOG DEFINITION (REAL GROCERY STANDARD SIZES)
+      --------------------------------------------------------------- */
+      const CATALOG = [
+        {
+          category: 'Produce Tables & Bins',
+          badgeColor: 'bg-emerald-100 text-emerald-800',
+          items: [
+            { type: 'produce', style: 'island',   label: 'Produce Island',      w: 8,   h: 4,   color: '#16a34a', desc: '8\' × 4\' double table (96"×48")' },
+            { type: 'produce', style: 'island',   label: 'Produce Table (6×4)', w: 6,   h: 4,   color: '#16a34a', desc: '6\' × 4\' center display' },
+            { type: 'produce', style: 'table',    label: 'Produce Table (4×3)', w: 4,   h: 3,   color: '#22c55e', desc: '4\' × 3\' standard slanted bin' },
+            { type: 'produce', style: 'square',   label: 'Orchard Bin (4×4)',   w: 4,   h: 4,   color: '#15803d', desc: '4\' × 4\' wooden farm bin' },
+            { type: 'produce', style: 'round',    label: 'Round Dump Bin',      w: 3.5, h: 3.5, color: '#4ade80', desc: '42" circular display bin' },
+            { type: 'fridge',  style: 'wetwall',  label: 'Wet Produce Wall',    w: 12,  h: 3.5, color: '#0ea5e9', desc: '12\' × 3.5\' misted produce case' },
+          ]
+        },
+        {
+          category: 'Dry Shelving & Gondolas',
+          badgeColor: 'bg-amber-100 text-amber-800',
+          items: [
+            { type: 'shelf', style: 'gondola',  label: 'Gondola Aisle 16\'',  w: 16, h: 3.5, color: '#d97706', desc: '4-bay double-sided (42" deep)' },
+            { type: 'shelf', style: 'gondola',  label: 'Gondola Aisle 12\'',  w: 12, h: 3.5, color: '#d97706', desc: '3-bay double-sided (42" deep)' },
+            { type: 'shelf', style: 'gondola',  label: 'Gondola Aisle 8\'',   w: 8,  h: 3.5, color: '#d97706', desc: '2-bay double-sided (42" deep)' },
+            { type: 'shelf', style: 'gondola',  label: 'Gondola Bay 4\'',     w: 4,  h: 3.5, color: '#d97706', desc: '1-bay modular section' },
+            { type: 'shelf', style: 'wall',     label: 'Wall Shelf 8\'',      w: 8,  h: 2,   color: '#b45309', desc: 'Single-sided perimeter (24" deep)' },
+            { type: 'shelf', style: 'wall',     label: 'Wall Shelf 4\'',      w: 4,  h: 2,   color: '#b45309', desc: 'Single-sided 4\' section' },
+            { type: 'shelf', style: 'endcap',   label: 'Endcap Display',      w: 3.5,h: 2,   color: '#f59e0b', desc: '42" × 24" aisle endcap' },
+            { type: 'shelf', style: 'bakery',   label: 'Bread / Bakery Rack', w: 6,  h: 2.5, color: '#ea580c', desc: '6\' × 2.5\' artisan bread rack' },
+            { type: 'shelf', style: 'wire',     label: 'NSF Wire Rack',       w: 4,  h: 2,   color: '#64748b', desc: '48" × 24" cooler / dry storage' },
+            { type: 'shelf', style: 'pallet',   label: 'Dunnage / Pallet',    w: 4,  h: 3.5, color: '#78716c', desc: '48" × 40" pallet or 6" dunnage' },
+          ]
+        },
+        {
+          category: 'Refrigerated & Frozen',
+          badgeColor: 'bg-sky-100 text-sky-800',
+          items: [
+            { type: 'fridge', style: 'multideck', label: 'Open Cooler 12\'',   w: 12,   h: 3.5, color: '#0284c7', desc: '12\' × 3.5\' multi-deck dairy/deli' },
+            { type: 'fridge', style: 'multideck', label: 'Open Cooler 8\'',    w: 8,    h: 3.5, color: '#0284c7', desc: '8\' × 3.5\' open grab-n-go case' },
+            { type: 'fridge', style: 'doors5',    label: '5-Door Reach-In',    w: 10.5, h: 3,   color: '#2563eb', desc: '126" × 36" glass-door cooler/freezer' },
+            { type: 'fridge', style: 'doors3',    label: '3-Door Reach-In',    w: 6.5,  h: 3,   color: '#2563eb', desc: '78" × 36" glass-door cooler/freezer' },
+            { type: 'fridge', style: 'bunker',    label: 'Island Bunker 8\'',  w: 8,    h: 4,   color: '#0891b2', desc: '8\' × 4\' low cold/frozen island' },
+            { type: 'fridge', style: 'deli',      label: 'Deli / Meat Case',   w: 8,    h: 3.5, color: '#0369a1', desc: '8\' × 3.5\' service glass counter' },
+          ]
+        },
+        {
+          category: 'Counters & Front-End',
+          badgeColor: 'bg-indigo-100 text-indigo-800',
+          items: [
+            { type: 'counter', style: 'checkout', label: 'Checkout Lane',       w: 8, h: 3,   color: '#4f46e5', desc: '8\' × 3\' POS belt & bagging' },
+            { type: 'counter', style: 'register', label: 'Compact Checkout',    w: 5, h: 2.5, color: '#6366f1', desc: '5\' × 2.5\' specialty register' },
+            { type: 'counter', style: 'prep',     label: 'Prep / Work Counter', w: 8, h: 2.5, color: '#475569', desc: '8\' × 2.5\' stainless prep table' },
+            { type: 'counter', style: 'carts',    label: 'Cart Corral',         w: 6, h: 4,   color: '#64748b', desc: '6\' × 4\' shopping carts & baskets' },
+          ]
+        },
+        {
+          category: 'Walls, Doors & Rooms',
+          badgeColor: 'bg-slate-200 text-slate-800',
+          items: [
+            { type: 'wall', style: 'partition', label: 'Interior Wall',       w: 12, h: 0.5, color: '#1e293b', desc: 'Resizable partition wall' },
+            { type: 'door', style: 'customer',  label: 'Customer Door',       w: 6,  h: 1,   color: '#059669', desc: '6\' double/sliding entrance' },
+            { type: 'door', style: 'staff',     label: 'Staff Door',          w: 3.5,h: 1,   color: '#dc2626', desc: '3.5\' single staff/dock door' },
+            { type: 'door', style: 'impact',    label: 'Double Impact Doors', w: 6,  h: 1,   color: '#475569', desc: '6\' swinging backroom doors' },
+            { type: 'door', style: 'cooler',    label: 'Walk-In Cooler Door', w: 3.5,h: 1,   color: '#0284c7', desc: '3.5\' insulated cooler door' },
+            { type: 'door', style: 'rollup',    label: 'Dock Roll-Up Door',   w: 8,  h: 1,   color: '#334155', desc: '8\' overhead receiving door' },
+            { type: 'zone', style: 'cooler',    label: 'Walk-In Cooler',      w: 18, h: 14,  color: '#38bdf8', desc: 'Resizable room zone (BOH)' },
+            { type: 'zone', style: 'freezer',   label: 'Walk-In Freezer',     w: 10, h: 10,  color: '#60a5fa', desc: 'Resizable room zone (BOH)' },
+            { type: 'zone', style: 'breakroom', label: 'Break Room',          w: 14, h: 12,  color: '#fbbf24', desc: 'Resizable room zone (BOH)' },
+            { type: 'zone', style: 'backroom',  label: 'Backroom / Receiving',w: 24, h: 16,  color: '#94a3b8', desc: 'Resizable room zone (BOH)' },
+            { type: 'zone', style: 'office',    label: 'Office / Restrooms',  w: 12, h: 10,  color: '#a78bfa', desc: 'Resizable room zone (BOH)' },
+          ]
+        }
+      ];
+
+      const SWATCH_COLORS = [
+        '#16a34a', '#22c55e', '#d97706', '#ea580c', '#0284c7', '#2563eb',
+        '#0891b2', '#4f46e5', '#7c3aed', '#dc2626', '#475569', '#1e293b'
+      ];
+
+      const STORAGE_KEY = 'cox_farms_dallas_layout_v2';
+
+      /* ---------------------------------------------------------------
+         2. APPLICATION STATE & STARTER HYPOTHESIS
+      --------------------------------------------------------------- */
+      function createDefaultBuilding() {
+        return {
+          shellW: 126,       // NW (Courtyard) to SE (Loading Dock) along Fort Worth Ave (ft)
+          shellD: 90,        // NE (Fort Worth Ave) to SW (Parking Lot) (ft)
+          sushiMainD: 34,    // Sushi depth from NE wall at the North corner / NW side (ft)
+          sushiStepX: 76,    // Distance from NW Courtyard where Sushi narrows to corridor (ft)
+          sushiDockD: 10,    // Sushi corridor depth along NE wall reaching SE Loading Dock (ft)
+          showDock: true,
+          dockW: 20,         // SE exterior dock depth outward (ft)
+          dockL: 78,         // SE exterior dock length along SE wall (ft)
+          dockY: 4,          // Offset from East (NE/SE) corner along SE wall (ft)
+          showDims: true,
+          showGrid: true,
+          showSizes: true
+        };
+      }
+
+      let nextId = 1;
+      function makeItem(spec) {
+        return {
+          id: 'item_' + (nextId++),
+          type: spec.type || 'shelf',
+          style: spec.style || 'gondola',
+          label: spec.label || 'Fixture',
+          x: spec.x ?? 10,
+          y: spec.y ?? 10,
+          w: spec.w ?? 4,
+          h: spec.h ?? 3,
+          rot: spec.rot ?? 0,
+          color: spec.color || '#d97706',
+          notes: spec.notes || '',
+          locked: !!spec.locked
+        };
+      }
+
+      function createStarterItems() {
+        nextId = 1;
+        return [
+          // --- Back-of-House Zones (Extending deeper toward NE Fort Worth Ave behind sales floor, reaching SE Dock) ---
+          makeItem({ type: 'zone', style: 'cooler',    label: 'Walk-In Cooler',       x: 77, y: 11, w: 22, h: 18, color: '#38bdf8', notes: 'Extends back behind Sushi; dairy, produce, milk crates' }),
+          makeItem({ type: 'zone', style: 'freezer',   label: 'Walk-In Freezer',      x: 99, y: 11, w: 13, h: 14, color: '#60a5fa', notes: 'Frozen bread (Izzio) & frozen stock' }),
+          makeItem({ type: 'zone', style: 'breakroom', label: 'Break Room / Office',  x: 77, y: 29, w: 18, h: 12, color: '#fbbf24' }),
+          makeItem({ type: 'zone', style: 'backroom',  label: 'Receiving / Backroom', x: 99, y: 25, w: 26, h: 30, color: '#94a3b8', notes: 'Direct access to SE Loading Dock' }),
+
+          // --- Interior Partition Walls dividing Sales Floor from Backroom / Walk-In Area ---
+          makeItem({ type: 'wall', style: 'partition', label: 'Backroom Divider', x: 95, y: 41, w: 4, h: 0.5, color: '#1e293b' }),
+          makeItem({ type: 'wall', style: 'partition', label: 'Backroom Wall',    x: 84, y: 72, w: 30, h: 0.5, rot: 90, color: '#1e293b' }),
+
+          // --- Key Exterior & Interior Doors ---
+          makeItem({ type: 'door', style: 'customer', label: 'Customer Door (NW)', x: -3,     y: 61.5, w: 6,   h: 1, rot: 270, color: '#059669', notes: 'Main customer entrance on NW Courtyard side' }),
+          makeItem({ type: 'door', style: 'staff',    label: 'Staff Dock Door (SE)', x: 124.25, y: 36, w: 3.5, h: 1, rot: 90,  color: '#dc2626', notes: 'Staff door opening onto SE Loading Dock' }),
+          makeItem({ type: 'door', style: 'impact',   label: 'Backroom Doors',     x: 96,     y: 52,   w: 6,   h: 1, rot: 90,  color: '#475569' }),
+          makeItem({ type: 'door', style: 'cooler',   label: 'Cooler Door',        x: 97.25,  y: 24,   w: 3.5, h: 1, rot: 90,  color: '#0284c7' }),
+          makeItem({ type: 'door', style: 'staff',    label: 'Sushi Dock Door',    x: 124.25, y: 4.5,  w: 3.5, h: 1, rot: 90,  color: '#e11d48', notes: 'Sugoi Sushi service corridor door to SE dock' }),
+
+          // --- Walk-In Cooler Racks & Staging ---
+          makeItem({ type: 'shelf', style: 'wire',   label: 'Cooler Rack',    x: 79,  y: 12, w: 4, h: 2,   color: '#64748b' }),
+          makeItem({ type: 'shelf', style: 'wire',   label: 'Cooler Rack',    x: 84,  y: 12, w: 4, h: 2,   color: '#64748b' }),
+          makeItem({ type: 'shelf', style: 'wire',   label: 'Cooler Rack',    x: 89,  y: 12, w: 4, h: 2,   color: '#64748b' }),
+          makeItem({ type: 'shelf', style: 'pallet', label: 'Staging Pallet', x: 115, y: 42, w: 4, h: 3.5, color: '#78716c' }),
+
+          // --- Produce Area (Near NW Courtyard Entrance & along Shared Wall) ---
+          makeItem({ type: 'fridge',  style: 'wetwall', label: 'Wet Produce Wall', x: 14, y: 34.5, w: 12,  h: 3.5, color: '#0ea5e9' }),
+          makeItem({ type: 'fridge',  style: 'wetwall', label: 'Wet Produce Wall', x: 27, y: 34.5, w: 12,  h: 3.5, color: '#0ea5e9' }),
+          makeItem({ type: 'produce', style: 'island',  label: 'Produce Island',   x: 14, y: 44,   w: 8,   h: 4,   color: '#16a34a' }),
+          makeItem({ type: 'produce', style: 'island',  label: 'Produce Island',   x: 14, y: 54,   w: 8,   h: 4,   color: '#16a34a' }),
+          makeItem({ type: 'produce', style: 'table',   label: 'Produce Table',    x: 28, y: 44,   w: 4,   h: 3,   color: '#22c55e' }),
+          makeItem({ type: 'produce', style: 'round',   label: 'Orchard Bin',      x: 28, y: 52,   w: 3.5, h: 3.5, color: '#4ade80' }),
+
+          // --- Center Grocery Gondola Aisles (with Endcaps) ---
+          makeItem({ type: 'shelf', style: 'gondola', label: 'Aisle 1 (Dry)',  x: 42, y: 56, w: 16, h: 3.5, rot: 90, color: '#d97706' }),
+          makeItem({ type: 'shelf', style: 'gondola', label: 'Aisle 2 (Dry)',  x: 52, y: 56, w: 16, h: 3.5, rot: 90, color: '#d97706' }),
+          makeItem({ type: 'shelf', style: 'gondola', label: 'Aisle 3 (Dry)',  x: 62, y: 56, w: 16, h: 3.5, rot: 90, color: '#d97706' }),
+          makeItem({ type: 'shelf', style: 'endcap',  label: 'Endcap',         x: 48.25, y: 47.5, w: 3.5, h: 2, color: '#f59e0b' }),
+          makeItem({ type: 'shelf', style: 'endcap',  label: 'Endcap',         x: 58.25, y: 47.5, w: 3.5, h: 2, color: '#f59e0b' }),
+          makeItem({ type: 'shelf', style: 'bakery',  label: 'Bread / Bakery', x: 44, y: 36, w: 6, h: 2.5, color: '#ea580c', notes: 'Sourdough & artisan loaves' }),
+
+          // --- Refrigerated & Frozen Cases along SW Parking Wall ---
+          makeItem({ type: 'fridge', style: 'multideck', label: 'Dairy / Eggs 12\'', x: 34, y: 85.5, w: 12,   h: 3.5, color: '#0284c7' }),
+          makeItem({ type: 'fridge', style: 'multideck', label: 'Grab-n-Go 12\'',    x: 47, y: 85.5, w: 12,   h: 3.5, color: '#0284c7' }),
+          makeItem({ type: 'fridge', style: 'doors5',    label: '5-Door Freezer',    x: 61, y: 86,   w: 10.5, h: 3,   color: '#2563eb' }),
+          makeItem({ type: 'fridge', style: 'doors5',    label: '5-Door Cooler',     x: 73, y: 86,   w: 10.5, h: 3,   color: '#2563eb' }),
+
+          // --- Front-End Checkouts & Cart Corral (Near NW Courtyard Door) ---
+          makeItem({ type: 'counter', style: 'checkout', label: 'Checkout 1', x: 10, y: 72, w: 8, h: 3, color: '#4f46e5' }),
+          makeItem({ type: 'counter', style: 'checkout', label: 'Checkout 2', x: 10, y: 80, w: 8, h: 3, color: '#4f46e5' }),
+          makeItem({ type: 'counter', style: 'carts',    label: 'Carts',      x: 2,  y: 44, w: 6, h: 4, color: '#64748b' }),
+        ];
+      }
+
+      const state = {
+        building: createDefaultBuilding(),
+        items: createStarterItems(),
+        selectedId: null,
+        tool: 'select',      // 'select' | 'walledit' | 'measure' | 'pan'
+        snap: 0.5,           // 0, 0.5, or 1 ft
+        camera: { x: 0, y: 0, zoom: 7 }, // zoom = pixels per foot
+        measureLine: null,   // { x1, y1, x2, y2 }
+        history: [],
+        historyIndex: -1
+      };
+
+      /* ---------------------------------------------------------------
+         3. UNDO / REDO & LOCAL STORAGE PERSISTENCE
+      --------------------------------------------------------------- */
+      function snapshot() {
+        return JSON.stringify({ building: state.building, items: state.items });
+      }
+
+      function pushHistory() {
+        const snap = snapshot();
+        if (state.historyIndex >= 0 && state.history[state.historyIndex] === snap) return;
+        state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(snap);
+        if (state.history.length > 40) state.history.shift();
+        state.historyIndex = state.history.length - 1;
+        updateUndoRedoButtons();
+        saveToLocalStorage();
+      }
+
+      function applySnapshot(str) {
+        try {
+          const data = JSON.parse(str);
+          state.building = Object.assign(createDefaultBuilding(), data.building || {});
+          state.items = Array.isArray(data.items) ? data.items : [];
+          // Update nextId safely
+          state.items.forEach(it => {
+            const m = String(it.id || '').match(/(\d+)$/);
+            if (m) nextId = Math.max(nextId, parseInt(m[1], 10) + 1);
+          });
+          if (!state.items.some(i => i.id === state.selectedId)) {
+            state.selectedId = null;
+          }
+          syncBuildingControls();
+          syncInspector();
+          updateStats();
+          render();
+          saveToLocalStorage();
+        } catch (err) {
+          console.error('Failed to apply snapshot:', err);
+        }
+      }
+
+      function undo() {
+        if (state.historyIndex <= 0) return;
+        state.historyIndex--;
+        applySnapshot(state.history[state.historyIndex]);
+        updateUndoRedoButtons();
+        showToast('Undid last change');
+      }
+
+      function redo() {
+        if (state.historyIndex >= state.history.length - 1) return;
+        state.historyIndex++;
+        applySnapshot(state.history[state.historyIndex]);
+        updateUndoRedoButtons();
+        showToast('Redid change');
+      }
+
+      function updateUndoRedoButtons() {
+        document.getElementById('btnUndo').disabled = state.historyIndex <= 0;
+        document.getElementById('btnRedo').disabled = state.historyIndex >= state.history.length - 1;
+      }
+
+      function saveToLocalStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, snapshot());
+        } catch (_) {}
+      }
+
+      function loadFromLocalStorage() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.building && Array.isArray(parsed.items)) {
+              state.building = Object.assign(createDefaultBuilding(), parsed.building);
+              state.items = parsed.items;
+              state.items.forEach(it => {
+                const m = String(it.id || '').match(/(\d+)$/);
+                if (m) nextId = Math.max(nextId, parseInt(m[1], 10) + 1);
+              });
+            }
+          }
+        } catch (_) {}
+      }
+
+      /* ---------------------------------------------------------------
+         4. GEOMETRY & COORDINATE HELPERS
+      --------------------------------------------------------------- */
+      const canvas = document.getElementById('floorCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('canvasContainer');
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: (wx - state.camera.x) * state.camera.zoom + canvas.clientWidth / 2,
+          y: (wy - state.camera.y) * state.camera.zoom + canvas.clientHeight / 2
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - canvas.clientWidth / 2) / state.camera.zoom + state.camera.x,
+          y: (sy - canvas.clientHeight / 2) / state.camera.zoom + state.camera.y
+        };
+      }
+
+      function snapVal(v) {
+        if (!state.snap) return Math.round(v * 4) / 4;
+        return Math.round(v / state.snap) * state.snap;
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function worldToLocal(wx, wy, item) {
+        const cx = item.x + item.w / 2;
+        const cy = item.y + item.h / 2;
+        const rad = -(item.rot || 0) * Math.PI / 180;
+        const dx = wx - cx;
+        const dy = wy - cy;
+        return {
+          x: dx * Math.cos(rad) - dy * Math.sin(rad),
+          y: dx * Math.sin(rad) + dy * Math.cos(rad)
+        };
+      }
+
+      function localToWorld(lx, ly, item) {
+        const cx = item.x + item.w / 2;
+        const cy = item.y + item.h / 2;
+        const rad = (item.rot || 0) * Math.PI / 180;
+        return {
+          x: cx + lx * Math.cos(rad) - ly * Math.sin(rad),
+          y: cy + lx * Math.sin(rad) + ly * Math.cos(rad)
+        };
+      }
+
+      function getNormalizedBuilding() {
+        const b = state.building;
+        const sushiMainD = clamp(b.sushiMainD ?? 34, 0, b.shellD - 15);
+        const sushiStepX = clamp(b.sushiStepX ?? 76, 10, b.shellW - 5);
+        const sushiDockD = clamp(b.sushiDockD ?? 10, 0, b.shellD - 15);
+        return { ...b, sushiMainD, sushiStepX, sushiDockD };
+      }
+
+      function computeAreas() {
+        const b = getNormalizedBuilding();
+        const shellArea = b.shellW * b.shellD;
+        const sushiMainArea = b.sushiStepX * b.sushiMainD;
+        const sushiDockArea = Math.max(0, b.shellW - b.sushiStepX) * b.sushiDockD;
+        const sushiArea = sushiMainArea + sushiDockArea;
+        const marketArea = Math.max(0, shellArea - sushiArea);
+        const dockArea = b.showDock ? (b.dockW * b.dockL) : 0;
+        const marketShare = shellArea > 0 ? marketArea / shellArea : 0.72;
+        const bohArea = state.items
+          .filter(i => i.type === 'zone')
+          .reduce((acc, z) => acc + (z.w * z.h), 0);
+        return {
+          shellArea,
+          sushiArea,
+          marketArea,
+          marketNetEst: Math.round(marketArea * 0.97),
+          dockArea,
+          marketPlusShareDock: Math.round(marketArea + dockArea * marketShare),
+          marketPlusFullDock: Math.round(marketArea + dockArea),
+          bohArea: Math.round(bohArea),
+          salesEst: Math.max(0, Math.round(marketArea - bohArea))
+        };
+      }
+
+      function getDemisingHandles() {
+        const b = getNormalizedBuilding();
+        return [
+          { id: 'sushiMainD', x: 0,            y: b.sushiMainD, label: 'Sushi NW Depth' },
+          { id: 'stepCorner', x: b.sushiStepX, y: b.sushiMainD, label: 'Narrowing Step' },
+          { id: 'sushiDockD', x: b.shellW,     y: b.sushiDockD, label: 'Dock Corridor Depth' },
+        ];
+      }
+
+      function formatFeetInches(feet) {
+        const totalIn = Math.round(feet * 12);
+        const ft = Math.floor(totalIn / 12);
+        const inch = totalIn % 12;
+        return inch === 0 ? `${ft}'` : `${ft}' ${inch}"`;
+      }
+
+      function fitView() {
+        const b = getNormalizedBuilding();
+        const totalW = b.shellW + (b.showDock ? b.dockW : 0) + 34;
+        const totalH = b.shellD + 36;
+        const cw = canvas.clientWidth || 800;
+        const ch = canvas.clientHeight || 600;
+        const zoom = Math.min(cw / totalW, ch / totalH);
+        state.camera.zoom = clamp(zoom, 2.5, 30);
+        state.camera.x = (b.shellW + (b.showDock ? b.dockW : 0)) / 2;
+        state.camera.y = b.shellD / 2;
+        updateZoomLabel();
+        render();
+      }
+
+      function updateZoomLabel() {
+        // 7 px/ft ≈ 100% baseline
+        const pct = Math.round((state.camera.zoom / 7) * 100);
+        document.getElementById('statZoom').textContent = pct + '%';
+      }
+
+      /* ---------------------------------------------------------------
+         5. CANVAS RENDERING ENGINE
+      --------------------------------------------------------------- */
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = rect.height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      function render(customCtx, customW, customH) {
+        const c = customCtx || ctx;
+        const cw = customW || canvas.clientWidth;
+        const ch = customH || canvas.clientHeight;
+        const b = getNormalizedBuilding();
+        const z = state.camera.zoom;
+
+        c.save();
+        // Background drafting surface
+        c.fillStyle = '#e2e8f0';
+        c.fillRect(0, 0, cw, ch);
+
+        // Apply Camera Transform (world feet -> screen px)
+        c.translate(cw / 2, ch / 2);
+        c.scale(z, z);
+        c.translate(-state.camera.x, -state.camera.y);
+
+        // 1. Subtle Outdoor Context Hints (Road, Parking, Awning)
+        drawSiteContext(c, b);
+
+        // 2. Loading Dock (NE Exterior)
+        if (b.showDock) {
+          drawLoadingDock(c, b);
+        }
+
+        // 3. Building G Base Floor (Cox Farms Market White Floor)
+        c.save();
+        c.shadowColor = 'rgba(15, 23, 42, 0.16)';
+        c.shadowBlur = 18 / z;
+        c.shadowOffsetY = 4 / z;
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, b.shellW, b.shellD);
+        c.restore();
+
+        // 4. 1-ft & 10-ft Architectural Floor Grid (clipped inside Building G)
+        if (b.showGrid) {
+          drawFloorGrid(c, b, z);
+        }
+
+        // 5. Sugoi Sushi Footprint (Hatched Rose/Coral Zone along NE/SE)
+        drawSushiZone(c, b, z);
+
+        // 6. Render Room Zones FIRST (underneath fixtures)
+        const zones = state.items.filter(i => i.type === 'zone');
+        zones.forEach(item => drawItem(c, item, z));
+
+        // 7. Exterior Building Shell Walls & Demising Wall
+        drawBuildingWalls(c, b, z);
+
+        // 8. Render Fixtures, Shelves, Fridges, Produce, Counters, Walls, Doors
+        const nonZones = state.items.filter(i => i.type !== 'zone');
+        // Draw interior walls before doors so doors sit cleanly on walls
+        nonZones.filter(i => i.type !== 'door').forEach(item => drawItem(c, item, z));
+        nonZones.filter(i => i.type === 'door').forEach(item => drawItem(c, item, z));
+
+        // 9. Selection Highlight & Resize Handles
+        if (state.selectedId && state.tool === 'select') {
+          const sel = state.items.find(i => i.id === state.selectedId);
+          if (sel) drawSelectionOverlay(c, sel, z);
+        }
+
+        // 10. Interactive Demising Wall Handles (when in Edit Split mode)
+        if (state.tool === 'walledit') {
+          drawDemisingHandles(c, b, z);
+        }
+
+        // 11. Dimension Callouts around Building
+        if (b.showDims) {
+          drawDimensions(c, b, z);
+        }
+
+        // 12. Active Measuring Tape Line
+        if (state.measureLine) {
+          drawMeasureLine(c, state.measureLine, z);
+        }
+
+        c.restore();
+
+        // 13. Screen-space Compass Rose (True North at 45° top-right!)
+        drawCompassRose(c, cw - 48, 48);
+      }
+
+      function drawSiteContext(c, b) {
+        // Fort Worth Ave strip (NE / Top)
+        c.fillStyle = '#cbd5e1';
+        c.fillRect(-16, -20, b.shellW + 46, 12);
+        c.strokeStyle = '#f8fafc';
+        c.lineWidth = 0.35;
+        c.setLineDash([2.5, 2.5]);
+        c.beginPath();
+        c.moveTo(-16, -14);
+        c.lineTo(b.shellW + 30, -14);
+        c.stroke();
+        c.setLineDash([]);
+
+        // Label: NE Fort Worth Ave
+        c.fillStyle = '#475569';
+        c.font = '700 3.2px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('NORTHEAST  —  FORT WORTH AVE', b.shellW / 2, -14);
+
+        // NW Courtyard / Awning strip (Left)
+        c.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        c.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+        c.lineWidth = 0.25;
+        c.fillRect(-6, Math.max(8, b.sushiMainD), 6, Math.max(16, b.shellD - Math.max(8, b.sushiMainD) - 6));
+        c.strokeRect(-6, Math.max(8, b.sushiMainD), 6, Math.max(16, b.shellD - Math.max(8, b.sushiMainD) - 6));
+
+        c.save();
+        c.translate(-10.5, b.shellD / 2);
+        c.rotate(-Math.PI / 2);
+        c.fillStyle = '#64748b';
+        c.font = '700 2.8px Inter, sans-serif';
+        c.fillText('NORTHWEST  —  COURTYARD / AWNING', 0, 0);
+        c.restore();
+
+        // SW Parking Lot (Bottom)
+        c.fillStyle = '#64748b';
+        c.font = '700 2.8px Inter, sans-serif';
+        c.fillText('SOUTHWEST  —  SYLVAN THIRTY PARKING LOT', b.shellW / 2, b.shellD + 11.5);
+
+        // Decorative parking stall hints along SW edge
+        c.strokeStyle = 'rgba(100, 116, 139, 0.25)';
+        c.lineWidth = 0.2;
+        for (let px = 12; px <= b.shellW - 12; px += 9) {
+          c.beginPath();
+          c.moveTo(px, b.shellD + 2);
+          c.lineTo(px, b.shellD + 8);
+          c.stroke();
+        }
+      }
+
+      function drawLoadingDock(c, b) {
+        const dx = b.shellW;
+        const dy = clamp(b.dockY, 0, Math.max(0, b.shellD - 10));
+        const dl = Math.min(b.dockL, b.shellD - dy);
+        const dw = b.dockW;
+
+        c.save();
+        c.fillStyle = '#cbd5e1';
+        c.fillRect(dx, dy, dw, dl);
+
+        // Diagonal industrial concrete hatch
+        c.beginPath();
+        c.rect(dx, dy, dw, dl);
+        c.clip();
+        c.strokeStyle = 'rgba(71, 85, 105, 0.18)';
+        c.lineWidth = 0.3;
+        for (let k = -dl; k < dw + dl; k += 3.5) {
+          c.beginPath();
+          c.moveTo(dx + k, dy);
+          c.lineTo(dx + k - dl, dy + dl);
+          c.stroke();
+        }
+        c.restore();
+
+        // Raised dock platform apron strip (first 6 ft against building)
+        c.fillStyle = 'rgba(148, 163, 184, 0.45)';
+        c.fillRect(dx, dy, Math.min(6, dw * 0.4), dl);
+        c.strokeStyle = '#475569';
+        c.lineWidth = 0.4;
+        c.strokeRect(dx, dy, dw, dl);
+
+        // Dock label
+        c.save();
+        c.translate(dx + dw / 2 + 1.5, dy + dl / 2);
+        c.rotate(Math.PI / 2);
+        c.fillStyle = '#334155';
+        c.font = '700 3px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(`SE LOADING DOCK (${dw}' × ${dl}')`, 0, -1.5);
+        c.font = '500 2.3px Inter, sans-serif';
+        c.fillStyle = '#475569';
+        c.fillText(`${Math.round(dw * dl).toLocaleString()} sq ft • Shared Service`, 0, 2);
+        c.restore();
+      }
+
+      function drawFloorGrid(c, b, z) {
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, b.shellW, b.shellD);
+        c.clip();
+
+        // 1-ft minor grid (only when zoomed in enough to avoid clutter)
+        if (z >= 4.5) {
+          c.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          c.lineWidth = 1 / z;
+          c.beginPath();
+          for (let x = 1; x < b.shellW; x++) {
+            if (x % 5 === 0) continue;
+            c.moveTo(x, 0);
+            c.lineTo(x, b.shellD);
+          }
+          for (let y = 1; y < b.shellD; y++) {
+            if (y % 5 === 0) continue;
+            c.moveTo(0, y);
+            c.lineTo(b.shellW, y);
+          }
+          c.stroke();
+        }
+
+        // 5-ft medium grid
+        c.strokeStyle = 'rgba(100, 116, 139, 0.28)';
+        c.lineWidth = 1 / z;
+        c.beginPath();
+        for (let x = 5; x < b.shellW; x += 5) {
+          c.moveTo(x, 0);
+          c.lineTo(x, b.shellD);
+        }
+        for (let y = 5; y < b.shellD; y += 5) {
+          c.moveTo(0, y);
+          c.lineTo(b.shellW, y);
+        }
+        c.stroke();
+
+        // 10-ft major grid
+        c.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+        c.lineWidth = 1.2 / z;
+        c.beginPath();
+        for (let x = 10; x < b.shellW; x += 10) {
+          c.moveTo(x, 0);
+          c.lineTo(x, b.shellD);
+        }
+        for (let y = 10; y < b.shellD; y += 10) {
+          c.moveTo(0, y);
+          c.lineTo(b.shellW, y);
+        }
+        c.stroke();
+
+        c.restore();
+      }
+
+      function traceSushiPath(c, b) {
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(b.shellW, 0);
+        c.lineTo(b.shellW, b.sushiDockD);
+        c.lineTo(b.sushiStepX, b.sushiDockD);
+        c.lineTo(b.sushiStepX, b.sushiMainD);
+        c.lineTo(0, b.sushiMainD);
+        c.closePath();
+      }
+
+      function drawSushiZone(c, b, z) {
+        const areas = computeAreas();
+        if (areas.sushiArea <= 0) return;
+
+        c.save();
+        traceSushiPath(c, b);
+        c.fillStyle = 'rgba(251, 113, 133, 0.16)';
+        c.fill();
+
+        // Subtle diagonal hatch inside Sushi suite
+        c.save();
+        traceSushiPath(c, b);
+        c.clip();
+        c.strokeStyle = 'rgba(225, 29, 72, 0.14)';
+        c.lineWidth = 0.28;
+        for (let k = -b.shellD; k < b.shellW + b.shellD; k += 4) {
+          c.beginPath();
+          c.moveTo(k, 0);
+          c.lineTo(k + b.shellD, b.shellD);
+          c.stroke();
+        }
+        c.restore();
+
+        // Label inside largest portion of Sushi suite
+        const mainArea = b.sushiStepX * b.sushiMainD;
+        const dockLen = b.shellW - b.sushiStepX;
+        const dockArea = dockLen * b.sushiDockD;
+        let lx, ly;
+        if (mainArea >= dockArea) {
+          lx = b.sushiStepX / 2;
+          ly = b.sushiMainD / 2;
+        } else {
+          lx = b.sushiStepX + dockLen / 2;
+          ly = b.sushiDockD / 2;
+        }
+
+        c.fillStyle = '#be123c';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = '700 3.6px Inter, sans-serif';
+        c.fillText('SUGOI SUSHI', lx, ly - 2.2);
+        c.font = '600 2.7px Inter, sans-serif';
+        c.fillText(`~${Math.round(areas.sushiArea).toLocaleString()} sq ft`, lx, ly + 1.8);
+        c.font = '500 2.1px Inter, sans-serif';
+        c.fillStyle = '#9f1239';
+        c.fillText('(North Corner & NE Side)', lx, ly + 5);
+
+        // Optional corridor tag when Sushi narrows toward SE Loading Dock
+        if (b.sushiDockD >= 5 && b.sushiDockD < b.sushiMainD - 3 && dockLen >= 18) {
+          c.fillStyle = '#be123c';
+          c.font = '600 2.2px Inter, sans-serif';
+          c.fillText(`Sushi Dock Corridor (${b.sushiDockD}' × ${dockLen}')`, b.sushiStepX + dockLen / 2, b.sushiDockD / 2);
+        }
+        c.restore();
+      }
+
+      function drawBuildingWalls(c, b, z) {
+        // Outer Shell Wall
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 1.1;
+        c.strokeRect(0, 0, b.shellW, b.shellD);
+
+        // Shared Demising Wall between Cox Farms & Sugoi Sushi
+        const areas = computeAreas();
+        if (areas.sushiArea > 0) {
+          c.save();
+          c.strokeStyle = state.tool === 'walledit' ? '#e11d48' : '#334155';
+          c.lineWidth = state.tool === 'walledit' ? 1.2 : 0.9;
+          c.beginPath();
+          c.moveTo(0, b.sushiMainD);
+          c.lineTo(b.sushiStepX, b.sushiMainD);
+          c.lineTo(b.sushiStepX, b.sushiDockD);
+          c.lineTo(b.shellW, b.sushiDockD);
+          c.stroke();
+          c.restore();
+        }
+      }
+
+      function drawDemisingHandles(c, b, z) {
+        const handles = getDemisingHandles();
+        const r = Math.max(1.4, 9 / z);
+
+        handles.forEach(h => {
+          c.save();
+          c.translate(h.x, h.y);
+          c.rotate(Math.PI / 4);
+          c.fillStyle = '#e11d48';
+          c.strokeStyle = '#ffffff';
+          c.lineWidth = Math.max(0.3, 2 / z);
+          c.fillRect(-r, -r, r * 2, r * 2);
+          c.strokeRect(-r, -r, r * 2, r * 2);
+          c.restore();
+
+          // Tag
+          c.save();
+          c.font = `600 ${Math.max(2.2, 11 / z)}px Inter, sans-serif`;
+          const tw = c.measureText(h.label).width;
+          const pad = Math.max(0.6, 4 / z);
+          const bx = h.x - tw / 2 - pad;
+          const by = h.y - r * 2.6 - pad;
+          c.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          roundRect(c, bx, by, tw + pad * 2, Math.max(3.2, 16 / z), Math.max(0.5, 4 / z));
+          c.fill();
+          c.fillStyle = '#ffffff';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(h.label, h.x, by + Math.max(1.6, 8 / z));
+          c.restore();
+        });
+      }
+
+      function drawItem(c, item, z) {
+        const cx = item.x + item.w / 2;
+        const cy = item.y + item.h / 2;
+        const hw = item.w / 2;
+        const hh = item.h / 2;
+
+        c.save();
+        c.translate(cx, cy);
+        c.rotate((item.rot || 0) * Math.PI / 180);
+
+        if (item.type === 'zone') {
+          // Translucent Room / Zone Box
+          c.fillStyle = hexToRgba(item.color, 0.18);
+          c.strokeStyle = hexToRgba(item.color, 0.85);
+          c.lineWidth = 0.35;
+          c.setLineDash([1.2, 0.8]);
+          c.fillRect(-hw, -hh, item.w, item.h);
+          c.strokeRect(-hw, -hh, item.w, item.h);
+          c.setLineDash([]);
+
+          // Room Title + Sq Ft
+          c.fillStyle = '#0f172a';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          const fontSize = clamp(Math.min(item.w, item.h) * 0.16, 1.6, 3.0);
+          c.font = `700 ${fontSize}px Inter, sans-serif`;
+          c.fillText(item.label, 0, -fontSize * 0.45);
+          c.font = `500 ${fontSize * 0.78}px Inter, sans-serif`;
+          c.fillStyle = '#334155';
+          c.fillText(`${item.w}' × ${item.h}' (${Math.round(item.w * item.h)} sf)`, 0, fontSize * 0.65);
+
+        } else if (item.type === 'wall') {
+          // Interior Partition Wall
+          c.fillStyle = item.color || '#1e293b';
+          c.fillRect(-hw, -hh, item.w, item.h);
+          c.strokeStyle = '#0f172a';
+          c.lineWidth = 0.12;
+          c.strokeRect(-hw, -hh, item.w, item.h);
+
+        } else if (item.type === 'door') {
+          // Architectural Door Symbol
+          c.fillStyle = '#ffffff';
+          c.fillRect(-hw, -hh * 0.7, item.w, item.h * 1.4);
+
+          c.strokeStyle = item.color || '#059669';
+          c.lineWidth = 0.3;
+
+          if (item.style === 'customer') {
+            // Double sliding / entrance doors with arrows
+            c.fillStyle = hexToRgba(item.color, 0.22);
+            c.fillRect(-hw, -hh * 0.45, item.w, item.h * 0.9);
+            c.strokeRect(-hw, -hh * 0.45, item.w, item.h * 0.9);
+            // Center meeting stile
+            c.beginPath();
+            c.moveTo(0, -hh * 0.6);
+            c.lineTo(0, hh * 0.6);
+            // Entry arrow pointing inward (+Y)
+            c.moveTo(0, -hh * 1.6);
+            c.lineTo(0, hh * 2.2);
+            c.lineTo(-0.9, hh * 1.3);
+            c.moveTo(0, hh * 2.2);
+            c.lineTo(0.9, hh * 1.3);
+            c.stroke();
+          } else if (item.style === 'impact') {
+            // Double swinging backroom doors
+            const leaf = hw;
+            c.beginPath();
+            c.arc(-hw, 0, leaf, 0, Math.PI / 2);
+            c.moveTo(hw, 0);
+            c.arc(hw, 0, leaf, Math.PI / 2, Math.PI);
+            c.stroke();
+            c.lineWidth = 0.45;
+            c.beginPath();
+            c.moveTo(-hw, 0); c.lineTo(-hw, leaf);
+            c.moveTo(hw, 0);  c.lineTo(hw, leaf);
+            c.stroke();
+          } else if (item.style === 'rollup') {
+            // Overhead dock door (striped track)
+            c.fillStyle = hexToRgba(item.color, 0.25);
+            c.fillRect(-hw, -hh * 0.5, item.w, item.h);
+            c.strokeRect(-hw, -hh * 0.5, item.w, item.h);
+            c.setLineDash([0.7, 0.5]);
+            c.beginPath();
+            c.moveTo(-hw, 0); c.lineTo(hw, 0);
+            c.stroke();
+            c.setLineDash([]);
+          } else {
+            // Single swinging door (staff / cooler)
+            const r = item.w * 0.92;
+            c.beginPath();
+            c.arc(-hw, 0, r, 0, Math.PI / 2);
+            c.stroke();
+            c.lineWidth = 0.45;
+            c.beginPath();
+            c.moveTo(-hw, 0);
+            c.lineTo(-hw, r);
+            c.stroke();
+          }
+
+          // Door label pill
+          c.fillStyle = item.color || '#059669';
+          c.font = '700 1.65px Inter, sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(item.label, 0, -hh - 1.5);
+
+        } else if (item.type === 'produce') {
+          if (item.style === 'round') {
+            const rad = Math.min(hw, hh);
+            c.fillStyle = hexToRgba(item.color, 0.24);
+            c.strokeStyle = item.color;
+            c.lineWidth = 0.3;
+            c.beginPath();
+            c.arc(0, 0, rad, 0, Math.PI * 2);
+            c.fill();
+            c.stroke();
+            c.beginPath();
+            c.arc(0, 0, rad * 0.72, 0, Math.PI * 2);
+            c.strokeStyle = hexToRgba(item.color, 0.5);
+            c.stroke();
+          } else {
+            c.fillStyle = hexToRgba(item.color, 0.22);
+            c.strokeStyle = item.color;
+            c.lineWidth = 0.28;
+            roundRect(c, -hw, -hh, item.w, item.h, 0.35);
+            c.fill();
+            c.stroke();
+            // Produce crate divider lines
+            c.strokeStyle = hexToRgba(item.color, 0.45);
+            c.lineWidth = 0.15;
+            const cols = Math.max(1, Math.round(item.w / 2));
+            for (let k = 1; k < cols; k++) {
+              const gx = -hw + (item.w * k) / cols;
+              c.beginPath(); c.moveTo(gx, -hh + 0.25); c.lineTo(gx, hh - 0.25); c.stroke();
+            }
+            if (item.h >= 3.5) {
+              c.beginPath(); c.moveTo(-hw + 0.25, 0); c.lineTo(hw - 0.25, 0); c.stroke();
+            }
+          }
+          drawFixtureText(c, item);
+
+        } else if (item.type === 'fridge') {
+          // Refrigerated / Frozen Cases
+          c.fillStyle = hexToRgba(item.color, 0.2);
+          c.strokeStyle = item.color;
+          c.lineWidth = 0.3;
+          roundRect(c, -hw, -hh, item.w, item.h, 0.25);
+          c.fill();
+          c.stroke();
+
+          // Back condenser / insulated wall bar
+          c.fillStyle = hexToRgba(item.color, 0.45);
+          c.fillRect(-hw, -hh, item.w, Math.min(0.65, item.h * 0.22));
+
+          // Door mullions for glass reach-ins or louvers for open multi-decks
+          c.strokeStyle = item.color;
+          c.lineWidth = 0.2;
+          if (item.style === 'doors5' || item.style === 'doors3') {
+            const count = item.style === 'doors5' ? 5 : 3;
+            for (let k = 1; k < count; k++) {
+              const dx = -hw + (item.w * k) / count;
+              c.beginPath(); c.moveTo(dx, -hh + 0.5); c.lineTo(dx, hh); c.stroke();
+            }
+            // Front door handles
+            c.lineWidth = 0.35;
+            for (let k = 0; k < count; k++) {
+              const hx = -hw + (item.w * (k + 0.5)) / count;
+              c.beginPath(); c.moveTo(hx - 0.3, hh - 0.2); c.lineTo(hx + 0.3, hh - 0.2); c.stroke();
+            }
+          } else {
+            // Open case airflow stripes
+            c.strokeStyle = hexToRgba(item.color, 0.4);
+            c.beginPath();
+            c.moveTo(-hw + 0.3, hh - 0.5);
+            c.lineTo(hw - 0.3, hh - 0.5);
+            c.stroke();
+          }
+          drawFixtureText(c, item);
+
+        } else if (item.type === 'shelf') {
+          c.fillStyle = hexToRgba(item.color, 0.2);
+          c.strokeStyle = item.color;
+          c.lineWidth = 0.26;
+          roundRect(c, -hw, -hh, item.w, item.h, 0.2);
+          c.fill();
+          c.stroke();
+
+          c.strokeStyle = hexToRgba(item.color, 0.6);
+          if (item.style === 'gondola') {
+            // Center pegboard spine + 4ft bay ticks
+            c.lineWidth = 0.35;
+            c.beginPath(); c.moveTo(-hw, 0); c.lineTo(hw, 0); c.stroke();
+            c.lineWidth = 0.16;
+            const bays = Math.max(1, Math.round(item.w / 4));
+            for (let k = 1; k < bays; k++) {
+              const bx = -hw + (item.w * k) / bays;
+              c.beginPath(); c.moveTo(bx, -hh); c.lineTo(bx, hh); c.stroke();
+            }
+          } else if (item.style === 'wall' || item.style === 'endcap') {
+            c.fillStyle = hexToRgba(item.color, 0.55);
+            c.fillRect(-hw, -hh, item.w, 0.35);
+          } else if (item.style === 'wire') {
+            // Wire grid lines
+            c.lineWidth = 0.12;
+            for (let wx = -hw + 0.6; wx < hw; wx += 0.6) {
+              c.beginPath(); c.moveTo(wx, -hh); c.lineTo(wx, hh); c.stroke();
+            }
+          } else if (item.style === 'pallet') {
+            // X-brace pallet boards
+            c.lineWidth = 0.16;
+            c.beginPath();
+            c.moveTo(-hw, -hh); c.lineTo(hw, hh);
+            c.moveTo(hw, -hh);  c.lineTo(-hw, hh);
+            c.stroke();
+          }
+          drawFixtureText(c, item);
+
+        } else if (item.type === 'counter') {
+          c.fillStyle = hexToRgba(item.color, 0.2);
+          c.strokeStyle = item.color;
+          c.lineWidth = 0.28;
+          roundRect(c, -hw, -hh, item.w, item.h, 0.3);
+          c.fill();
+          c.stroke();
+          if (item.style === 'checkout' || item.style === 'register') {
+            // POS screen box
+            c.fillStyle = hexToRgba(item.color, 0.55);
+            c.fillRect(hw - 1.8, -hh + 0.4, 1.3, 1.1);
+          }
+          drawFixtureText(c, item);
+        }
+
+        // Lock indicator icon
+        if (item.locked) {
+          c.fillStyle = '#0f172a';
+          c.font = '700 1.4px Inter, sans-serif';
+          c.textAlign = 'right';
+          c.textBaseline = 'top';
+          c.fillText('🔒', hw - 0.2, -hh + 0.2);
+        }
+
+        c.restore();
+      }
+
+      function drawFixtureText(c, item) {
+        const minDim = Math.min(item.w, item.h);
+        const fontSize = clamp(minDim * 0.38, 1.15, 2.2);
+        c.fillStyle = '#0f172a';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `600 ${fontSize}px Inter, sans-serif`;
+
+        // Keep text upright if rotated 180°
+        const normRot = ((item.rot % 360) + 360) % 360;
+        if (normRot > 90 && normRot < 270) {
+          c.rotate(Math.PI);
+        }
+
+        const showSizes = state.building.showSizes && minDim >= 2.2;
+        if (showSizes) {
+          c.fillText(item.label, 0, -fontSize * 0.42);
+          c.font = `500 ${fontSize * 0.78}px Inter, sans-serif`;
+          c.fillStyle = '#334155';
+          c.fillText(`${item.w}'×${item.h}'`, 0, fontSize * 0.58);
+        } else {
+          c.fillText(item.label, 0, 0);
+        }
+      }
+
+      function drawSelectionOverlay(c, item, z) {
+        const cx = item.x + item.w / 2;
+        const cy = item.y + item.h / 2;
+        const hw = item.w / 2;
+        const hh = item.h / 2;
+
+        c.save();
+        c.translate(cx, cy);
+        c.rotate((item.rot || 0) * Math.PI / 180);
+
+        // Selection bounding box
+        c.strokeStyle = '#0284c7';
+        c.lineWidth = Math.max(0.25, 2 / z);
+        c.setLineDash([Math.max(0.5, 4 / z), Math.max(0.4, 3 / z)]);
+        c.strokeRect(-hw - 0.15, -hh - 0.15, item.w + 0.3, item.h + 0.3);
+        c.setLineDash([]);
+
+        // Resize handles (4 corners + right/bottom edges if not locked)
+        if (!item.locked) {
+          const hr = Math.max(0.55, 4.5 / z);
+          const handles = [
+            { lx: -hw, ly: -hh }, { lx: hw, ly: -hh },
+            { lx: hw,  ly: hh  }, { lx: -hw, ly: hh  }
+          ];
+          c.fillStyle = '#ffffff';
+          c.strokeStyle = '#0284c7';
+          c.lineWidth = Math.max(0.22, 1.8 / z);
+          handles.forEach(h => {
+            c.fillRect(h.lx - hr, h.ly - hr, hr * 2, hr * 2);
+            c.strokeRect(h.lx - hr, h.ly - hr, hr * 2, hr * 2);
+          });
+        }
+
+        c.restore();
+      }
+
+      function drawDimensions(c, b, z) {
+        c.save();
+        c.strokeStyle = '#475569';
+        c.fillStyle = '#1e293b';
+        c.lineWidth = 0.25;
+        c.font = '600 2.5px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+
+        // Top total length (NW–SE along NE Fort Worth Ave)
+        drawDimLine(c, 0, -4.5, b.shellW, -4.5, `${b.shellW}' (Fort Worth Ave / NE Wall)`);
+
+        // Left wall breakdown (NW Courtyard: Sushi vs Market)
+        if (b.sushiMainD > 6 && b.sushiMainD < b.shellD - 10) {
+          drawDimLine(c, -4, 0, -4, b.sushiMainD, `Sushi: ${b.sushiMainD}'`, true);
+          drawDimLine(c, -4, b.sushiMainD, -4, b.shellD, `Market: ${b.shellD - b.sushiMainD}'`, true);
+        } else {
+          drawDimLine(c, -4, 0, -4, b.shellD, `${b.shellD}'`, true);
+        }
+
+        // Bottom total length (Market full span from NW Courtyard to SE Dock)
+        drawDimLine(c, 0, b.shellD + 4, b.shellW, b.shellD + 4, `Market Full Span: ${b.shellW}' (NW Courtyard → SE Dock)`);
+
+        // Internal Sushi step length callout
+        if (b.sushiMainD > 0 && b.sushiStepX > 15 && b.sushiStepX < b.shellW - 8) {
+          drawDimLine(c, 0, b.sushiMainD + 2.6, b.sushiStepX, b.sushiMainD + 2.6, `${b.sushiStepX}'`);
+        }
+        c.restore();
+      }
+
+      function drawDimLine(c, x1, y1, x2, y2, text, vertical = false) {
+        c.beginPath();
+        c.moveTo(x1, y1);
+        c.lineTo(x2, y2);
+        // End ticks
+        const t = 1.2;
+        if (vertical) {
+          c.moveTo(x1 - t, y1); c.lineTo(x1 + t, y1);
+          c.moveTo(x2 - t, y2); c.lineTo(x2 + t, y2);
+        } else {
+          c.moveTo(x1, y1 - t); c.lineTo(x1, y1 + t);
+          c.moveTo(x2, y2 - t); c.lineTo(x2, y2 + t);
+        }
+        c.stroke();
+
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        c.save();
+        c.translate(mx, my);
+        if (vertical) c.rotate(-Math.PI / 2);
+        const tw = c.measureText(text).width + 2;
+        c.fillStyle = '#e2e8f0';
+        c.fillRect(-tw / 2, -1.6, tw, 3.2);
+        c.fillStyle = '#1e293b';
+        c.fillText(text, 0, 0);
+        c.restore();
+      }
+
+      function drawMeasureLine(c, m, z) {
+        const dist = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+        c.save();
+        c.strokeStyle = '#dc2626';
+        c.lineWidth = Math.max(0.35, 2.5 / z);
+        c.setLineDash([Math.max(0.6, 5 / z), Math.max(0.4, 3 / z)]);
+        c.beginPath();
+        c.moveTo(m.x1, m.y1);
+        c.lineTo(m.x2, m.y2);
+        c.stroke();
+        c.setLineDash([]);
+
+        // Endpoints
+        const r = Math.max(0.45, 3.5 / z);
+        c.fillStyle = '#dc2626';
+        [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 }].forEach(p => {
+          c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+        });
+
+        // Label badge
+        const mx = (m.x1 + m.x2) / 2;
+        const my = (m.y1 + m.y2) / 2;
+        const label = `${formatFeetInches(dist)} (${dist.toFixed(1)}')`;
+        const fs = Math.max(2.2, 12 / z);
+        c.font = `700 ${fs}px Inter, sans-serif`;
+        const tw = c.measureText(label).width;
+        const pad = Math.max(0.7, 5 / z);
+        c.fillStyle = '#0f172a';
+        roundRect(c, mx - tw / 2 - pad, my - fs * 0.9 - pad / 2, tw + pad * 2, fs * 1.6 + pad, Math.max(0.5, 4 / z));
+        c.fill();
+        c.fillStyle = '#fef08a';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(label, mx, my);
+        c.restore();
+      }
+
+      function drawCompassRose(c, cx, cy) {
+        c.save();
+        c.translate(cx, cy);
+        // Subtle badge circle
+        c.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        c.strokeStyle = '#cbd5e1';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(0, 0, 28, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        // Building orientation: Up = NE (Fort Worth Ave), Left = NW (Courtyard), Right = SE (Dock), Down = SW (Parking)
+        // True North points to the Top-Left (North Corner) at -45°!
+        c.save();
+        c.rotate(-Math.PI / 4);
+        // North red arrow
+        c.fillStyle = '#dc2626';
+        c.beginPath();
+        c.moveTo(0, -17);
+        c.lineTo(5, 0);
+        c.lineTo(0, -3);
+        c.lineTo(-5, 0);
+        c.closePath();
+        c.fill();
+        // South slate arrow
+        c.fillStyle = '#94a3b8';
+        c.beginPath();
+        c.moveTo(0, 17);
+        c.lineTo(5, 0);
+        c.lineTo(0, 3);
+        c.lineTo(-5, 0);
+        c.closePath();
+        c.fill();
+        c.restore();
+
+        // Cardinal / Intercardinal letters
+        c.font = '700 8px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = '#dc2626';
+        c.fillText('N', -15, -15);
+        c.fillStyle = '#475569';
+        c.font = '600 7.5px Inter, sans-serif';
+        c.fillText('NE', 0, -21);
+        c.fillText('SE', 20, 0);
+        c.fillText('SW', 0, 21);
+        c.fillText('NW', -20, 0);
+        c.restore();
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.lineTo(x + w - rad, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + rad);
+        c.lineTo(x + w, y + h - rad);
+        c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        c.lineTo(x + rad, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - rad);
+        c.lineTo(x, y + rad);
+        c.quadraticCurveTo(x, y, x + rad, y);
+        c.closePath();
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = (hex || '#64748b').replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16) || 100;
+        const g = parseInt(clean.substring(2, 4), 16) || 116;
+        const b = parseInt(clean.substring(4, 6), 16) || 139;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      /* ---------------------------------------------------------------
+         6. HIT TESTING & POINTER INTERACTION (MOUSE + TOUCH)
+      --------------------------------------------------------------- */
+      const interaction = {
+        mode: null,        // 'drag' | 'resize' | 'pan' | 'measure' | 'wallhandle'
+        startScreen: null,
+        startWorld: null,
+        startCam: null,
+        itemStart: null,
+        resizeCorner: null, // 'nw' | 'ne' | 'se' | 'sw'
+        wallHandleId: null,
+        spacePressed: false,
+        changed: false
+      };
+
+      function hitTestResizeHandle(wx, wy, item) {
+        if (!item || item.locked) return null;
+        const local = worldToLocal(wx, wy, item);
+        const hw = item.w / 2;
+        const hh = item.h / 2;
+        const tol = Math.max(1.1, 10 / state.camera.zoom);
+        const corners = [
+          { id: 'nw', x: -hw, y: -hh },
+          { id: 'ne', x: hw,  y: -hh },
+          { id: 'se', x: hw,  y: hh  },
+          { id: 'sw', x: -hw, y: hh  }
+        ];
+        for (const c of corners) {
+          if (Math.hypot(local.x - c.x, local.y - c.y) <= tol) return c.id;
+        }
+        return null;
+      }
+
+      function hitTestDemisingHandle(wx, wy) {
+        const tol = Math.max(2.2, 16 / state.camera.zoom);
+        for (const h of getDemisingHandles()) {
+          if (Math.hypot(wx - h.x, wy - h.y) <= tol) return h.id;
+        }
+        return null;
+      }
+
+      function hitTestItem(wx, wy) {
+        // Test in reverse render priority: doors -> fixtures/walls -> zones
+        const ordered = [
+          ...state.items.filter(i => i.type === 'door').reverse(),
+          ...state.items.filter(i => i.type !== 'door' && i.type !== 'zone').reverse(),
+          ...state.items.filter(i => i.type === 'zone').reverse()
+        ];
+        const pad = Math.max(0.35, 4 / state.camera.zoom);
+        for (const item of ordered) {
+          const local = worldToLocal(wx, wy, item);
+          if (Math.abs(local.x) <= item.w / 2 + pad && Math.abs(local.y) <= item.h / 2 + pad) {
+            return item;
+          }
+        }
+        return null;
+      }
+
+      function getPointerPos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return { sx: clientX - rect.left, sy: clientY - rect.top };
+      }
+
+      function onPointerDown(evt) {
+        if (evt.button === 2) return; // Ignore right-click
+        const { sx, sy } = getPointerPos(evt);
+        const w = screenToWorld(sx, sy);
+        interaction.startScreen = { x: sx, y: sy };
+        interaction.startWorld = w;
+        interaction.changed = false;
+
+        // Panning via Pan tool, middle button, or Spacebar
+        if (state.tool === 'pan' || evt.button === 1 || interaction.spacePressed) {
+          interaction.mode = 'pan';
+          interaction.startCam = { ...state.camera };
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        // Measure Tool
+        if (state.tool === 'measure') {
+          interaction.mode = 'measure';
+          const sxw = snapVal(w.x), syw = snapVal(w.y);
+          state.measureLine = { x1: sxw, y1: syw, x2: sxw, y2: syw };
+          render();
+          return;
+        }
+
+        // Building Split Handle Edit Mode
+        if (state.tool === 'walledit') {
+          const hid = hitTestDemisingHandle(w.x, w.y);
+          if (hid) {
+            interaction.mode = 'wallhandle';
+            interaction.wallHandleId = hid;
+            return;
+          }
+          // Otherwise pan smoothly when dragging empty space in wall edit mode
+          interaction.mode = 'pan';
+          interaction.startCam = { ...state.camera };
+          return;
+        }
+
+        // Select / Move / Resize Mode
+        const currentSel = state.items.find(i => i.id === state.selectedId);
+        if (currentSel) {
+          const corner = hitTestResizeHandle(w.x, w.y, currentSel);
+          if (corner) {
+            interaction.mode = 'resize';
+            interaction.resizeCorner = corner;
+            interaction.itemStart = { ...currentSel };
+            return;
+          }
+        }
+
+        const hit = hitTestItem(w.x, w.y);
+        if (hit) {
+          selectItem(hit.id);
+          if (!hit.locked) {
+            interaction.mode = 'drag';
+            interaction.itemStart = { ...hit };
+          }
+        } else {
+          selectItem(null);
+          // Dragging empty canvas pans smoothly
+          interaction.mode = 'pan';
+          interaction.startCam = { ...state.camera };
+          canvas.style.cursor = 'grabbing';
+        }
+      }
+
+      function onPointerMove(evt) {
+        const { sx, sy } = getPointerPos(evt);
+        const w = screenToWorld(sx, sy);
+
+        // Live cursor coordinates
+        document.getElementById('statCursor').textContent = `X: ${w.x.toFixed(1)}'  Y: ${w.y.toFixed(1)}'`;
+
+        if (!interaction.mode) {
+          // Hover cursor feedback
+          if (state.tool === 'pan' || interaction.spacePressed) {
+            canvas.style.cursor = 'grab';
+          } else if (state.tool === 'measure') {
+            canvas.style.cursor = 'crosshair';
+          } else if (state.tool === 'walledit') {
+            canvas.style.cursor = hitTestDemisingHandle(w.x, w.y) ? 'move' : 'default';
+          } else {
+            const sel = state.items.find(i => i.id === state.selectedId);
+            if (sel && hitTestResizeHandle(w.x, w.y, sel)) {
+              canvas.style.cursor = 'nwse-resize';
+            } else if (hitTestItem(w.x, w.y)) {
+              canvas.style.cursor = 'move';
+            } else {
+              canvas.style.cursor = 'default';
+            }
+          }
+          return;
+        }
+
+        if (evt.cancelable) evt.preventDefault();
+
+        if (interaction.mode === 'pan') {
+          const dx = (sx - interaction.startScreen.x) / state.camera.zoom;
+          const dy = (sy - interaction.startScreen.y) / state.camera.zoom;
+          state.camera.x = interaction.startCam.x - dx;
+          state.camera.y = interaction.startCam.y - dy;
+          render();
+          return;
+        }
+
+        if (interaction.mode === 'measure' && state.measureLine) {
+          state.measureLine.x2 = snapVal(w.x);
+          state.measureLine.y2 = snapVal(w.y);
+          render();
+          return;
+        }
+
+        if (interaction.mode === 'wallhandle') {
+          const b = state.building;
+          const sxw = Math.round(w.x);
+          const syw = Math.round(w.y);
+          if (interaction.wallHandleId === 'sushiMainD') {
+            b.sushiMainD = clamp(syw, 0, Math.min(65, b.shellD - 15));
+          } else if (interaction.wallHandleId === 'stepCorner') {
+            b.sushiStepX = clamp(sxw, 15, b.shellW - 5);
+            b.sushiMainD = clamp(syw, 0, Math.min(65, b.shellD - 15));
+          } else if (interaction.wallHandleId === 'sushiDockD') {
+            b.sushiDockD = clamp(syw, 0, Math.min(65, b.shellD - 15));
+          }
+          interaction.changed = true;
+          syncBuildingControls();
+          updateStats();
+          render();
+          return;
+        }
+
+        const sel = state.items.find(i => i.id === state.selectedId);
+        if (!sel) return;
+
+        if (interaction.mode === 'drag') {
+          const dx = w.x - interaction.startWorld.x;
+          const dy = w.y - interaction.startWorld.y;
+          sel.x = snapVal(interaction.itemStart.x + dx);
+          sel.y = snapVal(interaction.itemStart.y + dy);
+          interaction.changed = true;
+          syncInspector();
+          render();
+        } else if (interaction.mode === 'resize') {
+          // Compute local delta in item's rotated frame
+          const startItem = interaction.itemStart;
+          const localPtr = worldToLocal(w.x, w.y, startItem);
+          const hw = startItem.w / 2;
+          const hh = startItem.h / 2;
+
+          let minX = -hw, maxX = hw, minY = -hh, maxY = hh;
+          const minSize = sel.type === 'wall' ? 0.5 : 1.0;
+
+          if (interaction.resizeCorner.includes('e')) maxX = Math.max(minX + minSize, snapVal(localPtr.x));
+          if (interaction.resizeCorner.includes('w')) minX = Math.min(maxX - minSize, snapVal(localPtr.x));
+          if (interaction.resizeCorner.includes('s')) maxY = Math.max(minY + (sel.type === 'wall' ? 0.25 : minSize), snapVal(localPtr.y));
+          if (interaction.resizeCorner.includes('n')) minY = Math.min(maxY - (sel.type === 'wall' ? 0.25 : minSize), snapVal(localPtr.y));
+
+          const newW = Math.max(minSize, Math.round((maxX - minX) * 4) / 4);
+          const newH = Math.max(sel.type === 'wall' ? 0.25 : minSize, Math.round((maxY - minY) * 4) / 4);
+          const localCenterShiftX = (minX + maxX) / 2;
+          const localCenterShiftY = (minY + maxY) / 2;
+          const newWorldCenter = localToWorld(localCenterShiftX, localCenterShiftY, startItem);
+
+          sel.w = newW;
+          sel.h = newH;
+          sel.x = Math.round((newWorldCenter.x - newW / 2) * 4) / 4;
+          sel.y = Math.round((newWorldCenter.y - newH / 2) * 4) / 4;
+
+          interaction.changed = true;
+          syncInspector();
+          updateStats();
+          render();
+        }
+      }
+
+      function onPointerUp() {
+        if (interaction.changed) {
+          pushHistory();
+        }
+        interaction.mode = null;
+        interaction.changed = false;
+        canvas.style.cursor = 'default';
+      }
+
+      function onWheel(evt) {
+        evt.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const sx = evt.clientX - rect.left;
+        const sy = evt.clientY - rect.top;
+        const before = screenToWorld(sx, sy);
+
+        const factor = evt.deltaY < 0 ? 1.12 : 0.89;
+        state.camera.zoom = clamp(state.camera.zoom * factor, 2.5, 35);
+
+        const after = screenToWorld(sx, sy);
+        state.camera.x += (before.x - after.x);
+        state.camera.y += (before.y - after.y);
+
+        updateZoomLabel();
+        render();
+      }
+
+      canvas.addEventListener('mousedown', onPointerDown);
+      window.addEventListener('mousemove', onPointerMove);
+      window.addEventListener('mouseup', onPointerUp);
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+
+      // Touch support
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) onPointerDown(e);
+      }, { passive: false });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) onPointerMove(e);
+      }, { passive: false });
+      window.addEventListener('touchend', onPointerUp);
+
+      /* ---------------------------------------------------------------
+         7. UI CONTROLS, CATALOG, INSPECTOR & PRESETS
+      --------------------------------------------------------------- */
+      function buildCatalogUI() {
+        const wrap = document.getElementById('fixtureCatalog');
+        wrap.innerHTML = '';
+        CATALOG.forEach(group => {
+          const sec = document.createElement('div');
+          sec.className = 'space-y-1.5';
+          sec.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">${group.category}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${group.badgeColor}">${group.items.length}</span>
+            </div>
+            <div class="grid grid-cols-1 gap-1.5"></div>
+          `;
+          const grid = sec.querySelector('.grid');
+          group.items.forEach(spec => {
+            const btn = document.createElement('button');
+            btn.className = 'flex items-center justify-between px-2.5 py-2 rounded-lg border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-left transition group';
+            btn.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-sm shrink-0 border border-black/15" style="background:${spec.color}"></span>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-slate-800 truncate">${spec.label}</div>
+                  <div class="text-[10px] text-slate-500 truncate">${spec.desc}</div>
+                </div>
+              </div>
+              <span class="text-emerald-600 font-bold text-sm opacity-60 group-hover:opacity-100 pl-2">+</span>
+            `;
+            btn.addEventListener('click', () => addFixtureFromCatalog(spec));
+            grid.appendChild(btn);
+          });
+          wrap.appendChild(sec);
+        });
+      }
+
+      function addFixtureFromCatalog(spec) {
+        const b = getNormalizedBuilding();
+        // Place near viewport center clamped inside building
+        const cx = clamp(snapVal(state.camera.x - spec.w / 2), 2, Math.max(2, b.shellW - spec.w - 2));
+        const cy = clamp(snapVal(state.camera.y - spec.h / 2), 2, Math.max(2, b.shellD - spec.h - 2));
+        const item = makeItem({ ...spec, x: cx, y: cy });
+        state.items.push(item);
+        setTool('select');
+        selectItem(item.id);
+        pushHistory();
+        updateStats();
+        render();
+        showToast(`Added ${spec.label} (${spec.w}' × ${spec.h}')`);
+
+        // Close mobile drawer automatically after adding
+        if (window.innerWidth < 1024) {
+          document.getElementById('leftSidebar').classList.add('-translate-x-full');
+        }
+      }
+
+      function selectItem(id) {
+        state.selectedId = id;
+        syncInspector();
+        render();
+      }
+
+      function syncInspector() {
+        const item = state.items.find(i => i.id === state.selectedId);
+        const empty = document.getElementById('inspectorEmpty');
+        const form = document.getElementById('inspectorForm');
+        const badge = document.getElementById('inspectorTypeBadge');
+        const qb = document.getElementById('quickBar');
+
+        if (!item) {
+          empty.classList.remove('hidden');
+          form.classList.add('hidden');
+          badge.textContent = 'None';
+          qb.classList.add('hidden');
+          return;
+        }
+
+        empty.classList.add('hidden');
+        form.classList.remove('hidden');
+        badge.textContent = item.type.toUpperCase();
+        qb.classList.remove('hidden');
+        document.getElementById('quickBarTitle').textContent = item.label;
+
+        document.getElementById('propLabel').value = item.label;
+        document.getElementById('propW').value = item.w;
+        document.getElementById('propH').value = item.h;
+        document.getElementById('propX').value = item.x;
+        document.getElementById('propY').value = item.y;
+        document.getElementById('propRot').value = ((item.rot % 360) + 360) % 360;
+        document.getElementById('propRotVal').textContent = (((item.rot % 360) + 360) % 360) + '°';
+        document.getElementById('propNotes').value = item.notes || '';
+        document.getElementById('propLocked').checked = !!item.locked;
+
+        document.getElementById('propInches').textContent = `${Math.round(item.w * 12)}" × ${Math.round(item.h * 12)}"`;
+        document.getElementById('propArea').textContent = `${(item.w * item.h).toFixed(1)} sq ft`;
+
+        // Highlight active swatch
+        document.querySelectorAll('#colorSwatches button').forEach(btn => {
+          btn.classList.toggle('ring-2', btn.dataset.color === item.color);
+          btn.classList.toggle('ring-slate-900', btn.dataset.color === item.color);
+        });
+      }
+
+      function updateStats() {
+        const a = computeAreas();
+        const setText = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        };
+
+        setText('statMarketArea', `${Math.round(a.marketArea).toLocaleString()} sq ft`);
+        setText('statMarketTarget', `~${a.marketNetEst.toLocaleString()} net`);
+        setText('statSushiArea', `${Math.round(a.sushiArea).toLocaleString()} sq ft`);
+        setText('statDockArea', `${Math.round(a.dockArea).toLocaleString()} sq ft`);
+        setText('statMarketWithDock', `${a.marketPlusFullDock.toLocaleString()} sq ft`);
+        setText('statBackOfHouse', `${a.bohArea.toLocaleString()} sq ft BOH`);
+
+        // Inspector Summary Card
+        setText('sumShell', `${Math.round(a.shellArea).toLocaleString()} sq ft`);
+        setText('sumMarket', `${Math.round(a.marketArea).toLocaleString()} sq ft`);
+        setText('sumMarketNet', `~${a.marketNetEst.toLocaleString()} sq ft`);
+        setText('sumSushi', `${Math.round(a.sushiArea).toLocaleString()} sq ft`);
+        setText('sumDock', `${Math.round(a.dockArea).toLocaleString()} sq ft`);
+        setText('sumMarketShareDock', `${a.marketPlusShareDock.toLocaleString()} sq ft`);
+        setText('sumMarketFullDock', `${a.marketPlusFullDock.toLocaleString()} sq ft`);
+        setText('sumBOH', `${a.bohArea.toLocaleString()} sq ft`);
+        setText('sumSales', `${a.salesEst.toLocaleString()} sq ft`);
+        setText('lblShellSqft', `${Math.round(a.shellArea).toLocaleString()} sq ft`);
+      }
+
+      function syncBuildingControls() {
+        const b = getNormalizedBuilding();
+        const set = (id, val, lblId, suffix = "'") => {
+          document.getElementById(id).value = val;
+          if (lblId) document.getElementById(lblId).textContent = val + suffix;
+        };
+        set('rngShellW', b.shellW, 'valShellW');
+        set('rngShellD', b.shellD, 'valShellD');
+        set('rngSushiMainD', b.sushiMainD, 'valSushiMainD');
+        set('rngSushiStepX', b.sushiStepX, 'valSushiStepX');
+        set('rngSushiDockD', b.sushiDockD, 'valSushiDockD');
+        set('rngDockW', b.dockW, 'valDockW');
+        set('rngDockL', b.dockL, 'valDockL');
+        set('rngDockY', b.dockY, 'valDockY');
+        document.getElementById('chkShowDock').checked = b.showDock;
+        document.getElementById('chkShowDims').checked = b.showDims;
+        document.getElementById('chkShowGrid').checked = b.showGrid;
+        document.getElementById('chkShowSizes').checked = b.showSizes;
+      }
+
+      function setTool(toolName) {
+        state.tool = toolName;
+        if (toolName !== 'measure') state.measureLine = null;
+
+        const map = {
+          select: 'toolSelect',
+          walledit: 'toolWallEdit',
+          measure: 'toolMeasure',
+          pan: 'toolPan'
+        };
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+          btn.classList.remove('bg-emerald-500', 'text-slate-950');
+          btn.classList.add('text-slate-300');
+        });
+        const activeBtn = document.getElementById(map[toolName]);
+        if (activeBtn) {
+          activeBtn.classList.add('bg-emerald-500', 'text-slate-950');
+          activeBtn.classList.remove('text-slate-300');
+        }
+
+        const banner = document.getElementById('modeBanner');
+        const bannerText = document.getElementById('modeBannerText');
+        if (toolName === 'walledit') {
+          banner.classList.remove('hidden');
+          bannerText.textContent = 'Edit Split Mode: Drag the red diamond handles on the shared wall to reshape Market vs. Sugoi Sushi';
+        } else if (toolName === 'measure') {
+          banner.classList.remove('hidden');
+          bannerText.textContent = 'Measure Mode: Click and drag anywhere to check aisle widths & clearances';
+        } else {
+          banner.classList.add('hidden');
+        }
+        render();
+      }
+
+      // Build Color Swatches
+      const swatchWrap = document.getElementById('colorSwatches');
+      SWATCH_COLORS.forEach(col => {
+        const b = document.createElement('button');
+        b.dataset.color = col;
+        b.className = 'w-6 h-6 rounded-md border border-black/15 transition hover:scale-110';
+        b.style.backgroundColor = col;
+        b.addEventListener('click', () => {
+          const sel = state.items.find(i => i.id === state.selectedId);
+          if (!sel) return;
+          sel.color = col;
+          syncInspector();
+          render();
+          pushHistory();
+        });
+        swatchWrap.appendChild(b);
+      });
+
+      /* ---------------------------------------------------------------
+         8. EVENT BINDINGS
+      --------------------------------------------------------------- */
+      // Top Tool Buttons
+      document.getElementById('toolSelect').addEventListener('click', () => setTool('select'));
+      document.getElementById('toolWallEdit').addEventListener('click', () => {
+        setTool('walledit');
+        switchLeftTab('building');
+      });
+      document.getElementById('toolMeasure').addEventListener('click', () => setTool('measure'));
+      document.getElementById('toolPan').addEventListener('click', () => setTool('pan'));
+
+      document.getElementById('btnUndo').addEventListener('click', undo);
+      document.getElementById('btnRedo').addEventListener('click', redo);
+
+      // Snap cycle: 0.5' -> 1' -> Off
+      document.getElementById('btnSnap').addEventListener('click', (e) => {
+        if (state.snap === 0.5) state.snap = 1;
+        else if (state.snap === 1) state.snap = 0;
+        else state.snap = 0.5;
+        e.currentTarget.textContent = state.snap ? `Snap: ${state.snap}'` : 'Snap: Off';
+        showToast(state.snap ? `Grid snap set to ${state.snap} ft` : 'Grid snap turned off');
+      });
+
+      // Zoom controls
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        state.camera.zoom = clamp(state.camera.zoom * 1.2, 2.5, 35);
+        updateZoomLabel();
+        render();
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        state.camera.zoom = clamp(state.camera.zoom * 0.82, 2.5, 35);
+        updateZoomLabel();
+        render();
+      });
+      document.getElementById('btnZoomFit').addEventListener('click', fitView);
+
+      // Sidebar Tabs
+      function switchLeftTab(tab) {
+        const isFix = tab === 'fixtures';
+        document.getElementById('panelFixtures').classList.toggle('hidden', !isFix);
+        document.getElementById('panelBuilding').classList.toggle('hidden', isFix);
+        document.getElementById('tabFixtures').className = isFix
+          ? 'py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
+          : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+        document.getElementById('tabBuilding').className = !isFix
+          ? 'py-1.5 px-2 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
+          : 'py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+      }
+      document.getElementById('tabFixtures').addEventListener('click', () => switchLeftTab('fixtures'));
+      document.getElementById('tabBuilding').addEventListener('click', () => switchLeftTab('building'));
+
+      // Mobile drawer toggles
+      document.getElementById('btnToggleLeft').addEventListener('click', () => {
+        document.getElementById('leftSidebar').classList.toggle('-translate-x-full');
+        document.getElementById('rightSidebar').classList.add('translate-x-full');
+      });
+      document.getElementById('btnToggleRight').addEventListener('click', () => {
+        document.getElementById('rightSidebar').classList.toggle('translate-x-full');
+        document.getElementById('leftSidebar').classList.add('-translate-x-full');
+      });
+
+      // Building Sliders
+      function bindRange(id, prop, lblId) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          state.building[prop] = parseFloat(el.value);
+          syncBuildingControls();
+          updateStats();
+          render();
+        });
+        el.addEventListener('change', () => pushHistory());
+      }
+      bindRange('rngShellW', 'shellW', 'valShellW');
+      bindRange('rngShellD', 'shellD', 'valShellD');
+      bindRange('rngSushiMainD', 'sushiMainD', 'valSushiMainD');
+      bindRange('rngSushiStepX', 'sushiStepX', 'valSushiStepX');
+      bindRange('rngSushiDockD', 'sushiDockD', 'valSushiDockD');
+      bindRange('rngDockW', 'dockW', 'valDockW');
+      bindRange('rngDockL', 'dockL', 'valDockL');
+      bindRange('rngDockY', 'dockY', 'valDockY');
+
+      ['chkShowDock', 'chkShowDims', 'chkShowGrid', 'chkShowSizes'].forEach(id => {
+        const propMap = { chkShowDock: 'showDock', chkShowDims: 'showDims', chkShowGrid: 'showGrid', chkShowSizes: 'showSizes' };
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.building[propMap[id]] = e.target.checked;
+          updateStats();
+          render();
+          pushHistory();
+        });
+      });
+
+      // Shared Split Presets
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          const b = state.building;
+          if (p === 'sushi-corridor') {
+            b.sushiMainD = 34; b.sushiStepX = 76; b.sushiDockD = 10;
+          } else if (p === 'straight-strip') {
+            b.sushiMainD = 24; b.sushiStepX = 76; b.sushiDockD = 24;
+          } else if (p === 'deep-backroom') {
+            b.sushiMainD = 38; b.sushiStepX = 70; b.sushiDockD = 8;
+          } else if (p === 'sushi-no-corridor') {
+            b.sushiMainD = 42; b.sushiStepX = 74; b.sushiDockD = 0;
+          }
+          syncBuildingControls();
+          updateStats();
+          render();
+          pushHistory();
+          showToast('Applied shared wall preset');
+        });
+      });
+
+      // Inspector Property Inputs
+      function bindPropInput(id, prop, isNum = false) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          const sel = state.items.find(i => i.id === state.selectedId);
+          if (!sel) return;
+          if (isNum) {
+            const v = parseFloat(el.value);
+            if (!isNaN(v)) sel[prop] = v;
+          } else {
+            sel[prop] = el.value;
+          }
+          syncInspector();
+          updateStats();
+          render();
+        });
+        el.addEventListener('change', () => pushHistory());
+      }
+      bindPropInput('propLabel', 'label', false);
+      bindPropInput('propW', 'w', true);
+      bindPropInput('propH', 'h', true);
+      bindPropInput('propX', 'x', true);
+      bindPropInput('propY', 'y', true);
+      bindPropInput('propNotes', 'notes', false);
+
+      document.getElementById('propRot').addEventListener('input', (e) => {
+        const sel = state.items.find(i => i.id === state.selectedId);
+        if (!sel) return;
+        sel.rot = parseFloat(e.target.value) || 0;
+        syncInspector();
+        render();
+      });
+      document.getElementById('propRot').addEventListener('change', () => pushHistory());
+
+      document.querySelectorAll('.rot-quick').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sel = state.items.find(i => i.id === state.selectedId);
+          if (!sel) return;
+          sel.rot = parseInt(btn.dataset.rot, 10);
+          syncInspector();
+          render();
+          pushHistory();
+        });
+      });
+
+      document.getElementById('propLocked').addEventListener('change', (e) => {
+        const sel = state.items.find(i => i.id === state.selectedId);
+        if (!sel) return;
+        sel.locked = e.target.checked;
+        render();
+        pushHistory();
+      });
+
+      // Layer ordering
+      document.getElementById('btnSendBack').addEventListener('click', () => {
+        const idx = state.items.findIndex(i => i.id === state.selectedId);
+        if (idx > 0) {
+          const [it] = state.items.splice(idx, 1);
+          state.items.unshift(it);
+          render();
+          pushHistory();
+        }
+      });
+      document.getElementById('btnBringFront').addEventListener('click', () => {
+        const idx = state.items.findIndex(i => i.id === state.selectedId);
+        if (idx >= 0 && idx < state.items.length - 1) {
+          const [it] = state.items.splice(idx, 1);
+          state.items.push(it);
+          render();
+          pushHistory();
+        }
+      });
+
+      // Selection Actions: Rotate, Duplicate, Delete
+      function rotateSelected() {
+        const sel = state.items.find(i => i.id === state.selectedId);
+        if (!sel || sel.locked) return;
+        sel.rot = ((sel.rot || 0) + 90) % 360;
+        syncInspector();
+        render();
+        pushHistory();
+      }
+
+      function duplicateSelected() {
+        const sel = state.items.find(i => i.id === state.selectedId);
+        if (!sel) return;
+        const copy = makeItem({ ...sel, x: sel.x + 2, y: sel.y + 2, locked: false });
+        state.items.push(copy);
+        selectItem(copy.id);
+        updateStats();
+        render();
+        pushHistory();
+        showToast(`Duplicated ${sel.label}`);
+      }
+
+      function deleteSelected() {
+        const idx = state.items.findIndex(i => i.id === state.selectedId);
+        if (idx === -1) return;
+        const removed = state.items[idx];
+        state.items.splice(idx, 1);
+        selectItem(null);
+        updateStats();
+        render();
+        pushHistory();
+        showToast(`Deleted ${removed.label}`);
+      }
+
+      document.getElementById('qbRotate').addEventListener('click', rotateSelected);
+      document.getElementById('qbDuplicate').addEventListener('click', duplicateSelected);
+      document.getElementById('qbDelete').addEventListener('click', deleteSelected);
+      document.getElementById('btnInspDuplicate').addEventListener('click', duplicateSelected);
+      document.getElementById('btnInspDelete').addEventListener('click', deleteSelected);
+
+      /* ---------------------------------------------------------------
+         9. MODALS (CONFIRMATION, JSON SAVE/LOAD, PNG EXPORT)
+      --------------------------------------------------------------- */
+      let confirmCallback = null;
+      function openConfirm(title, msg, onOk) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = msg;
+        confirmCallback = onOk;
+        document.getElementById('modalConfirm').classList.remove('hidden');
+      }
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        document.getElementById('modalConfirm').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('btnConfirmOK').addEventListener('click', () => {
+        document.getElementById('modalConfirm').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+        confirmCallback = null;
+      });
+
+      document.getElementById('btnClearFixtures').addEventListener('click', () => {
+        openConfirm(
+          'Clear All Fixtures?',
+          'This removes all shelving, tables, coolers, walls, and zones while keeping your Building G shell, Sugoi Sushi split, and loading dock.',
+          () => {
+            state.items = [];
+            selectItem(null);
+            updateStats();
+            render();
+            pushHistory();
+            showToast('Cleared all fixtures');
+          }
+        );
+      });
+
+      document.getElementById('btnResetStarter').addEventListener('click', () => {
+        openConfirm(
+          'Reset to Starter Layout?',
+          'This restores the default Building G dimensions, NW Courtyard customer door, SE Loading Dock staff door, North-corner Sushi split, and starter fixtures.',
+          () => {
+            state.building = createDefaultBuilding();
+            state.items = createStarterItems();
+            selectItem(null);
+            syncBuildingControls();
+            updateStats();
+            fitView();
+            pushHistory();
+            showToast('Restored starter layout');
+          }
+        );
+      });
+
+      // JSON Save/Load Modal
+      const modalJSON = document.getElementById('modalJSON');
+      const txtJSON = document.getElementById('txtJSON');
+
+      document.getElementById('btnSaveLoad').addEventListener('click', () => {
+        txtJSON.value = JSON.stringify({ building: state.building, items: state.items }, null, 2);
+        modalJSON.classList.remove('hidden');
+      });
+      document.getElementById('btnCloseJSON').addEventListener('click', () => {
+        modalJSON.classList.add('hidden');
+      });
+      document.getElementById('btnCopyJSON').addEventListener('click', () => {
+        txtJSON.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied floor plan JSON to clipboard');
+        } catch (_) {
+          showToast('Select the text and press Ctrl+C to copy');
+        }
+      });
+      document.getElementById('btnDownloadJSON').addEventListener('click', () => {
+        const blob = new Blob([txtJSON.value], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'cox-farms-dallas-layout.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Downloaded JSON file');
+      });
+      document.getElementById('btnLoadJSON').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(txtJSON.value);
+          if (!parsed.building || !Array.isArray(parsed.items)) {
+            throw new Error('Missing building or items array');
+          }
+          applySnapshot(JSON.stringify(parsed));
+          pushHistory();
+          modalJSON.classList.add('hidden');
+          fitView();
+          showToast('Loaded layout from JSON');
+        } catch (err) {
+          showToast('Invalid JSON format — please check your input');
+        }
+      });
+
+      // PNG Export
+      document.getElementById('btnExportPNG').addEventListener('click', () => {
+        const prevSel = state.selectedId;
+        state.selectedId = null;
+        render();
+        try {
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = 'cox-farms-dallas-floorplan.png';
+          a.click();
+          showToast('Exported floor plan PNG');
+        } catch (err) {
+          showToast('Could not export PNG');
+        } finally {
+          state.selectedId = prevSel;
+          render();
+        }
+      });
+
+      /* ---------------------------------------------------------------
+         10. KEYBOARD SHORTCUTS & TOAST
+      --------------------------------------------------------------- */
+      window.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (e.code === 'Space') {
+          interaction.spacePressed = true;
+          canvas.style.cursor = 'grab';
+          e.preventDefault();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redo(); else undo();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redo();
+          return;
+        }
+        const k = e.key.toLowerCase();
+        if (k === 'r') rotateSelected();
+        else if (k === 'd') { e.preventDefault(); duplicateSelected(); }
+        else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); }
+        else if (k === 'v') setTool('select');
+        else if (k === 'b') { setTool('walledit'); switchLeftTab('building'); }
+        else if (k === 'm') setTool('measure');
+        else if (k === 'escape') { selectItem(null); setTool('select'); }
+        else if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+          const sel = state.items.find(i => i.id === state.selectedId);
+          if (sel && !sel.locked) {
+            e.preventDefault();
+            const step = e.shiftKey ? 2 : (state.snap || 0.5);
+            if (k === 'arrowup') sel.y -= step;
+            if (k === 'arrowdown') sel.y += step;
+            if (k === 'arrowleft') sel.x -= step;
+            if (k === 'arrowright') sel.x += step;
+            syncInspector();
+            render();
+            pushHistory();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          interaction.spacePressed = false;
+          canvas.style.cursor = 'default';
+        }
+      });
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+        }, 2400);
+      }
+
+      /* ---------------------------------------------------------------
+         11. INITIALIZATION
+      --------------------------------------------------------------- */
+      window.addEventListener('resize', resizeCanvas);
+
+      window.onload = function () {
+        buildCatalogUI();
+        loadFromLocalStorage();
+        syncBuildingControls();
+        updateStats();
+        resizeCanvas();
+        fitView();
+        pushHistory();
+      };
+    })();
+  </script>
+</body>
+</html>

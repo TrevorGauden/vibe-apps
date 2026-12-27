@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Supermarket Floor Layout Designer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0c1220',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0c1220;
+      color: #f1f5f9;
+      user-select: none;
+    }
+
+    /* Custom thin scrollbars for sidebars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    #viewport-container {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #1e293b 0%, #0f172a 100%);
+    }
+
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Floating 2D projected labels over 3D scene */
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .fixture-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: opacity 0.15s ease;
+    }
+    .fixture-label .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .fixture-label.selected {
+      border-color: #38bdf8;
+      background: rgba(14, 116, 144, 0.9);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5), 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    /* Range input styling */
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: slideUpFade 0.2s ease-out;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-slate-925 text-slate-100">
+
+  <!-- ==================== TOP HEADER TOOLBAR ==================== -->
+  <header class="h-12 shrink-0 bg-slate-900 border-b border-slate-700/70 px-3 flex items-center justify-between gap-2 z-20 overflow-x-auto">
+    <!-- Brand -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v6H3V3zm0 10h8v8H3v-8zm10 0h8v8h-8v-8z"/>
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <h1 class="text-xs font-bold tracking-wide text-white">MarketCAD <span class="text-sky-400 font-semibold">3D</span></h1>
+        <p class="text-[10px] text-slate-400 hidden sm:block">Supermarket Floor Layout Designer</p>
+      </div>
+    </div>
+
+    <!-- Camera Presets -->
+    <div class="flex items-center gap-1 bg-slate-850 p-1 rounded-lg border border-slate-700/60 shrink-0">
+      <button onclick="setCameraPreset('perspective')" class="px-2 py-1 text-[11px] font-medium rounded-md hover:bg-slate-700 text-slate-200 transition" title="3D Perspective View">3D</button>
+      <button onclick="setCameraPreset('top')" class="px-2 py-1 text-[11px] font-medium rounded-md hover:bg-slate-700 text-slate-200 transition" title="Top-Down 2D Plan View">Top 2D</button>
+      <button onclick="setCameraPreset('iso')" class="px-2 py-1 text-[11px] font-medium rounded-md hover:bg-slate-700 text-slate-200 transition" title="Isometric View">Iso</button>
+      <button onclick="setCameraPreset('reset')" class="px-2 py-1 text-[11px] font-medium rounded-md hover:bg-slate-700 text-sky-400 transition" title="Reset Camera">Reset</button>
+    </div>
+
+    <!-- Snap / Walls / Labels / Undo-Redo -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1 bg-slate-850 px-2 py-1 rounded-lg border border-slate-700/60">
+        <span class="text-[10px] text-slate-400 font-medium">Snap:</span>
+        <select id="snap-select" onchange="setGridSnap(this.value)" class="bg-transparent text-[11px] font-semibold text-sky-300 outline-none cursor-pointer">
+          <option value="0.5" class="bg-slate-900" selected>0.5m</option>
+          <option value="1" class="bg-slate-900">1.0m</option>
+          <option value="0" class="bg-slate-900">Off</option>
+        </select>
+      </div>
+
+      <button id="btn-toggle-labels" onclick="toggleLabels()" class="px-2 py-1 text-[11px] font-medium rounded-lg border border-sky-500/50 bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 transition flex items-center gap-1" title="Toggle Floating 3D Labels">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
+        <span class="hidden md:inline">Labels</span>
+      </button>
+
+      <button id="btn-toggle-walls" onclick="toggleWalls()" class="px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-700/70 bg-slate-850 text-slate-300 hover:bg-slate-700 transition flex items-center gap-1" title="Toggle Low Cutaway Walls">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16M4 12h16M4 19h16"/></svg>
+        <span class="hidden md:inline">Walls</span>
+      </button>
+
+      <div class="flex items-center gap-0.5 ml-1">
+        <button id="btn-undo" onclick="undo()" class="p-1.5 rounded-lg border border-slate-700/70 bg-slate-850 text-slate-300 hover:bg-slate-700 disabled:opacity-35 transition" title="Undo (Ctrl+Z)" disabled>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 010 10H9m-6-10l4-4m-4 4l4 4"/></svg>
+        </button>
+        <button id="btn-redo" onclick="redo()" class="p-1.5 rounded-lg border border-slate-700/70 bg-slate-850 text-slate-300 hover:bg-slate-700 disabled:opacity-35 transition" title="Redo (Ctrl+Y)" disabled>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 000 10h4m6-10l-4-4m4 4l-4 4"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Layout Actions -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="loadSampleStore(true)" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white transition shadow-sm">
+        Sample Store
+      </button>
+      <button onclick="promptClearAll()" class="px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-700 bg-slate-850 hover:bg-rose-600/20 hover:border-rose-500/50 hover:text-rose-300 text-slate-300 transition">
+        Clear
+      </button>
+      <button onclick="exportLayoutJSON()" class="px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-700 bg-slate-850 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1" title="Export JSON">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+        <span class="hidden lg:inline">Export</span>
+      </button>
+      <label class="px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-700 bg-slate-850 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1 cursor-pointer" title="Import JSON">
+        <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+        <span class="hidden lg:inline">Import</span>
+        <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="importLayoutJSON(event)" />
+      </label>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+
+    <!-- LEFT SIDEBAR: FIXTURE & DISPLAY CATALOG -->
+    <aside class="w-60 lg:w-64 shrink-0 bg-slate-900 border-r border-slate-700/70 flex flex-col min-h-0 z-10">
+      <div class="px-3 py-2.5 border-b border-slate-700/60 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Fixture Catalog</h2>
+        <span class="text-[10px] text-slate-500">Click to add</span>
+      </div>
+
+      <div id="catalog-list" class="flex-1 overflow-y-auto p-2 space-y-3">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Floor Dimensions Settings -->
+      <div class="p-3 border-t border-slate-700/60 bg-slate-850/70">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Floor Size (m)</span>
+          <button onclick="applyFloorDimensions()" class="text-[10px] font-semibold text-sky-400 hover:text-sky-300">Apply</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Width (X)</label>
+            <input id="floor-width-input" type="number" min="15" max="80" step="2" value="40" class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Depth (Z)</label>
+            <input id="floor-depth-input" type="number" min="15" max="60" step="2" value="30" class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white outline-none focus:border-sky-500" />
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D VIEWPORT -->
+    <main id="viewport-container">
+      <canvas id="three-canvas"></canvas>
+      <div id="labels-layer"></div>
+
+      <!-- Subtle Corner Hints -->
+      <div class="absolute top-3 left-3 pointer-events-none bg-slate-900/75 border border-slate-700/50 backdrop-blur px-2.5 py-1.5 rounded-lg text-[10px] text-slate-300 space-y-0.5 hidden sm:block">
+        <div><span class="text-sky-400 font-semibold">Click</span> fixture to select &amp; inspect</div>
+        <div><span class="text-sky-400 font-semibold">Drag</span> selected fixture on floor</div>
+        <div><span class="text-sky-400 font-semibold">Orbit:</span> Drag empty space · Zoom: Scroll · Pan: Right-drag</div>
+      </div>
+
+      <!-- Floating Selection Action Toolbar -->
+      <div id="selection-toolbar" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-slate-600/70 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-2xl flex items-center gap-2 z-10">
+        <span id="toolbar-selected-name" class="text-xs font-semibold text-sky-300 pr-2 border-r border-slate-700 max-w-[140px] truncate">Fixture</span>
+        <button onclick="rotateSelected(90)" class="px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 flex items-center gap-1 transition" title="Rotate 90° (R)">
+          <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 15a8 8 0 0013.8-4M18.4 9A8 8 0 004.6 13"/></svg>
+          90°
+        </button>
+        <button onclick="duplicateSelected()" class="px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 flex items-center gap-1 transition" title="Duplicate (Ctrl+D)">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          Dup
+        </button>
+        <button onclick="deleteSelected()" class="px-2 py-1 text-[11px] font-medium rounded-lg bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 flex items-center gap-1 transition" title="Delete (Del)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          Del
+        </button>
+        <button onclick="deselectFixture()" class="p-1 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition" title="Close (Esc)">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Toast Message -->
+      <div id="toast" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-slate-800/95 border border-sky-500/50 text-white text-xs font-medium px-3.5 py-2 rounded-lg shadow-xl z-30 toast-anim"></div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: INSPECTOR & PRODUCT GROUP ASSIGNMENT -->
+    <aside class="w-72 lg:w-80 shrink-0 bg-slate-900 border-l border-slate-700/70 flex flex-col min-h-0 z-10">
+      <div class="px-3 py-2.5 border-b border-slate-700/60 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300" id="inspector-title">Inspector</h2>
+        <span id="inspector-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">No Selection</span>
+      </div>
+
+      <div id="inspector-content" class="flex-1 overflow-y-auto p-3 space-y-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== BOTTOM STORE SUMMARY FOOTER ==================== -->
+  <footer class="h-11 shrink-0 bg-slate-900 border-t border-slate-700/70 px-3 flex items-center justify-between gap-4 z-20">
+    <div class="flex items-center gap-4 text-[11px] shrink-0">
+      <div class="flex items-center gap-1.5">
+        <span class="text-slate-400">Fixtures:</span>
+        <span id="stat-fixtures" class="font-bold text-white">0</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="text-slate-400">Footprint:</span>
+        <span id="stat-footprint" class="font-bold text-sky-400">0 m² (0%)</span>
+      </div>
+      <div class="hidden sm:flex items-center gap-1.5">
+        <span class="text-slate-400">Shelves:</span>
+        <span id="stat-shelves" class="font-bold text-emerald-400">0</span>
+      </div>
+    </div>
+
+    <!-- Product Group Allocation Stacked Bar -->
+    <div class="flex-1 flex items-center gap-2 min-w-0 max-w-2xl">
+      <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 hidden md:inline">Mix:</span>
+      <div id="stat-mix-bar" class="flex-1 h-3 rounded-full bg-slate-800 overflow-hidden flex border border-slate-700/60">
+        <!-- Color segments injected by JS -->
+      </div>
+    </div>
+
+    <div id="stat-floor-badge" class="text-[10px] font-medium text-slate-400 shrink-0 hidden sm:block">
+      40m × 30m
+    </div>
+  </footer>
+
+  <!-- Custom Confirm Modal (No native confirm/alert) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-sm w-full p-4 space-y-3">
+      <h3 id="confirm-title" class="text-sm font-bold text-white">Confirm Action</h3>
+      <p id="confirm-message" class="text-xs text-slate-300 leading-relaxed">Are you sure?</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Cancel</button>
+        <button id="confirm-ok-btn" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-500 text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /*************************************************************************
+     * 1. DATA DEFINITIONS: PRODUCT GROUPS & FIXTURE CATALOG
+     *************************************************************************/
+    const DEFAULT_PRODUCT_GROUPS = [
+      { id: 'produce',    name: 'Produce',               color: '#22c55e' },
+      { id: 'dairy',      name: 'Dairy & Eggs',          color: '#38bdf8' },
+      { id: 'meat',       name: 'Meat & Seafood',        color: '#dc2626' },
+      { id: 'frozen',     name: 'Frozen Foods',          color: '#06b6d4' },
+      { id: 'bakery',     name: 'Bakery',                color: '#f59e0b' },
+      { id: 'beverages',  name: 'Beverages',             color: '#6366f1' },
+      { id: 'snacks',     name: 'Snacks & Candy',        color: '#f97316' },
+      { id: 'grocery',    name: 'Dry Grocery / Pantry',  color: '#c2a878' },
+      { id: 'household',  name: 'Household & Cleaning',  color: '#14b8a6' },
+      { id: 'health',     name: 'Health & Beauty',       color: '#ec4899' },
+      { id: 'promo',      name: 'Promotional / Seasonal',color: '#eab308' },
+      { id: 'unassigned', name: 'Unassigned',            color: '#94a3b8' },
+    ];
+
+    let productGroups = JSON.parse(JSON.stringify(DEFAULT_PRODUCT_GROUPS));
+
+    const FIXTURE_CATALOG = [
+      // Dry Goods
+      { type: 'gondola',        category: 'Dry Goods',       name: 'Double-Sided Gondola',   w: 4.0, d: 1.2, h: 1.9, defaultGroup: 'grocery',    badge: '4 tiers × 2' },
+      { type: 'wall_shelf',     category: 'Dry Goods',       name: 'Wall Shelving Unit',     w: 3.5, d: 0.7, h: 2.1, defaultGroup: 'grocery',    badge: '4 tiers' },
+      { type: 'endcap',         category: 'Dry Goods',       name: 'Endcap Display',         w: 1.2, d: 0.7, h: 1.7, defaultGroup: 'promo',      badge: '3 tiers' },
+      { type: 'island_bin',     category: 'Dry Goods',       name: 'Promo Island / Bin',     w: 1.6, d: 1.6, h: 0.9, defaultGroup: 'promo',      badge: 'Island' },
+      { type: 'bakery_rack',    category: 'Dry Goods',       name: 'Bakery / Bread Rack',    w: 2.2, d: 0.8, h: 1.8, defaultGroup: 'bakery',     badge: '4 tiers' },
+      // Refrigerated
+      { type: 'open_chiller',   category: 'Refrigerated',    name: 'Open Multi-deck Chiller',w: 3.6, d: 1.0, h: 2.1, defaultGroup: 'dairy',      badge: '4 tiers' },
+      { type: 'glass_cooler',   category: 'Refrigerated',    name: 'Glass-Door Cooler',      w: 3.2, d: 0.9, h: 2.1, defaultGroup: 'beverages',  badge: '4 tiers' },
+      { type: 'deli_counter',   category: 'Refrigerated',    name: 'Deli / Service Counter', w: 3.5, d: 1.2, h: 1.25,defaultGroup: 'meat',       badge: 'Counter' },
+      // Frozen
+      { type: 'upright_freezer',category: 'Frozen',          name: 'Upright Glass Freezer',  w: 3.2, d: 0.95,h: 2.1, defaultGroup: 'frozen',     badge: '4 tiers' },
+      { type: 'chest_freezer',  category: 'Frozen',          name: 'Chest Freezer Island',   w: 3.6, d: 1.8, h: 0.9, defaultGroup: 'frozen',     badge: '2 wells' },
+      // Produce & Fresh
+      { type: 'produce_table',  category: 'Produce & Fresh', name: 'Slanted Produce Table',  w: 2.8, d: 1.6, h: 1.0, defaultGroup: 'produce',    badge: '2 sides' },
+      { type: 'tiered_produce', category: 'Produce & Fresh', name: 'Tiered Produce Stand',   w: 3.0, d: 1.1, h: 1.7, defaultGroup: 'produce',    badge: '3 tiers' },
+      { type: 'floral_display', category: 'Produce & Fresh', name: 'Floral Display',         w: 2.0, d: 1.1, h: 1.3, defaultGroup: 'produce',    badge: '2 tiers' },
+      // Store Operations
+      { type: 'checkout_lane',  category: 'Operations',      name: 'Checkout Lane',          w: 3.6, d: 1.2, h: 1.05,defaultGroup: 'unassigned', badge: 'Belt+Reg' },
+      { type: 'self_checkout',  category: 'Operations',      name: 'Self-Checkout Kiosk',    w: 1.2, d: 1.1, h: 1.45,defaultGroup: 'unassigned', badge: 'Kiosk' },
+      { type: 'cart_corral',    category: 'Operations',      name: 'Shopping Cart Corral',   w: 3.2, d: 1.4, h: 1.0, defaultGroup: 'unassigned', badge: 'Carts' },
+    ];
+
+    function getFixtureDef(type) {
+      return FIXTURE_CATALOG.find(f => f.type === type) || FIXTURE_CATALOG[0];
+    }
+
+    function getGroup(id) {
+      return productGroups.find(g => g.id === id) || productGroups.find(g => g.id === 'unassigned') || { id: 'unassigned', name: 'Unassigned', color: '#94a3b8' };
+    }
+
+    /*************************************************************************
+     * 2. APPLICATION STATE & THREE.JS GLOBALS
+     *************************************************************************/
+    let storeWidth = 40;
+    let storeDepth = 30;
+    let gridSnap = 0.5;
+    let showLabels = true;
+    let showWalls = true;
+
+    let fixtures = []; // Array of THREE.Group
+    let selectedFixture = null;
+    let nextFixtureUid = 1;
+
+    // Undo / Redo history stack
+    const historyStack = [];
+    let historyIndex = -1;
+    const MAX_HISTORY = 40;
+
+    // Three.js core objects
+    let scene, camera, renderer, controls;
+    let floorGroup, wallsGroup, selectionHelper;
+    let raycaster = new THREE.Raycaster();
+    let pointer = new THREE.Vector2();
+    let floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    // Drag state
+    let isDraggingFixture = false;
+    let dragOffset = new THREE.Vector3();
+    let dragStartPos = null;
+    let pointerDownScreen = { x: 0, y: 0 };
+
+    // Label DOM elements cache
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelElements = new Map(); // uid -> DOM element
+
+    /*************************************************************************
+     * 3. INITIALIZE THREE.JS SCENE
+     *************************************************************************/
+    function initScene() {
+      const container = document.getElementById('viewport-container');
+      const canvas = document.getElementById('three-canvas');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+      scene.fog = new THREE.FogExp2(0x0f172a, 0.0085);
+
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.5, 250);
+      camera.position.set(24, 24, 30);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      // OrbitControls
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI / 2 - 0.04;
+      controls.minDistance = 5;
+      controls.maxDistance = 95;
+      controls.target.set(0, 0, 0);
+
+      // Lighting (clean modern retail lighting)
+      const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.72);
+      hemiLight.position.set(0, 40, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(22, 36, 20);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 5;
+      dirLight.shadow.camera.far = 110;
+      const d = 34;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.25);
+      fillLight.position.set(-25, 20, -18);
+      scene.add(fillLight);
+
+      // Build store floor & perimeter walls
+      floorGroup = new THREE.Group();
+      wallsGroup = new THREE.Group();
+      scene.add(floorGroup);
+      scene.add(wallsGroup);
+      buildStoreEnvironment();
+
+      // Selection bounding box helper
+      selectionHelper = new THREE.BoxHelper(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)), 0x38bdf8);
+      selectionHelper.visible = false;
+      selectionHelper.material.depthTest = false;
+      selectionHelper.material.transparent = true;
+      selectionHelper.material.opacity = 0.95;
+      scene.add(selectionHelper);
+
+      // Pointer & keyboard events
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('resize', onWindowResize);
+      window.addEventListener('keydown', onKeyDown);
+    }
+
+    function createTileTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      // Subtle light-gray ceramic retail tile
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, 0, 128, 128);
+      ctx.strokeRect(128, 0, 128, 128);
+      ctx.strokeRect(0, 128, 128, 128);
+      ctx.strokeRect(128, 128, 128, 128);
+
+      // Tiny subtle speckling
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(4, 4, 120, 120);
+      ctx.fillRect(132, 132, 120, 120);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(storeWidth / 2, storeDepth / 2);
+      texture.encoding = THREE.sRGBEncoding;
+      return texture;
+    }
+
+    function createZoneTextTexture(text, bgColor, textColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = textColor;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 252, 60);
+      ctx.fillStyle = textColor;
+      ctx.font = 'bold 28px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 34);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function buildStoreEnvironment() {
+      // Clear previous
+      while (floorGroup.children.length) floorGroup.remove(floorGroup.children[0]);
+      while (wallsGroup.children.length) wallsGroup.remove(wallsGroup.children[0]);
+
+      // Base floor slab
+      const tileTex = createTileTexture();
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: tileTex,
+        roughness: 0.72,
+        metalness: 0.05
+      });
+      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(storeWidth, 0.3, storeDepth), floorMat);
+      floorMesh.position.y = -0.15;
+      floorMesh.receiveShadow = true;
+      floorGroup.add(floorMesh);
+
+      // Subtle architectural grid helper
+      const gridDivisions = Math.max(storeWidth, storeDepth);
+      const grid = new THREE.GridHelper(gridDivisions, gridDivisions, 0x64748b, 0x94a3b8);
+      grid.position.y = 0.008;
+      grid.material.opacity = 0.22;
+      grid.material.transparent = true;
+      // Clip grid visually by scaling to floor dimensions
+      grid.scale.set(storeWidth / gridDivisions, 1, storeDepth / gridDivisions);
+      floorGroup.add(grid);
+
+      // Entrance / Exit zone floor markers (Front = +Z)
+      const entGeo = new THREE.PlaneGeometry(5.5, 1.4);
+      const entMat = new THREE.MeshBasicMaterial({ map: createZoneTextTexture('ENTRANCE', 'rgba(16,185,129,0.22)', '#065f46'), transparent: true });
+      const entMesh = new THREE.Mesh(entGeo, entMat);
+      entMesh.rotation.x = -Math.PI / 2;
+      entMesh.position.set(storeWidth * 0.25, 0.02, storeDepth / 2 - 1.1);
+      floorGroup.add(entMesh);
+
+      const exitMat = new THREE.MeshBasicMaterial({ map: createZoneTextTexture('EXIT', 'rgba(239,68,68,0.18)', '#991b1b'), transparent: true });
+      const exitMesh = new THREE.Mesh(entGeo, exitMat);
+      exitMesh.rotation.x = -Math.PI / 2;
+      exitMesh.position.set(-storeWidth * 0.25, 0.02, storeDepth / 2 - 1.1);
+      floorGroup.add(exitMesh);
+
+      // Perimeter cutaway walls
+      const wallHeight = 2.6;
+      const wallThick = 0.35;
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9, metalness: 0.02 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+
+      // Back wall (-Z) full low-cutaway
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(storeWidth + wallThick * 2, wallHeight, wallThick), wallMat);
+      backWall.position.set(0, wallHeight / 2, -storeDepth / 2 - wallThick / 2);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      wallsGroup.add(backWall);
+
+      const backTrim = new THREE.Mesh(new THREE.BoxGeometry(storeWidth + wallThick * 2, 0.14, wallThick + 0.04), trimMat);
+      backTrim.position.set(0, wallHeight + 0.07, -storeDepth / 2 - wallThick / 2);
+      wallsGroup.add(backTrim);
+
+      // Left wall (-X) low cutaway
+      const sideH = 1.6;
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, sideH, storeDepth), wallMat);
+      leftWall.position.set(-storeWidth / 2 - wallThick / 2, sideH / 2, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      wallsGroup.add(leftWall);
+
+      // Right wall (+X) low cutaway
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, sideH, storeDepth), wallMat);
+      rightWall.position.set(storeWidth / 2 + wallThick / 2, sideH / 2, 0);
+      rightWall.castShadow = true;
+      rightWall.receiveShadow = true;
+      wallsGroup.add(rightWall);
+
+      wallsGroup.visible = showWalls;
+
+      document.getElementById('stat-floor-badge').textContent = `${storeWidth}m × ${storeDepth}m`;
+      document.getElementById('floor-width-input').value = storeWidth;
+      document.getElementById('floor-depth-input').value = storeDepth;
+    }
+
+    /*************************************************************************
+     * 4. PROCEDURAL 3D FIXTURE BUILDERS (WITH PER-SHELF PRODUCT GROUPS)
+     *************************************************************************/
+    function makeProductStock(width, height, depth, colorHex, countHint = 4) {
+      const group = new THREE.Group();
+      const baseColor = new THREE.Color(colorHex);
+      const count = Math.max(2, Math.min(8, Math.round(width * 2.2)));
+      const gap = 0.04;
+      const itemW = (width - gap * (count + 1)) / count;
+
+      for (let i = 0; i < count; i++) {
+        // Subtle shade variation per block for realism
+        const c = baseColor.clone();
+        const shift = ((i % 3) - 1) * 0.045;
+        c.offsetHSL(0, 0, shift);
+        const h = height * (0.78 + ((i * 37) % 10) * 0.022);
+        const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: 0.05 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(itemW, h, depth), mat);
+        box.position.x = -width / 2 + gap + itemW / 2 + i * (itemW + gap);
+        box.position.y = h / 2;
+        box.castShadow = true;
+        box.receiveShadow = true;
+        group.add(box);
+      }
+      return group;
+    }
+
+    function addAssignableShelf(parentGroup, shelvesArray, config) {
+      // config: { id, label, side, x, y, z, w, h, d, rotX, groupId }
+      const stockHolder = new THREE.Group();
+      stockHolder.position.set(config.x || 0, config.y || 0, config.z || 0);
+      if (config.rotX) stockHolder.rotation.x = config.rotX;
+      parentGroup.add(stockHolder);
+
+      const shelfRecord = {
+        id: config.id,
+        label: config.label,
+        side: config.side || null,
+        productGroupId: config.groupId || 'unassigned',
+        w: config.w,
+        h: config.h,
+        d: config.d,
+        holder: stockHolder
+      };
+      shelvesArray.push(shelfRecord);
+      refreshShelfVisual(shelfRecord);
+    }
+
+    function refreshShelfVisual(shelfRecord) {
+      const holder = shelfRecord.holder;
+      while (holder.children.length) holder.remove(holder.children[0]);
+      const g = getGroup(shelfRecord.productGroupId);
+      const stock = makeProductStock(shelfRecord.w, shelfRecord.h, shelfRecord.d, g.color);
+      holder.add(stock);
+    }
+
+    function createFixtureMesh(type, options = {}) {
+      const def = getFixtureDef(type);
+      const w = options.w || def.w;
+      const d = options.d || def.d;
+      const h = options.h || def.h;
+      const defaultGroup = options.defaultGroup || def.defaultGroup;
+
+      const root = new THREE.Group();
+      const shelves = [];
+
+      // Shared materials
+      const metalDark = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.35 });
+      const metalLight = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.15 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x92623a, roughness: 0.75 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.2 });
+      const coldBackMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.4 });
+      const iceBackMat = new THREE.MeshStandardMaterial({ color: 0xcffafe, roughness: 0.35 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), metalDark);
+      base.position.y = 0.06;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      root.add(base);
+
+      if (type === 'gondola') {
+        // Central pegboard spine
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), metalLight);
+        spine.position.y = h / 2;
+        spine.castShadow = true;
+        spine.receiveShadow = true;
+        root.add(spine);
+
+        // Top cap
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, d * 0.4), metalDark);
+        cap.position.y = h + 0.03;
+        root.add(cap);
+
+        const tiers = 4;
+        const shelfD = (d - 0.12) / 2;
+        for (const side of ['A', 'B']) {
+          const dir = side === 'A' ? 1 : -1;
+          for (let t = 0; t < tiers; t++) {
+            const sy = 0.18 + t * ((h - 0.42) / (tiers - 1));
+            const shelfBoard = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.035, shelfD), metalLight);
+            shelfBoard.position.set(0, sy, dir * (0.04 + shelfD / 2));
+            shelfBoard.castShadow = true;
+            shelfBoard.receiveShadow = true;
+            root.add(shelfBoard);
+
+            addAssignableShelf(root, shelves, {
+              id: `${side}-${t + 1}`,
+              label: `Side ${side} · Shelf ${t + 1}${t === 0 ? ' (Bottom)' : t === tiers - 1 ? ' (Top)' : ''}`,
+              side,
+              x: 0, y: sy + 0.02, z: dir * (0.04 + shelfD / 2),
+              w: w - 0.18, h: 0.28, d: shelfD - 0.08,
+              groupId: defaultGroup
+            });
+          }
+        }
+      }
+      else if (type === 'wall_shelf' || type === 'bakery_rack') {
+        const backMat = type === 'bakery_rack' ? woodMat : metalLight;
+        const shelfMat = type === 'bakery_rack' ? woodMat : metalLight;
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), backMat);
+        spine.position.set(0, h / 2, -d / 2 + 0.04);
+        spine.castShadow = true;
+        spine.receiveShadow = true;
+        root.add(spine);
+
+        const tiers = 4;
+        for (let t = 0; t < tiers; t++) {
+          const sy = 0.22 + t * ((h - 0.48) / (tiers - 1));
+          const rotX = type === 'bakery_rack' ? 0.18 : 0;
+          const shelfBoard = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.04, d - 0.1), shelfMat);
+          shelfBoard.position.set(0, sy, 0.04);
+          shelfBoard.rotation.x = rotX;
+          shelfBoard.castShadow = true;
+          shelfBoard.receiveShadow = true;
+          root.add(shelfBoard);
+
+          addAssignableShelf(root, shelves, {
+            id: `S-${t + 1}`,
+            label: `Shelf ${t + 1}${t === 0 ? ' (Bottom)' : t === tiers - 1 ? ' (Top)' : ''}`,
+            x: 0, y: sy + 0.025, z: 0.04,
+            w: w - 0.18, h: 0.26, d: d - 0.18,
+            rotX,
+            groupId: defaultGroup
+          });
+        }
+      }
+      else if (type === 'endcap') {
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), metalDark);
+        spine.position.set(0, h / 2, -d / 2 + 0.04);
+        spine.castShadow = true;
+        root.add(spine);
+
+        const tiers = 3;
+        for (let t = 0; t < tiers; t++) {
+          const sy = 0.26 + t * 0.48;
+          const board = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.04, d - 0.08), metalLight);
+          board.position.set(0, sy, 0.04);
+          root.add(board);
+
+          addAssignableShelf(root, shelves, {
+            id: `E-${t + 1}`,
+            label: `Tier ${t + 1}${t === 0 ? ' (Bottom)' : t === 2 ? ' (Top)' : ''}`,
+            x: 0, y: sy + 0.02, z: 0.04,
+            w: w - 0.14, h: 0.30, d: d - 0.16,
+            groupId: defaultGroup
+          });
+        }
+      }
+      else if (type === 'island_bin') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.65, d), woodMat);
+        body.position.y = h * 0.325;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        root.add(body);
+
+        addAssignableShelf(root, shelves, {
+          id: 'MAIN',
+          label: 'Display Bin',
+          x: 0, y: h * 0.65, z: 0,
+          w: w - 0.18, h: h * 0.35, d: d - 0.18,
+          groupId: defaultGroup
+        });
+      }
+      else if (type === 'open_chiller' || type === 'glass_cooler' || type === 'upright_freezer') {
+        const isFrozen = type === 'upright_freezer';
+        const frameMat = isFrozen ? new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.4 }) : metalDark;
+        const interiorMat = isFrozen ? iceBackMat : coldBackMat;
+
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), interiorMat);
+        back.position.set(0, h / 2, -d / 2 + 0.06);
+        back.castShadow = true;
+        root.add(back);
+
+        const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), frameMat);
+        top.position.set(0, h - 0.09, 0);
+        top.castShadow = true;
+        root.add(top);
+
+        // Side panels
+        for (const sx of [-1, 1]) {
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, d), frameMat);
+          panel.position.set(sx * (w / 2 - 0.04), h / 2, 0);
+          panel.castShadow = true;
+          root.add(panel);
+        }
+
+        const tiers = 4;
+        for (let t = 0; t < tiers; t++) {
+          const sy = 0.24 + t * ((h - 0.62) / (tiers - 1));
+          const board = new THREE.Mesh(new THREE.BoxGeometry(w - 0.18, 0.035, d - 0.18), metalLight);
+          board.position.set(0, sy, 0.03);
+          root.add(board);
+
+          addAssignableShelf(root, shelves, {
+            id: `C-${t + 1}`,
+            label: `Shelf ${t + 1}${t === 0 ? ' (Bottom)' : t === 3 ? ' (Top)' : ''}`,
+            x: 0, y: sy + 0.02, z: 0.03,
+            w: w - 0.28, h: 0.26, d: d - 0.28,
+            groupId: defaultGroup
+          });
+        }
+
+        // Translucent glass doors for cooler/freezer
+        if (type === 'glass_cooler' || type === 'upright_freezer') {
+          const glassFront = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.16, h - 0.34), glassMat);
+          glassFront.position.set(0, h / 2 - 0.02, d / 2 - 0.02);
+          root.add(glassFront);
+
+          // Door mullions
+          const doors = Math.max(2, Math.round(w / 0.8));
+          for (let i = 1; i < doors; i++) {
+            const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.34, 0.05), frameMat);
+            mullion.position.set(-w / 2 + i * (w / doors), h / 2 - 0.02, d / 2 - 0.02);
+            root.add(mullion);
+          }
+        }
+      }
+      else if (type === 'chest_freezer') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.85, d), metalDark);
+        body.position.y = h * 0.425;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        root.add(body);
+
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.06, d + 0.06), iceBackMat);
+        rim.position.y = h * 0.86;
+        root.add(rim);
+
+        for (const side of ['A', 'B']) {
+          const dir = side === 'A' ? 1 : -1;
+          addAssignableShelf(root, shelves, {
+            id: `WELL-${side}`,
+            label: `Freezer Well ${side}`,
+            side,
+            x: 0, y: h * 0.72, z: dir * (d * 0.24),
+            w: w - 0.24, h: 0.22, d: d * 0.4,
+            groupId: defaultGroup
+          });
+        }
+      }
+      else if (type === 'deli_counter') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.62, d), metalDark);
+        body.position.y = h * 0.31;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        root.add(body);
+
+        const glassCase = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, h * 0.38, d * 0.65), glassMat);
+        glassCase.position.set(0, h * 0.81, 0.12);
+        root.add(glassCase);
+
+        addAssignableShelf(root, shelves, {
+          id: 'DELI-1',
+          label: 'Display Case Trays',
+          x: 0, y: h * 0.63, z: 0.1,
+          w: w - 0.26, h: 0.22, d: d * 0.5,
+          groupId: defaultGroup
+        });
+      }
+      else if (type === 'produce_table') {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.68, d), woodMat);
+        frame.position.y = h * 0.34;
+        frame.castShadow = true;
+        frame.receiveShadow = true;
+        root.add(frame);
+
+        for (const side of ['A', 'B']) {
+          const dir = side === 'A' ? 1 : -1;
+          addAssignableShelf(root, shelves, {
+            id: `SIDE-${side}`,
+            label: `Table Side ${side}`,
+            side,
+            x: 0, y: h * 0.7, z: dir * (d * 0.24),
+            w: w - 0.2, h: 0.22, d: d * 0.42,
+            rotX: dir * 0.12,
+            groupId: defaultGroup
+          });
+        }
+      }
+      else if (type === 'tiered_produce' || type === 'floral_display') {
+        const tiers = type === 'tiered_produce' ? 3 : 2;
+        for (let t = 0; t < tiers; t++) {
+          const sy = 0.26 + t * 0.38;
+          const stepD = d * (1 - t * 0.22);
+          const stepZ = -t * 0.14;
+          const step = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, stepD), woodMat);
+          step.position.set(0, sy - 0.11, stepZ);
+          step.castShadow = true;
+          root.add(step);
+
+          addAssignableShelf(root, shelves, {
+            id: `T-${t + 1}`,
+            label: `Tier ${t + 1}${t === 0 ? ' (Front)' : ''}`,
+            x: 0, y: sy, z: stepZ,
+            w: w - 0.2, h: 0.24, d: stepD - 0.16,
+            groupId: defaultGroup
+          });
+        }
+      }
+      else if (type === 'checkout_lane') {
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d * 0.55), metalLight);
+        counter.position.set(0, 0.425, -0.15);
+        counter.castShadow = true;
+        counter.receiveShadow = true;
+        root.add(counter);
+
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.04, d * 0.42), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
+        belt.position.set(-w * 0.15, 0.87, -0.15);
+        root.add(belt);
+
+        const reg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.36), metalDark);
+        reg.position.set(w * 0.22, 1.03, 0.05);
+        reg.castShadow = true;
+        root.add(reg);
+
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.65, 0.08), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        divider.position.set(w * 0.45, 1.15, -0.15);
+        root.add(divider);
+      }
+      else if (type === 'self_checkout') {
+        const kiosk = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 1.25, d * 0.55), metalLight);
+        kiosk.position.set(0, 0.625, 0);
+        kiosk.castShadow = true;
+        root.add(kiosk);
+
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.32, 0.05), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.35 }));
+        screen.position.set(0, 1.15, d * 0.28);
+        root.add(screen);
+      }
+      else if (type === 'cart_corral') {
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.3 });
+        for (const sz of [-1, 1]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), railMat);
+          rail.position.set(0, 0.85, sz * (d / 2 - 0.08));
+          root.add(rail);
+          for (const sx of [-1, 0, 1]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.08), railMat);
+            post.position.set(sx * (w / 2 - 0.1), 0.425, sz * (d / 2 - 0.08));
+            root.add(post);
+          }
+        }
+        // Stylized nested shopping carts
+        for (let i = 0; i < 4; i++) {
+          const cart = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0x94a3b8, wireframe: true }));
+          cart.position.set(-w / 2 + 0.7 + i * 0.45, 0.48, 0);
+          root.add(cart);
+        }
+      }
+
+      root.userData = {
+        uid: options.uid || nextFixtureUid++,
+        type,
+        name: options.name || def.name,
+        category: def.category,
+        w, d, h,
+        shelves,
+        primaryGroupId: defaultGroup
+      };
+
+      // Tag all child meshes with owner fixture for raycasting
+      root.traverse(child => {
+        if (child.isMesh) {
+          child.userData.ownerFixture = root;
+        }
+      });
+
+      return root;
+    }
+
+    /*************************************************************************
+     * 5. ADD / SELECT / EDIT / DELETE FIXTURES
+     *************************************************************************/
+    function addFixture(type, opts = {}, recordHistory = true) {
+      const def = getFixtureDef(type);
+      const mesh = createFixtureMesh(type, opts);
+
+      const x = opts.x !== undefined ? opts.x : (Math.random() - 0.5) * 4;
+      const z = opts.z !== undefined ? opts.z : (Math.random() - 0.5) * 4;
+      mesh.position.set(snapValue(x), 0, snapValue(z));
+      if (opts.rotY !== undefined) {
+        mesh.rotation.y = opts.rotY;
+      }
+
+      // Restore per-shelf assignments if provided (e.g., from JSON import / undo)
+      if (opts.shelfAssignments) {
+        mesh.userData.shelves.forEach(s => {
+          if (opts.shelfAssignments[s.id]) {
+            s.productGroupId = opts.shelfAssignments[s.id];
+            refreshShelfVisual(s);
+          }
+        });
+        syncPrimaryGroup(mesh);
+      }
+
+      scene.add(mesh);
+      fixtures.push(mesh);
+      ensureLabelElement(mesh);
+
+      if (opts.select !== false) {
+        selectFixture(mesh);
+      }
+
+      updateStats();
+      if (recordHistory) pushHistory();
+      return mesh;
+    }
+
+    function syncPrimaryGroup(fixture) {
+      const shelves = fixture.userData.shelves;
+      if (!shelves.length) return;
+      const counts = {};
+      shelves.forEach(s => { counts[s.productGroupId] = (counts[s.productGroupId] || 0) + 1; });
+      let topId = shelves[0].productGroupId;
+      let max = 0;
+      for (const [id, c] of Object.entries(counts)) {
+        if (c > max) { max = c; topId = id; }
+      }
+      fixture.userData.primaryGroupId = topId;
+    }
+
+    function selectFixture(fixture) {
+      selectedFixture = fixture;
+      if (fixture) {
+        selectionHelper.setFromObject(fixture);
+        selectionHelper.visible = true;
+        document.getElementById('selection-toolbar').classList.remove('hidden');
+        document.getElementById('toolbar-selected-name').textContent = fixture.userData.name;
+      } else {
+        selectionHelper.visible = false;
+        document.getElementById('selection-toolbar').classList.add('hidden');
+      }
+      renderInspector();
+    }
+
+    function deselectFixture() {
+      selectFixture(null);
+    }
+
+    function rotateSelected(deg = 90) {
+      if (!selectedFixture) return;
+      selectedFixture.rotation.y += THREE.MathUtils.degToRad(deg);
+      selectionHelper.setFromObject(selectedFixture);
+      renderInspector();
+      pushHistory();
+    }
+
+    function duplicateSelected() {
+      if (!selectedFixture) return;
+      const u = selectedFixture.userData;
+      const shelfAssignments = {};
+      u.shelves.forEach(s => { shelfAssignments[s.id] = s.productGroupId; });
+      addFixture(u.type, {
+        name: u.name,
+        w: u.w, d: u.d, h: u.h,
+        x: selectedFixture.position.x + 1.5,
+        z: selectedFixture.position.z + 1.5,
+        rotY: selectedFixture.rotation.y,
+        defaultGroup: u.primaryGroupId,
+        shelfAssignments
+      });
+      showToast('Fixture duplicated');
+    }
+
+    function deleteSelected() {
+      if (!selectedFixture) return;
+      const target = selectedFixture;
+      scene.remove(target);
+      fixtures = fixtures.filter(f => f !== target);
+      removeLabelElement(target.userData.uid);
+      selectFixture(null);
+      updateStats();
+      pushHistory();
+      showToast('Fixture deleted');
+    }
+
+    function assignGroupToEntireDisplay(groupId) {
+      if (!selectedFixture) return;
+      selectedFixture.userData.primaryGroupId = groupId;
+      selectedFixture.userData.shelves.forEach(s => {
+        s.productGroupId = groupId;
+        refreshShelfVisual(s);
+      });
+      renderInspector();
+      updateStats();
+      pushHistory();
+    }
+
+    function assignGroupToShelf(shelfId, groupId) {
+      if (!selectedFixture) return;
+      const shelf = selectedFixture.userData.shelves.find(s => s.id === shelfId);
+      if (!shelf) return;
+      shelf.productGroupId = groupId;
+      refreshShelfVisual(shelf);
+      syncPrimaryGroup(selectedFixture);
+      renderInspector();
+      updateStats();
+      pushHistory();
+    }
+
+    function updateSelectedPosition(axis, value) {
+      if (!selectedFixture) return;
+      const num = parseFloat(value);
+      if (isNaN(num)) return;
+      selectedFixture.position[axis] = clampToFloor(num, axis);
+      selectionHelper.setFromObject(selectedFixture);
+      pushHistory();
+    }
+
+    function updateSelectedDimension(dim, value) {
+      if (!selectedFixture) return;
+      const num = parseFloat(value);
+      if (isNaN(num) || num < 0.4) return;
+      const old = selectedFixture;
+      const u = old.userData;
+      const shelfAssignments = {};
+      u.shelves.forEach(s => { shelfAssignments[s.id] = s.productGroupId; });
+
+      const newOpts = {
+        uid: u.uid,
+        name: u.name,
+        w: dim === 'w' ? num : u.w,
+        d: dim === 'd' ? num : u.d,
+        h: u.h,
+        x: old.position.x,
+        z: old.position.z,
+        rotY: old.rotation.y,
+        defaultGroup: u.primaryGroupId,
+        shelfAssignments
+      };
+
+      const idx = fixtures.indexOf(old);
+      scene.remove(old);
+      const rebuilt = createFixtureMesh(u.type, newOpts);
+      rebuilt.position.set(newOpts.x, 0, newOpts.z);
+      rebuilt.rotation.y = newOpts.rotY;
+      rebuilt.userData.shelves.forEach(s => {
+        if (shelfAssignments[s.id]) {
+          s.productGroupId = shelfAssignments[s.id];
+          refreshShelfVisual(s);
+        }
+      });
+      syncPrimaryGroup(rebuilt);
+      scene.add(rebuilt);
+      fixtures[idx] = rebuilt;
+      selectFixture(rebuilt);
+      updateStats();
+      pushHistory();
+    }
+
+    /*************************************************************************
+     * 6. RAYCASTING, DRAG-TO-MOVE, & KEYBOARD SHORTCUTS
+     *************************************************************************/
+    function snapValue(val) {
+      if (!gridSnap || gridSnap <= 0) return val;
+      return Math.round(val / gridSnap) * gridSnap;
+    }
+
+    function clampToFloor(val, axis) {
+      const limit = (axis === 'x' ? storeWidth : storeDepth) / 2 - 0.8;
+      return Math.max(-limit, Math.min(limit, val));
+    }
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function getHitFixture() {
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(fixtures, true);
+      if (hits.length > 0) {
+        return hits[0].object.userData.ownerFixture || null;
+      }
+      return null;
+    }
+
+    function onPointerDown(e) {
+      if (e.button !== 0) return; // left click only
+      pointerDownScreen = { x: e.clientX, y: e.clientY };
+      updatePointer(e);
+
+      const hit = getHitFixture();
+      if (hit && hit === selectedFixture) {
+        // Begin dragging selected fixture on floor
+        isDraggingFixture = true;
+        controls.enabled = false;
+        const intersect = new THREE.Vector3();
+        raycaster.ray.intersectPlane(floorPlane, intersect);
+        dragOffset.copy(selectedFixture.position).sub(intersect);
+        dragStartPos = selectedFixture.position.clone();
+      }
+    }
+
+    function onPointerMove(e) {
+      if (!isDraggingFixture || !selectedFixture) return;
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const intersect = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(floorPlane, intersect)) {
+        const nx = clampToFloor(snapValue(intersect.x + dragOffset.x), 'x');
+        const nz = clampToFloor(snapValue(intersect.z + dragOffset.z), 'z');
+        selectedFixture.position.set(nx, 0, nz);
+        selectionHelper.setFromObject(selectedFixture);
+      }
+    }
+
+    function onPointerUp(e) {
+      if (isDraggingFixture) {
+        isDraggingFixture = false;
+        controls.enabled = true;
+        if (dragStartPos && selectedFixture && dragStartPos.distanceTo(selectedFixture.position) > 0.01) {
+          renderInspector();
+          pushHistory();
+        }
+        return;
+      }
+
+      // Check if it was a clean click (not orbit drag)
+      const dist = Math.hypot(e.clientX - pointerDownScreen.x, e.clientY - pointerDownScreen.y);
+      if (dist < 5 && e.target === renderer.domElement) {
+        updatePointer(e);
+        const hit = getHitFixture();
+        selectFixture(hit);
+      }
+    }
+
+    function onKeyDown(e) {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'Escape') deselectFixture();
+      if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+      if (e.key.toLowerCase() === 'r') rotateSelected(90);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewport-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    /*************************************************************************
+     * 7. CAMERA PRESETS & VIEW TOGGLES
+     *************************************************************************/
+    function setCameraPreset(preset) {
+      if (preset === 'perspective' || preset === 'reset') {
+        camera.position.set(24, 24, 30);
+        controls.target.set(0, 0, 0);
+      } else if (preset === 'top') {
+        camera.position.set(0, 48, 0.01);
+        controls.target.set(0, 0, 0);
+      } else if (preset === 'iso') {
+        camera.position.set(30, 26, 30);
+        controls.target.set(0, 0, 0);
+      }
+      controls.update();
+    }
+
+    function setGridSnap(val) {
+      gridSnap = parseFloat(val) || 0;
+      showToast(gridSnap > 0 ? `Grid snap: ${gridSnap}m` : 'Grid snap: Off');
+    }
+
+    function toggleLabels() {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = document.getElementById('btn-toggle-labels');
+      btn.classList.toggle('border-sky-500/50', showLabels);
+      btn.classList.toggle('bg-sky-500/20', showLabels);
+      btn.classList.toggle('text-sky-300', showLabels);
+    }
+
+    function toggleWalls() {
+      showWalls = !showWalls;
+      wallsGroup.visible = showWalls;
+      const btn = document.getElementById('btn-toggle-walls');
+      btn.classList.toggle('border-sky-500/50', showWalls);
+      btn.classList.toggle('text-sky-300', showWalls);
+    }
+
+    function applyFloorDimensions() {
+      const w = Math.max(15, Math.min(80, parseInt(document.getElementById('floor-width-input').value) || 40));
+      const d = Math.max(15, Math.min(60, parseInt(document.getElementById('floor-depth-input').value) || 30));
+      storeWidth = w;
+      storeDepth = d;
+      buildStoreEnvironment();
+      updateStats();
+      showToast(`Floor resized to ${w}m × ${d}m`);
+    }
+
+    /*************************************************************************
+     * 8. FLOATING 3D LABELS PROJECTION
+     *************************************************************************/
+    function ensureLabelElement(fixture) {
+      const uid = fixture.userData.uid;
+      if (labelElements.has(uid)) return;
+      const el = document.createElement('div');
+      el.className = 'fixture-label';
+      el.innerHTML = `<span class="dot"></span><span class="lbl"></span>`;
+      labelsLayer.appendChild(el);
+      labelElements.set(uid, el);
+    }
+
+    function removeLabelElement(uid) {
+      const el = labelElements.get(uid);
+      if (el) {
+        el.remove();
+        labelElements.delete(uid);
+      }
+    }
+
+    function updateProjectedLabels() {
+      if (!showLabels) return;
+      const container = document.getElementById('viewport-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const tempV = new THREE.Vector3();
+
+      fixtures.forEach(fixture => {
+        const el = labelElements.get(fixture.userData.uid);
+        if (!el) return;
+        tempV.set(fixture.position.x, fixture.userData.h + 0.45, fixture.position.z);
+        tempV.project(camera);
+
+        const inView = tempV.z < 1 && tempV.x >= -1.05 && tempV.x <= 1.05 && tempV.y >= -1.05 && tempV.y <= 1.05;
+        if (!inView) {
+          el.style.opacity = '0';
+          return;
+        }
+        const x = (tempV.x * 0.5 + 0.5) * w;
+        const y = (-tempV.y * 0.5 + 0.5) * h;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = '1';
+        el.classList.toggle('selected', fixture === selectedFixture);
+
+        const g = getGroup(fixture.userData.primaryGroupId);
+        el.querySelector('.dot').style.backgroundColor = g.color;
+        el.querySelector('.lbl').textContent = fixture.userData.shelves.length ? g.name : fixture.userData.name;
+      });
+    }
+
+    /*************************************************************************
+     * 9. RENDER UI: CATALOG, INSPECTOR, & LIVE STATS
+     *************************************************************************/
+    function renderCatalog() {
+      const container = document.getElementById('catalog-list');
+      const categories = [...new Set(FIXTURE_CATALOG.map(f => f.category))];
+      let html = '';
+
+      categories.forEach(cat => {
+        const items = FIXTURE_CATALOG.filter(f => f.category === cat);
+        html += `
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1.5 mb-1">${cat}</div>
+            <div class="space-y-1">
+              ${items.map(item => `
+                <button onclick="addFixture('${item.type}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-850 hover:bg-slate-800 border border-slate-700/60 hover:border-sky-500/60 transition flex items-center justify-between gap-2 group">
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-slate-200 group-hover:text-white truncate">${item.name}</div>
+                    <div class="text-[10px] text-slate-500">${item.w}m × ${item.d}m</div>
+                  </div>
+                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700/70 shrink-0">${item.badge}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderInspector() {
+      const container = document.getElementById('inspector-content');
+      const title = document.getElementById('inspector-title');
+      const badge = document.getElementById('inspector-badge');
+
+      if (!selectedFixture) {
+        title.textContent = 'Product Groups';
+        badge.textContent = 'Store Overview';
+        container.innerHTML = `
+          <div class="bg-slate-850 border border-slate-700/60 rounded-xl p-3 text-xs text-slate-300 leading-relaxed">
+            <p class="font-semibold text-white mb-1">Select any 3D fixture</p>
+            <p class="text-[11px] text-slate-400">Click a display on the store floor to move, rotate, resize, or assign product groups to the <span class="text-sky-400">entire display</span> or <span class="text-sky-400">individual shelves</span>.</p>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Color Legend (${productGroups.length})</span>
+            </div>
+            <div class="space-y-1">
+              ${productGroups.map(g => `
+                <div class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-slate-850 border border-slate-700/50 text-xs">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-3 h-3 rounded-full shrink-0 border border-white/20" style="background:${g.color}"></span>
+                    <span class="truncate text-slate-200">${g.name}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="border-t border-slate-700/60 pt-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Add Custom Group</div>
+            <div class="flex gap-1.5">
+              <input id="custom-group-color" type="color" value="#a855f7" class="w-8 h-8 rounded cursor-pointer bg-transparent border border-slate-700 shrink-0" />
+              <input id="custom-group-name" type="text" placeholder="e.g. Organic / Bulk" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 text-xs text-white outline-none focus:border-sky-500" />
+              <button onclick="addCustomProductGroup()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shrink-0">Add</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const u = selectedFixture.userData;
+      title.textContent = u.name;
+      badge.textContent = u.category;
+      const rotDeg = Math.round(((THREE.MathUtils.radToDeg(selectedFixture.rotation.y) % 360) + 360) % 360);
+
+      const groupOptions = (selectedId) =>
+        productGroups.map(g => `<option value="${g.id}" ${g.id === selectedId ? 'selected' : ''} class="bg-slate-900">${g.name}</option>`).join('');
+
+      let shelvesHtml = '';
+      if (u.shelves.length > 0) {
+        shelvesHtml = `
+          <div class="border-t border-slate-700/60 pt-3 space-y-2.5">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assign to Entire Display</div>
+              <select onchange="assignGroupToEntireDisplay(this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white outline-none focus:border-sky-500 cursor-pointer">
+                ${groupOptions(u.primaryGroupId)}
+              </select>
+              <div class="flex flex-wrap gap-1 mt-2">
+                ${productGroups.slice(0, 12).map(g => `
+                  <button onclick="assignGroupToEntireDisplay('${g.id}')" title="${g.name}" class="w-5 h-5 rounded-md border ${u.primaryGroupId === g.id ? 'border-white scale-110' : 'border-white/20 opacity-80 hover:opacity-100'} transition" style="background:${g.color}"></button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="border-t border-slate-700/50 pt-2.5">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assign by Individual Shelf</span>
+                <span class="text-[10px] text-slate-500">${u.shelves.length} shelves</span>
+              </div>
+              <div class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                ${u.shelves.map(s => {
+                  const sg = getGroup(s.productGroupId);
+                  return `
+                    <div class="flex items-center justify-between gap-2 bg-slate-850 border border-slate-700/60 rounded-lg px-2 py-1.5">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25" style="background:${sg.color}"></span>
+                        <span class="text-[11px] text-slate-200 truncate" title="${s.label}">${s.label}</span>
+                      </div>
+                      <select onchange="assignGroupToShelf('${s.id}', this.value)" class="w-28 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-100 outline-none focus:border-sky-500 cursor-pointer shrink-0">
+                        ${groupOptions(s.productGroupId)}
+                      </select>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        shelvesHtml = `
+          <div class="bg-slate-850 border border-slate-700/60 rounded-lg p-2.5 text-[11px] text-slate-400">
+            This is a store operations fixture and has no product shelves to assign.
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <!-- Position & Rotation -->
+        <div class="space-y-2">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Transform</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">X (m)</label>
+              <input type="number" step="0.5" value="${selectedFixture.position.x.toFixed(1)}" onchange="updateSelectedPosition('x', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">Z (m)</label>
+              <input type="number" step="0.5" value="${selectedFixture.position.z.toFixed(1)}" onchange="updateSelectedPosition('z', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">Rot °</label>
+              <div class="flex items-center gap-1">
+                <span class="text-xs font-semibold text-sky-300">${rotDeg}°</span>
+                <button onclick="rotateSelected(90)" class="ml-auto px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 rounded border border-slate-600">+90</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">Width (m)</label>
+              <input type="number" step="0.2" min="0.6" max="10" value="${u.w.toFixed(1)}" onchange="updateSelectedDimension('w', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 block mb-0.5">Depth (m)</label>
+              <input type="number" step="0.1" min="0.4" max="4" value="${u.d.toFixed(1)}" onchange="updateSelectedDimension('d', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white outline-none focus:border-sky-500" />
+            </div>
+          </div>
+        </div>
+
+        ${shelvesHtml}
+      `;
+    }
+
+    function addCustomProductGroup() {
+      const nameInput = document.getElementById('custom-group-name');
+      const colorInput = document.getElementById('custom-group-color');
+      const name = nameInput.value.trim();
+      if (!name) return showToast('Enter a group name');
+      const id = 'custom_' + Date.now();
+      productGroups.push({ id, name, color: colorInput.value });
+      nameInput.value = '';
+      renderInspector();
+      showToast(`Added product group: ${name}`);
+    }
+
+    function updateStats() {
+      const floorArea = storeWidth * storeDepth;
+      let footprint = 0;
+      let totalShelves = 0;
+      const groupCounts = {};
+
+      fixtures.forEach(f => {
+        const u = f.userData;
+        footprint += u.w * u.d;
+        totalShelves += u.shelves.length;
+        u.shelves.forEach(s => {
+          groupCounts[s.productGroupId] = (groupCounts[s.productGroupId] || 0) + 1;
+        });
+      });
+
+      const pct = floorArea > 0 ? ((footprint / floorArea) * 100).toFixed(1) : '0.0';
+      document.getElementById('stat-fixtures').textContent = fixtures.length;
+      document.getElementById('stat-footprint').textContent = `${footprint.toFixed(1)} m² (${pct}%)`;
+      document.getElementById('stat-shelves').textContent = totalShelves;
+
+      const bar = document.getElementById('stat-mix-bar');
+      if (totalShelves === 0) {
+        bar.innerHTML = '';
+        return;
+      }
+      bar.innerHTML = Object.entries(groupCounts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([gid, count]) => {
+          const g = getGroup(gid);
+          const w = (count / totalShelves) * 100;
+          return `<div style="width:${w}%; background:${g.color}" title="${g.name}: ${count} shelves (${w.toFixed(0)}%)" class="h-full transition-all duration-300"></div>`;
+        }).join('');
+    }
+
+    /*************************************************************************
+     * 10. UNDO / REDO, SAMPLE STORE, IMPORT & EXPORT JSON
+     *************************************************************************/
+    function serializeLayout() {
+      return {
+        version: 1,
+        storeWidth,
+        storeDepth,
+        productGroups,
+        fixtures: fixtures.map(f => {
+          const u = f.userData;
+          const shelfAssignments = {};
+          u.shelves.forEach(s => { shelfAssignments[s.id] = s.productGroupId; });
+          return {
+            type: u.type,
+            name: u.name,
+            w: u.w, d: u.d, h: u.h,
+            x: Number(f.position.x.toFixed(2)),
+            z: Number(f.position.z.toFixed(2)),
+            rotY: Number(f.rotation.y.toFixed(4)),
+            defaultGroup: u.primaryGroupId,
+            shelfAssignments
+          };
+        })
+      };
+    }
+
+    function applySerializedLayout(data, recordHistory = false) {
+      // Clear current
+      fixtures.forEach(f => {
+        scene.remove(f);
+        removeLabelElement(f.userData.uid);
+      });
+      fixtures = [];
+      selectFixture(null);
+
+      if (data.storeWidth && data.storeDepth) {
+        storeWidth = data.storeWidth;
+        storeDepth = data.storeDepth;
+        buildStoreEnvironment();
+      }
+      if (Array.isArray(data.productGroups) && data.productGroups.length > 0) {
+        productGroups = data.productGroups;
+      }
+      if (Array.isArray(data.fixtures)) {
+        data.fixtures.forEach(item => {
+          addFixture(item.type, { ...item, select: false }, false);
+        });
+      }
+      updateStats();
+      renderInspector();
+      if (recordHistory) pushHistory();
+    }
+
+    function pushHistory() {
+      const snap = JSON.stringify(serializeLayout());
+      if (historyIndex < historyStack.length - 1) {
+        historyStack.splice(historyIndex + 1);
+      }
+      historyStack.push(snap);
+      if (historyStack.length > MAX_HISTORY) historyStack.shift();
+      historyIndex = historyStack.length - 1;
+      updateUndoRedoButtons();
+    }
+
+    function undo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      applySerializedLayout(JSON.parse(historyStack[historyIndex]), false);
+      updateUndoRedoButtons();
+    }
+
+    function redo() {
+      if (historyIndex >= historyStack.length - 1) return;
+      historyIndex++;
+      applySerializedLayout(JSON.parse(historyStack[historyIndex]), false);
+      updateUndoRedoButtons();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').disabled = historyIndex <= 0;
+      document.getElementById('btn-redo').disabled = historyIndex >= historyStack.length - 1;
+    }
+
+    function exportLayoutJSON() {
+      const data = JSON.stringify(serializeLayout(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `supermarket-layout-${storeWidth}x${storeDepth}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Layout exported as JSON');
+    }
+
+    function importLayoutJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          applySerializedLayout(data, true);
+          showToast('Layout imported successfully');
+        } catch (err) {
+          showToast('Invalid JSON layout file');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function promptClearAll() {
+      openConfirmModal('Clear Floor Layout', 'Remove all fixtures from the supermarket floor? You can undo this action afterward.', () => {
+        applySerializedLayout({ storeWidth, storeDepth, productGroups, fixtures: [] }, true);
+        showToast('Store floor cleared');
+      });
+    }
+
+    function loadSampleStore(notify = false) {
+      const sample = {
+        storeWidth: 40,
+        storeDepth: 30,
+        productGroups: DEFAULT_PRODUCT_GROUPS,
+        fixtures: [
+          // Back Wall: Dairy, Meat/Deli, Beverages Coolers, Frozen
+          { type: 'open_chiller',    x: -12, z: -13.5, rotY: 0, defaultGroup: 'dairy' },
+          { type: 'open_chiller',    x: -8,  z: -13.5, rotY: 0, defaultGroup: 'dairy' },
+          { type: 'deli_counter',    x: -2,  z: -13.0, rotY: 0, defaultGroup: 'meat' },
+          { type: 'deli_counter',    x: 2,   z: -13.0, rotY: 0, defaultGroup: 'meat' },
+          { type: 'glass_cooler',    x: 8,   z: -13.5, rotY: 0, defaultGroup: 'beverages' },
+          { type: 'glass_cooler',    x: 12,  z: -13.5, rotY: 0, defaultGroup: 'beverages' },
+
+          // Left Wall: Upright Frozen & Chest Freezer Island
+          { type: 'upright_freezer', x: -18.5, z: -6, rotY: Math.PI / 2, defaultGroup: 'frozen' },
+          { type: 'upright_freezer', x: -18.5, z: -2, rotY: Math.PI / 2, defaultGroup: 'frozen' },
+          { type: 'upright_freezer', x: -18.5, z: 2,  rotY: Math.PI / 2, defaultGroup: 'frozen' },
+          { type: 'chest_freezer',   x: -14,   z: -2, rotY: Math.PI / 2, defaultGroup: 'frozen' },
+          { type: 'chest_freezer',   x: -14,   z: 3,  rotY: Math.PI / 2, defaultGroup: 'frozen' },
+
+          // Right Side: Produce & Bakery (near entrance)
+          { type: 'produce_table',   x: 13.5, z: 5,  rotY: 0, defaultGroup: 'produce' },
+          { type: 'produce_table',   x: 13.5, z: 1,  rotY: 0, defaultGroup: 'produce' },
+          { type: 'produce_table',   x: 13.5, z: -3, rotY: 0, defaultGroup: 'produce' },
+          { type: 'tiered_produce',  x: 18.5, z: 2,  rotY: -Math.PI / 2, defaultGroup: 'produce' },
+          { type: 'floral_display',  x: 13.5, z: 9,  rotY: 0, defaultGroup: 'produce' },
+          { type: 'bakery_rack',     x: 18.5, z: -6, rotY: -Math.PI / 2, defaultGroup: 'bakery' },
+          { type: 'island_bin',      x: 14,   z: -8, rotY: 0, defaultGroup: 'bakery' },
+
+          // Center Dry Goods Gondola Aisles (with mixed shelf assignments!)
+          {
+            type: 'gondola', x: -7, z: -2, rotY: Math.PI / 2, defaultGroup: 'grocery',
+            shelfAssignments: { 'A-1': 'household', 'A-2': 'household', 'A-3': 'grocery', 'A-4': 'grocery', 'B-1': 'snacks', 'B-2': 'snacks', 'B-3': 'beverages', 'B-4': 'beverages' }
+          },
+          { type: 'endcap', x: -7, z: 0.4, rotY: 0, defaultGroup: 'promo' },
+          { type: 'gondola', x: -2, z: -2, rotY: Math.PI / 2, defaultGroup: 'grocery' },
+          { type: 'endcap', x: -2, z: 0.4, rotY: 0, defaultGroup: 'snacks' },
+          {
+            type: 'gondola', x: 3, z: -2, rotY: Math.PI / 2, defaultGroup: 'beverages',
+            shelfAssignments: { 'A-1': 'beverages', 'A-2': 'beverages', 'A-3': 'beverages', 'A-4': 'beverages', 'B-1': 'health', 'B-2': 'health', 'B-3': 'health', 'B-4': 'health' }
+          },
+          { type: 'endcap', x: 3, z: 0.4, rotY: 0, defaultGroup: 'promo' },
+          { type: 'gondola', x: 8, z: -2, rotY: Math.PI / 2, defaultGroup: 'snacks' },
+          { type: 'endcap', x: 8, z: 0.4, rotY: 0, defaultGroup: 'bakery' },
+
+          // Promotional Island near front
+          { type: 'island_bin', x: 4, z: 6.5, rotY: 0, defaultGroup: 'promo' },
+
+          // Front Operations: Checkouts, Self-Checkout, Cart Corral
+          { type: 'checkout_lane', x: -11, z: 10, rotY: Math.PI / 2, defaultGroup: 'unassigned' },
+          { type: 'checkout_lane', x: -7,  z: 10, rotY: Math.PI / 2, defaultGroup: 'unassigned' },
+          { type: 'checkout_lane', x: -3,  z: 10, rotY: Math.PI / 2, defaultGroup: 'unassigned' },
+          { type: 'self_checkout', x: 2,   z: 10.5, rotY: 0, defaultGroup: 'unassigned' },
+          { type: 'self_checkout', x: 4.5, z: 10.5, rotY: 0, defaultGroup: 'unassigned' },
+          { type: 'cart_corral',   x: 11,  z: 12.2, rotY: 0, defaultGroup: 'unassigned' },
+        ]
+      };
+      applySerializedLayout(sample, true);
+      if (notify) showToast('Sample supermarket layout loaded');
+    }
+
+    /*************************************************************************
+     * 11. MODALS, TOAST, & ANIMATION LOOP
+     *************************************************************************/
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    window.addEventListener('load', () => {
+      initScene();
+      renderCatalog();
+      loadSampleStore(false);
+      animate();
+    });
+  </script>
+</body>
+</html>

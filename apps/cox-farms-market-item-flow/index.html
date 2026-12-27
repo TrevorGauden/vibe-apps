@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cox Farms Market - Item Flow Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 p-4 sm:p-8">
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <!-- Header -->
+        <header class="bg-white shadow rounded-xl p-6 flex items-center justify-between border-l-4 border-green-600">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900">Cox Farms Market</h1>
+                <p class="text-sm text-gray-500">Product Item Lifecycle Flow (MVC Architecture)</p>
+            </div>
+            <div class="text-right hidden sm:block">
+                <span class="text-xs font-semibold bg-gray-100 text-gray-600 px-3 py-1 rounded-full border">Model v1.0.0</span>
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Controls Area -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- Receive Case Form -->
+                <div class="bg-white shadow rounded-xl p-6">
+                    <h2 class="text-lg font-semibold border-b pb-2 mb-4">1. Receive Case</h2>
+                    <form id="receiveCaseForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Product Name</label>
+                            <input type="text" id="productName" required placeholder="e.g., Organic Honey Crisp Apples" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2 focus:border-green-500 focus:ring-green-500 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Quantity in Case</label>
+                            <input type="number" id="caseQty" required min="1" max="50" value="5" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2 focus:border-green-500 focus:ring-green-500 text-sm">
+                        </div>
+                        <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-md transition duration-150">
+                            Receive into Backroom
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Global Stats (View bound to Model) -->
+                <div class="bg-white shadow rounded-xl p-6">
+                    <h2 class="text-lg font-semibold border-b pb-2 mb-4">Inventory Stats</h2>
+                    <div class="grid grid-cols-2 gap-4" id="statsContainer">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inventory List -->
+            <div class="lg:col-span-2 bg-white shadow rounded-xl p-6 flex flex-col h-[700px]">
+                <div class="flex justify-between items-center border-b pb-2 mb-4">
+                    <h2 class="text-lg font-semibold">Live Item Tracking</h2>
+                    <span class="text-sm text-gray-500">Real-time Model state</span>
+                </div>
+                
+                <div class="overflow-y-auto flex-1 pr-2 space-y-3" id="inventoryList">
+                    <div class="text-center text-gray-400 mt-10" id="emptyState">
+                        No items in inventory. Receive a case to begin tracking flow.
+                    </div>
+                    <!-- Items populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. MODEL (Pure Domain Logic - UI Independent)
+        // =====================================================================
+        
+        // Defined strictly from the Versioned Document
+        const ItemStatus = {
+            RECEIVED: 'RECEIVED',     // In backroom
+            ON_DISPLAY: 'ON_DISPLAY', // On sales floor
+            SOLD: 'SOLD',             // Terminal
+            DAMAGED: 'DAMAGED',       // Terminal
+            RECALLED: 'RECALLED',     // Terminal
+            EXPIRED: 'EXPIRED'        // Terminal
+        };
+
+        const TerminalStates = [ItemStatus.SOLD, ItemStatus.DAMAGED, ItemStatus.RECALLED, ItemStatus.EXPIRED];
+
+        class Item {
+            constructor(id, caseId, name) {
+                this.id = id;
+                this.caseId = caseId;
+                this.name = name;
+                this.status = ItemStatus.RECEIVED;
+                this.history = [{ status: this.status, timestamp: new Date() }];
+            }
+
+            transition(newStatus) {
+                if (TerminalStates.includes(this.status)) {
+                    throw new Error(`Item ${this.id} is in a terminal state (${this.status}) and cannot change.`);
+                }
+                
+                // Specific valid transitions (Enforcing business rules)
+                if (newStatus === ItemStatus.SOLD && this.status !== ItemStatus.ON_DISPLAY) {
+                    throw new Error(`Item ${this.id} must be ON_DISPLAY to be SOLD.`);
+                }
+
+                this.status = newStatus;
+                this.history.push({ status: this.status, timestamp: new Date() });
+            }
+        }
+
+        // The central state manager for the inventory. Emits events when data changes.
+        class InventoryModel extends EventTarget {
+            constructor() {
+                super();
+                this.items = [];
+                this.nextItemId = 1000;
+                this.nextCaseId = 1;
+            }
+
+            // Receive a new case, creating individual items
+            receiveCase(productName, quantity) {
+                const caseId = `C-${this.nextCaseId.toString().padStart(4, '0')}`;
+                this.nextCaseId++;
+
+                for (let i = 0; i < quantity; i++) {
+                    const itemId = `ITM-${this.nextItemId++}`;
+                    this.items.push(new Item(itemId, caseId, productName));
+                }
+                this.notifyChange();
+            }
+
+            // Mutate item state
+            updateItemStatus(itemId, newStatus) {
+                const item = this.items.find(i => i.id === itemId);
+                if (item) {
+                    try {
+                        item.transition(newStatus);
+                        this.notifyChange();
+                    } catch (error) {
+                        console.error(error.message);
+                        // In a real app, emit an error event to the view
+                    }
+                }
+            }
+
+            // Read-only queries for the view
+            getItems() {
+                return [...this.items].reverse(); // newest top
+            }
+
+            getStats() {
+                const stats = { Total: this.items.length };
+                Object.values(ItemStatus).forEach(status => {
+                    stats[status] = this.items.filter(i => i.status === status).length;
+                });
+                return stats;
+            }
+
+            notifyChange() {
+                this.dispatchEvent(new Event('modelChanged'));
+            }
+        }
+
+        // =====================================================================
+        // 2. VIEW (DOM Manipulation, knows about Model data but NO business logic)
+        // =====================================================================
+        
+        class InventoryView {
+            constructor() {
+                this.form = document.getElementById('receiveCaseForm');
+                this.inventoryList = document.getElementById('inventoryList');
+                this.emptyState = document.getElementById('emptyState');
+                this.statsContainer = document.getElementById('statsContainer');
+                
+                this.statusColors = {
+                    [ItemStatus.RECEIVED]: 'bg-gray-100 text-gray-800 border-gray-200',
+                    [ItemStatus.ON_DISPLAY]: 'bg-blue-100 text-blue-800 border-blue-200',
+                    [ItemStatus.SOLD]: 'bg-green-100 text-green-800 border-green-200 opacity-75',
+                    [ItemStatus.DAMAGED]: 'bg-orange-100 text-orange-800 border-orange-200 opacity-75',
+                    [ItemStatus.RECALLED]: 'bg-red-100 text-red-800 border-red-200 opacity-75',
+                    [ItemStatus.EXPIRED]: 'bg-purple-100 text-purple-800 border-purple-200 opacity-75'
+                };
+
+                // The View registers callback functions to be triggered by the Controller
+                this.onReceiveCase = null;
+                this.onItemAction = null;
+
+                this.bindUI();
+            }
+
+            bindUI() {
+                this.form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const name = document.getElementById('productName').value;
+                    const qty = parseInt(document.getElementById('caseQty').value, 10);
+                    if (this.onReceiveCase) {
+                        this.onReceiveCase(name, qty);
+                    }
+                    this.form.reset();
+                    document.getElementById('caseQty').value = 5;
+                });
+
+                // Event delegation for dynamically created buttons
+                this.inventoryList.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+                    
+                    const action = btn.dataset.action;
+                    const itemId = btn.dataset.id;
+                    if (this.onItemAction && action && itemId) {
+                        this.onItemAction(itemId, action);
+                    }
+                });
+            }
+
+            // Called by Controller when Model updates
+            render(model) {
+                this.renderStats(model.getStats());
+                this.renderItems(model.getItems());
+            }
+
+            renderStats(stats) {
+                this.statsContainer.innerHTML = '';
+                for (const [key, val] of Object.entries(stats)) {
+                    const el = document.createElement('div');
+                    el.className = 'bg-gray-50 p-3 rounded-lg border border-gray-100 text-center';
+                    el.innerHTML = `
+                        <div class="text-xs text-gray-500 uppercase tracking-wide font-semibold">${key}</div>
+                        <div class="text-xl font-bold text-gray-800">${val}</div>
+                    `;
+                    this.statsContainer.appendChild(el);
+                }
+            }
+
+            renderItems(items) {
+                if (items.length === 0) {
+                    this.emptyState.style.display = 'block';
+                    this.inventoryList.innerHTML = '';
+                    this.inventoryList.appendChild(this.emptyState);
+                    return;
+                }
+                
+                this.emptyState.style.display = 'none';
+                this.inventoryList.innerHTML = '';
+
+                items.forEach(item => {
+                    const card = document.createElement('div');
+                    const colorClasses = this.statusColors[item.status];
+                    const isTerminal = TerminalStates.includes(item.status);
+                    
+                    card.className = `fade-in border p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${colorClasses} transition-all`;
+                    
+                    let actionsHtml = '';
+                    if (!isTerminal) {
+                        if (item.status === ItemStatus.RECEIVED) {
+                            actionsHtml = `<button data-id="${item.id}" data-action="${ItemStatus.ON_DISPLAY}" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded shadow-sm">Put on Display</button>`;
+                        } else if (item.status === ItemStatus.ON_DISPLAY) {
+                            actionsHtml = `
+                                <button data-id="${item.id}" data-action="${ItemStatus.SOLD}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-3 py-1.5 rounded shadow-sm">Sell</button>
+                            `;
+                        }
+                        
+                        // Universal negative actions before terminal
+                        actionsHtml += `
+                            <div class="flex gap-1 mt-2 sm:mt-0">
+                                <button data-id="${item.id}" data-action="${ItemStatus.DAMAGED}" class="bg-orange-200 hover:bg-orange-300 text-orange-900 text-xs px-2 py-1 rounded">Dmg</button>
+                                <button data-id="${item.id}" data-action="${ItemStatus.RECALLED}" class="bg-red-200 hover:bg-red-300 text-red-900 text-xs px-2 py-1 rounded">Rcll</button>
+                                <button data-id="${item.id}" data-action="${ItemStatus.EXPIRED}" class="bg-purple-200 hover:bg-purple-300 text-purple-900 text-xs px-2 py-1 rounded">Exp</button>
+                            </div>
+                        `;
+                    }
+
+                    card.innerHTML = `
+                        <div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="font-bold text-sm">${item.id}</span>
+                                <span class="text-xs opacity-75">Case: ${item.caseId}</span>
+                            </div>
+                            <div class="font-semibold text-gray-900">${item.name}</div>
+                            <div class="text-xs font-medium uppercase mt-1 tracking-wider">Status: ${item.status}</div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2">
+                            ${actionsHtml}
+                        </div>
+                    `;
+                    this.inventoryList.appendChild(card);
+                });
+            }
+        }
+
+        // =====================================================================
+        // 3. CONTROLLER (Glues Model and View, handles flow)
+        // =====================================================================
+        
+        class InventoryController {
+            constructor(model, view) {
+                this.model = model;
+                this.view = view;
+
+                // Bind View events to Controller actions
+                this.view.onReceiveCase = this.handleReceiveCase.bind(this);
+                this.view.onItemAction = this.handleItemAction.bind(this);
+
+                // Bind Model updates to View re-renders
+                this.model.addEventListener('modelChanged', () => {
+                    this.view.render(this.model);
+                });
+
+                // Initial render
+                this.view.render(this.model);
+            }
+
+            handleReceiveCase(name, qty) {
+                // Controller translates view input to model action
+                this.model.receiveCase(name, qty);
+            }
+
+            handleItemAction(itemId, actionStatus) {
+                // Controller translates view interaction to model state change
+                this.model.updateItemStatus(itemId, actionStatus);
+            }
+        }
+
+        // =====================================================================
+        // 4. INITIALIZATION
+        // =====================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            const appModel = new InventoryModel();
+            const appView = new InventoryView();
+            const appController = new InventoryController(appModel, appView);
+            
+            // Add initial test data for demonstration
+            appModel.receiveCase("Local Sweet Corn", 3);
+            appModel.receiveCase("Fuji Apples", 2);
+            appModel.updateItemStatus("ITM-1003", ItemStatus.ON_DISPLAY);
+            appModel.updateItemStatus("ITM-1004", ItemStatus.ON_DISPLAY);
+            appModel.updateItemStatus("ITM-1004", ItemStatus.SOLD);
+        });
+    </script>
+</body>
+</html>

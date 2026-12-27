@@ -169,5 +169,77 @@
     "color": "#d9f5e5",
     "path": "./apps/the-human-pedon-3d-chronostratigraphy-of-humanity/",
     "date": "12-26-2026"
+  },
+  {
+    "name": "3D Event-Driven Architecture",
+    "description": "Explore eight bounded contexts and their protocols in 3D.",
+    "category": "Learning",
+    "icon": "⌘",
+    "color": "#d9efff",
+    "path": "./apps/3d-event-driven-grocery-architecture/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "MarketCAD 3D",
+    "description": "Design and explore a supermarket floor layout in 3D.",
+    "category": "Tools",
+    "icon": "▦",
+    "color": "#d9efff",
+    "path": "./apps/3d-supermarket-floor-layout-designer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Cox Farms Market Layout Studio",
+    "description": "Plan and arrange an interactive Cox Farms Market store layout.",
+    "category": "Tools",
+    "icon": "▤",
+    "color": "#d9f5e5",
+    "path": "./apps/cox-farms-market-floor-plan-studio/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Cox Farms Market Item Flow",
+    "description": "Simulate how items flow through Cox Farms Market.",
+    "category": "Simulation",
+    "icon": "↗",
+    "color": "#d9efff",
+    "path": "./apps/cox-farms-market-item-flow/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Deterministic Event-Driven LLM Architecture",
+    "description": "Explore a 3D deterministic, event-driven architecture for LLM workflows.",
+    "category": "Learning",
+    "icon": "⌘",
+    "color": "#e4dfff",
+    "path": "./apps/deterministic-llm-event-driven-architecture-3d/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Response-Ability",
+    "description": "Explore social and ideological relationships in a 3D topology.",
+    "category": "Learning",
+    "icon": "◎",
+    "color": "#e4dfff",
+    "path": "./apps/response-ability-3d-social-ideological-topology/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Stocking Unit Detail — siggi's Pumpkin & Spice",
+    "description": "View and manage stocking details for siggi's Pumpkin & Spice.",
+    "category": "Inventory",
+    "icon": "▥",
+    "color": "#fff0c2",
+    "path": "./apps/stocking-unit-detail-siggi-s-pumpkin-spice/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "TiltScan",
+    "description": "Scan grocery barcodes for Cox Farms Market.",
+    "category": "Tools",
+    "icon": "▣",
+    "color": "#d9efff",
+    "path": "./apps/tiltscan-grocery-barcode-scanner/",
+    "date": "12-26-2026"
   }
 ]

@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Deterministic Event-Driven LLM Architecture (3D)</title>
+  <!-- Tailwind CSS for clean, responsive glassmorphic HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 for 3D WebGL Rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060913;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Fullscreen 3D Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 3D Projected Floating Labels Layer */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .scene-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(10, 16, 30, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      transition: opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Glassmorphic HUD panels */
+    .glass-panel {
+      background: rgba(11, 17, 32, 0.76);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Custom subtle scrollbar for event log */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+
+    /* Pulse indicator animation */
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.92); }
+    }
+    .pulse-dot {
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D-to-2D Projected Labels -->
+  <div id="labels-layer">
+    <div id="lbl-phase1" class="scene-label text-cyan-300 border-cyan-500/40">
+      PHASE 1 · Domain Reality
+    </div>
+    <div id="lbl-phase2" class="scene-label text-violet-300 border-violet-500/40">
+      PHASE 2 · LLM Logic Simulator
+    </div>
+    <div id="lbl-gate" class="scene-label text-amber-300 border-amber-500/40">
+      Invariant Gate
+    </div>
+    <div id="lbl-phase3" class="scene-label text-emerald-300 border-emerald-500/40">
+      PHASE 3 · Deterministic Code Gen
+    </div>
+    <div id="lbl-state" class="scene-label text-sky-200 border-sky-400/40 font-mono-code">
+      Balance: $100 | Stock: 1
+    </div>
+  </div>
+
+  <!-- Top Navigation & Camera Focus Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pointer-events-none">
+    <!-- Title Badge -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+      <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 pulse-dot shadow-[0_0_10px_#22d3ee]"></div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">
+          Deterministic Event-Driven LLM Engine
+        </h1>
+        <p class="text-[11px] text-slate-400 leading-tight hidden sm:block">
+          Drag to orbit · Scroll/Pinch to zoom · Fire events to test invariants in 3D
+        </p>
+      </div>
+    </div>
+
+    <!-- Camera Presets & Inspector Toggle -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex items-center gap-1 flex-wrap">
+      <button onclick="setCameraPreset('overview')" id="cam-overview"
+        class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium transition bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
+        Overview
+      </button>
+      <button onclick="setCameraPreset('phase1')" id="cam-phase1"
+        class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+        1. Domain
+      </button>
+      <button onclick="setCameraPreset('phase2')" id="cam-phase2"
+        class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+        2. Simulator
+      </button>
+      <button onclick="setCameraPreset('phase3')" id="cam-phase3"
+        class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+        3. Code Gen
+      </button>
+      <button onclick="toggleInspector()" id="btn-inspector-toggle"
+        class="px-3 py-1.5 rounded-xl text-xs font-medium transition bg-slate-800/80 text-slate-200 hover:bg-slate-700 border border-slate-600/40 ml-1">
+        Inspector
+      </button>
+    </div>
+  </header>
+
+  <!-- Right-Side Collapsible Domain & Logic Inspector -->
+  <aside id="inspector-panel"
+    class="fixed top-20 right-3 bottom-24 sm:bottom-20 w-[calc(100%-1.5rem)] sm:w-80 z-20 glass-panel rounded-2xl p-4 flex flex-col gap-3 transition-all duration-300 pointer-events-auto overflow-hidden">
+
+    <!-- Live Domain State Readout -->
+    <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+      <span class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Live Domain State</span>
+      <span id="sim-status-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+        READY
+      </span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <div class="bg-slate-900/75 border border-slate-700/50 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">User Balance</div>
+        <div id="ui-balance" class="text-lg font-bold font-mono-code text-cyan-300">$100</div>
+        <div class="text-[10px] text-slate-500">Invariant: &ge; $0</div>
+      </div>
+      <div class="bg-slate-900/75 border border-slate-700/50 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Item Stock ($40)</div>
+        <div id="ui-stock" class="text-lg font-bold font-mono-code text-violet-300">1</div>
+        <div class="text-[10px] text-slate-500">Invariant: &ge; 0</div>
+      </div>
+    </div>
+
+    <!-- Active Invariants -->
+    <div class="bg-slate-900/60 border border-slate-700/50 rounded-xl p-2.5 space-y-1.5">
+      <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Active Invariants (Rules)</div>
+      <div id="inv-balance" class="flex items-center justify-between text-xs text-slate-300">
+        <span>1. Balance &minus; Price &ge; $0</span>
+        <span class="text-emerald-400 font-mono-code text-[10px]">VALID</span>
+      </div>
+      <div id="inv-stock" class="flex items-center justify-between text-xs text-slate-300">
+        <span>2. Item Stock &minus; 1 &ge; 0</span>
+        <span class="text-emerald-400 font-mono-code text-[10px]">VALID</span>
+      </div>
+    </div>
+
+    <!-- Phase 3 Deterministic Artifacts Status -->
+    <div class="bg-slate-900/60 border border-slate-700/50 rounded-xl p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">Phase 3 Artifacts</span>
+        <span id="gen-count" class="text-[10px] font-mono-code text-slate-400">0 Verified Runs</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div id="art-tests" class="rounded-lg py-1 px-1 text-[10px] bg-slate-800/80 border border-slate-700 text-slate-400 transition">
+          Tests
+        </div>
+        <div id="art-entities" class="rounded-lg py-1 px-1 text-[10px] bg-slate-800/80 border border-slate-700 text-slate-400 transition">
+          Entities
+        </div>
+        <div id="art-handlers" class="rounded-lg py-1 px-1 text-[10px] bg-slate-800/80 border border-slate-700 text-slate-400 transition">
+          Handlers
+        </div>
+      </div>
+    </div>
+
+    <!-- Chronological Event Simulation Log -->
+    <div class="flex-1 flex flex-col min-h-0">
+      <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+        Event Simulation Trace
+      </div>
+      <div id="event-log" class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1 text-xs font-mono-code">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Interactive Event Controls Bar -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl p-2 pointer-events-auto flex flex-wrap items-center justify-center gap-2 max-w-full">
+      <button onclick="manualTrigger('purchase')"
+        class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg shadow-amber-500/20 active:scale-95 transition">
+        Fire: PurchaseAttempted ($40)
+      </button>
+
+      <button onclick="manualTrigger('restock')"
+        class="px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 active:scale-95 transition">
+        + Restock (+1)
+      </button>
+
+      <button onclick="manualTrigger('deposit')"
+        class="px-3 py-2 rounded-xl text-xs font-semibold bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border border-violet-400/40 active:scale-95 transition">
+        + Deposit ($50)
+      </button>
+
+      <button onclick="toggleAutoDemo()" id="btn-auto-demo"
+        class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 active:scale-95 transition">
+        Auto-Demo: ON
+      </button>
+
+      <button onclick="resetSimulation()"
+        class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-600/50 active:scale-95 transition">
+        Reset
+      </button>
+    </div>
+  </footer>
+
+  <!-- Toast Notification Banner (No alert() ever used) -->
+  <div id="toast-banner"
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-8px]">
+    <div id="toast-content" class="glass-panel rounded-full px-4 py-2 text-xs font-semibold border border-cyan-400/40 text-white shadow-xl">
+      Event Processed
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * DETERMINISTIC EVENT-DRIVEN LLM ARCHITECTURE — 3D INTERACTIVE VISUALIZATION
+     * ============================================================================
+     * Visualizes the 3-Phase methodology:
+     *   Phase 1 (Left):   Domain Reality (Entities, State, Invariants, Event Triggers)
+     *   Phase 2 (Center): LLM Logic Simulator (Invariant Gate + Deterministic State Core)
+     *   Phase 3 (Right):  Deterministic Code Generation (Tests, Entities, Event Handlers)
+     */
+
+    // --------------------------------------------------------------------------
+    // 1. DOMAIN STATE & SIMULATION CONTROLLER
+    // --------------------------------------------------------------------------
+    const ITEM_PRICE = 40;
+    const domainState = {
+      balance: 100,
+      stock: 1,
+      verifiedRuns: 0,
+      eventCounter: 0
+    };
+
+    let autoDemoEnabled = true;
+    let autoDemoTimer = null;
+    let autoDemoStep = 0;
+    let inspectorVisible = window.innerWidth >= 640; // Open by default on tablet/desktop, collapsed on mobile
+
+    // --------------------------------------------------------------------------
+    // 2. THREE.JS SCENE GLOBALS
+    // --------------------------------------------------------------------------
+    let scene, camera, renderer;
+    let clock = new THREE.Clock();
+
+    // Scene Object Groups for Animation
+    const animatedRings = [];
+    const ambientParticles = [];
+    const activeEventOrbs = [];
+    const shockwaves = [];
+    const ambientConduitPulses = [];
+
+    // Key 3D Structural References
+    let llmCoreMesh, llmWireMesh;
+    let invariantGateRing, invariantGatePlane;
+    let balanceBarMesh, stockCubesGroup;
+    let phase3Modules = [];
+    let conduitCurve1To2, conduitCurve2To3;
+
+    // Gate Visual Feedback State
+    let gateFlashColor = new THREE.Color(0xf59e0b);
+    let gateFlashIntensity = 0;
+
+    // 3D Anchor Points for Projected HTML Labels
+    const labelAnchors = {
+      phase1: new THREE.Vector3(-9.5, 4.4, 0),
+      phase2: new THREE.Vector3(0, 4.9, 0),
+      gate:   new THREE.Vector3(-3.6, 2.9, 0),
+      phase3: new THREE.Vector3(9.5, 4.4, 0),
+      state:  new THREE.Vector3(0, -3.2, 1.5)
+    };
+
+    // Custom Smooth Spherical Orbit Camera Controller
+    const camState = {
+      theta: 0.22,        // Horizontal angle
+      phi: 1.24,          // Vertical angle
+      radius: 21.5,       // Distance from target
+      target: new THREE.Vector3(0, 0.5, 0),
+
+      // Target values for smooth lerp transitions
+      desiredTheta: 0.22,
+      desiredPhi: 1.24,
+      desiredRadius: 21.5,
+      desiredTarget: new THREE.Vector3(0, 0.5, 0),
+
+      isDragging: false,
+      prevX: 0,
+      prevY: 0,
+      pinchDist: 0
+    };
+
+    // --------------------------------------------------------------------------
+    // 3. INITIALIZE THREE.JS SCENE
+    // --------------------------------------------------------------------------
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060913);
+      scene.fog = new THREE.FogExp2(0x060913, 0.022);
+
+      camera = new THREE.PerspectiveCamera(
+        48,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        150
+      );
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      // Lighting Setup
+      const ambientLight = new THREE.AmbientLight(0x334155, 1.4);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.2);
+      dirLight.position.set(10, 18, 12);
+      scene.add(dirLight);
+
+      // Colored Point Lights for each Phase Zone
+      const p1Light = new THREE.PointLight(0x22d3ee, 2.2, 18);
+      p1Light.position.set(-9.5, 3, 2);
+      scene.add(p1Light);
+
+      const p2Light = new THREE.PointLight(0x8b5cf6, 2.8, 20);
+      p2Light.position.set(0, 3, 3);
+      scene.add(p2Light);
+
+      const p3Light = new THREE.PointLight(0x10b981, 2.2, 18);
+      p3Light.position.set(9.5, 3, 2);
+      scene.add(p3Light);
+
+      // Build Architectural Components
+      buildEnvironmentFloor();
+      buildPhase1DomainReality();
+      buildPhase2LLMSimulator();
+      buildPhase3CodeGen();
+      buildConduits();
+      buildAmbientParticles();
+
+      // Responsive Handling & Controls
+      setupControls(container);
+      window.addEventListener('resize', onWindowResize);
+
+      // Sync Initial UI
+      if (!inspectorVisible) {
+        document.getElementById('inspector-panel').classList.add('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      }
+      updateInspectorUI();
+      addLogEntry('SYSTEM', 'Domain Reality initialized. Balance: $100, Stock: 1.', 'info');
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. BUILD 3D ARCHITECTURAL ZONES
+    // --------------------------------------------------------------------------
+
+    /** Architectural Blueprint Grid & Subtle Starfield Floor */
+    function buildEnvironmentFloor() {
+      const gridHelper = new THREE.GridHelper(60, 48, 0x1e293b, 0x0f172a);
+      gridHelper.position.y = -4.2;
+      scene.add(gridHelper);
+
+      // Subtle glowing base discs under each of the 3 phases
+      const discGeo = new THREE.RingGeometry(2.6, 2.85, 48);
+      const phases = [
+        { x: -9.5, color: 0x06b6d4 },
+        { x: 0,    color: 0x8b5cf6 },
+        { x: 9.5,  color: 0x10b981 }
+      ];
+
+      phases.forEach(p => {
+        const mat = new THREE.MeshBasicMaterial({
+          color: p.color,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.35
+        });
+        const disc = new THREE.Mesh(discGeo, mat);
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(p.x, -4.15, 0);
+        scene.add(disc);
+      });
+    }
+
+    /** PHASE 1 (Left, x = -9.5): Capturing Domain Reality */
+    function buildPhase1DomainReality() {
+      const group = new THREE.Group();
+      group.position.set(-9.5, 0, 0);
+
+      // Central Source-of-Truth Monolith (Octahedron Crystal)
+      const crystalGeo = new THREE.OctahedronGeometry(1.5, 0);
+      const crystalMat = new THREE.MeshStandardMaterial({
+        color: 0x0891b2,
+        emissive: 0x06b6d4,
+        emissiveIntensity: 0.45,
+        metalness: 0.35,
+        roughness: 0.2,
+        flatShading: true
+      });
+      const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+      crystal.position.y = 0.6;
+      group.add(crystal);
+
+      // Wireframe outer shell
+      const wireGeo = new THREE.OctahedronGeometry(1.9, 0);
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.35
+      });
+      const wire = new THREE.Mesh(wireGeo, wireMat);
+      wire.position.y = 0.6;
+      group.add(wire);
+      animatedRings.push({ mesh: crystal, speedY: 0.4, speedX: 0.15 });
+      animatedRings.push({ mesh: wire, speedY: -0.25, speedX: 0.1 });
+
+      // 3 Surrounding Pillars representing Entities, Events, and Invariants
+      const pillarPositions = [
+        { x: -1.6, z: 1.4, color: 0x38bdf8 }, // Entities
+        { x: 1.4,  z: 1.5, color: 0xf59e0b }, // Events
+        { x: -0.2, z: -1.9, color: 0xf43f5e } // Invariants
+      ];
+
+      pillarPositions.forEach((pos, idx) => {
+        const pGeo = new THREE.BoxGeometry(0.65, 2.2, 0.65);
+        const pMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          emissive: pos.color,
+          emissiveIntensity: 0.35,
+          roughness: 0.3,
+          metalness: 0.7
+        });
+        const pillar = new THREE.Mesh(pGeo, pMat);
+        pillar.position.set(pos.x, -1.6, pos.z);
+        group.add(pillar);
+
+        // Floating cap above each pillar
+        const capGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+        const capMat = new THREE.MeshBasicMaterial({ color: pos.color, wireframe: true });
+        const cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.set(pos.x, -0.1, pos.z);
+        group.add(cap);
+        animatedRings.push({ mesh: cap, speedY: 0.8 + idx * 0.2, speedX: 0.4 });
+      });
+
+      // Pedestal
+      const baseGeo = new THREE.CylinderGeometry(2.3, 2.7, 0.4, 6);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.8,
+        roughness: 0.3
+      });
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = -3.9;
+      group.add(base);
+
+      scene.add(group);
+    }
+
+    /** PHASE 2 (Center, x = 0): LLM Logic Simulator & Invariant Gate */
+    function buildPhase2LLMSimulator() {
+      const group = new THREE.Group();
+      group.position.set(0, 0, 0);
+
+      // 1. LLM Core (Icosahedron + Nested Gyroscope Rings)
+      const coreGeo = new THREE.IcosahedronGeometry(1.55, 1);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x4c1d95,
+        emissive: 0x7c3aed,
+        emissiveIntensity: 0.55,
+        metalness: 0.4,
+        roughness: 0.2,
+        flatShading: true
+      });
+      llmCoreMesh = new THREE.Mesh(coreGeo, coreMat);
+      llmCoreMesh.position.y = 0.8;
+      group.add(llmCoreMesh);
+
+      const coreWireGeo = new THREE.IcosahedronGeometry(1.95, 1);
+      const coreWireMat = new THREE.MeshBasicMaterial({
+        color: 0xa78bfa,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.35
+      });
+      llmWireMesh = new THREE.Mesh(coreWireGeo, coreWireMat);
+      llmWireMesh.position.y = 0.8;
+      group.add(llmWireMesh);
+
+      // Gyroscopic Orbital Rings around LLM Core
+      const ringSpecs = [
+        { r: 2.45, tube: 0.045, color: 0x8b5cf6, sx: 0.45, sy: 0.3, sz: 0.1 },
+        { r: 2.85, tube: 0.035, color: 0x38bdf8, sx: -0.25, sy: 0.5, sz: 0.2 }
+      ];
+      ringSpecs.forEach(spec => {
+        const rGeo = new THREE.TorusGeometry(spec.r, spec.tube, 12, 64);
+        const rMat = new THREE.MeshBasicMaterial({
+          color: spec.color,
+          transparent: true,
+          opacity: 0.65
+        });
+        const ring = new THREE.Mesh(rGeo, rMat);
+        ring.position.y = 0.8;
+        group.add(ring);
+        animatedRings.push({ mesh: ring, speedX: spec.sx, speedY: spec.sy, speedZ: spec.sz });
+      });
+
+      // 2. Invariant Gate (Hexagonal Shield positioned at x = -3.6)
+      const gateGroup = new THREE.Group();
+      gateGroup.position.set(-3.6, 0.8, 0);
+
+      const gateRingGeo = new THREE.TorusGeometry(1.45, 0.11, 8, 6);
+      const gateRingMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.6,
+        metalness: 0.6,
+        roughness: 0.25
+      });
+      invariantGateRing = new THREE.Mesh(gateRingGeo, gateRingMat);
+      invariantGateRing.rotation.y = Math.PI / 2;
+      gateGroup.add(invariantGateRing);
+
+      // Translucent Energy Membrane inside the Invariant Gate
+      const gatePlaneGeo = new THREE.CircleGeometry(1.38, 6);
+      const gatePlaneMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide
+      });
+      invariantGatePlane = new THREE.Mesh(gatePlaneGeo, gatePlaneMat);
+      invariantGatePlane.rotation.y = Math.PI / 2;
+      gateGroup.add(invariantGatePlane);
+
+      group.add(gateGroup);
+
+      // 3. Live 3D State Visualizer Pedestal (Below the LLM Core)
+      const stateBaseGeo = new THREE.CylinderGeometry(2.5, 2.9, 0.45, 32);
+      const stateBaseMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.8,
+        roughness: 0.3
+      });
+      const stateBase = new THREE.Mesh(stateBaseGeo, stateBaseMat);
+      stateBase.position.y = -3.9;
+      group.add(stateBase);
+
+      // Balance Bar (Cyan glowing cylinder that scales vertically with User Balance)
+      const balGeo = new THREE.CylinderGeometry(0.45, 0.45, 1, 20);
+      balGeo.translate(0, 0.5, 0); // Anchor at bottom
+      const balMat = new THREE.MeshStandardMaterial({
+        color: 0x06b6d4,
+        emissive: 0x22d3ee,
+        emissiveIntensity: 0.6,
+        roughness: 0.2
+      });
+      balanceBarMesh = new THREE.Mesh(balGeo, balMat);
+      balanceBarMesh.position.set(-1.1, -3.65, 1.1);
+      group.add(balanceBarMesh);
+
+      // Stock Cubes Container (Glowing violet cubes representing Item Stock count)
+      stockCubesGroup = new THREE.Group();
+      stockCubesGroup.position.set(1.1, -3.65, 1.1);
+      group.add(stockCubesGroup);
+
+      scene.add(group);
+      sync3DStateVisuals();
+    }
+
+    /** PHASE 3 (Right, x = +9.5): Deterministic Code Generation */
+    function buildPhase3CodeGen() {
+      const group = new THREE.Group();
+      group.position.set(9.5, 0, 0);
+
+      // Three stacked/offset holographic output modules: Tests, Entities, Handlers
+      const moduleSpecs = [
+        { y: 2.2,  z: 0,    color: 0x10b981, label: 'Tests' },
+        { y: 0.2,  z: 1.1,  color: 0x34d399, label: 'Entities' },
+        { y: -1.6, z: -0.9, color: 0x059669, label: 'Handlers' }
+      ];
+
+      moduleSpecs.forEach((spec, i) => {
+        const modGroup = new THREE.Group();
+        modGroup.position.set(0, spec.y, spec.z);
+
+        const boxGeo = new THREE.BoxGeometry(2.4, 0.85, 1.35);
+        const boxMat = new THREE.MeshStandardMaterial({
+          color: 0x064e3b,
+          emissive: spec.color,
+          emissiveIntensity: 0.18, // Brightens when verified runs increase
+          metalness: 0.5,
+          roughness: 0.25
+        });
+        const box = new THREE.Mesh(boxGeo, boxMat);
+        modGroup.add(box);
+
+        const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0x6ee7b7,
+          transparent: true,
+          opacity: 0.5
+        });
+        const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+        modGroup.add(edges);
+
+        group.add(modGroup);
+        phase3Modules.push({ group: modGroup, mesh: box, baseY: spec.y, phaseOffset: i * 1.4 });
+      });
+
+      // Pedestal
+      const baseGeo = new THREE.CylinderGeometry(2.3, 2.7, 0.4, 6);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.8,
+        roughness: 0.3
+      });
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = -3.9;
+      group.add(base);
+
+      scene.add(group);
+    }
+
+    /** Curved Glowing Energy Conduits Connecting Phase 1 -> Phase 2 -> Phase 3 */
+    function buildConduits() {
+      // Curve 1: Phase 1 -> Invariant Gate -> LLM Core
+      conduitCurve1To2 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-8.2, 0.6, 0),
+        new THREE.Vector3(-5.8, 0.9, 0.3),
+        new THREE.Vector3(-3.6, 0.8, 0), // Passes dead-center through Invariant Gate
+        new THREE.Vector3(-1.4, 0.8, 0)
+      ]);
+
+      // Curve 2: LLM Core -> Phase 3 Deterministic Code Gen
+      conduitCurve2To3 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.8, 0.8, 0),
+        new THREE.Vector3(4.8, 1.3, -0.3),
+        new THREE.Vector3(8.2, 0.8, 0)
+      ]);
+
+      const tubeMat1 = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.22
+      });
+      const tube1 = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve1To2, 48, 0.08, 8, false), tubeMat1);
+      scene.add(tube1);
+
+      const tubeMat2 = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.22
+      });
+      const tube2 = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve2To3, 48, 0.08, 8, false), tubeMat2);
+      scene.add(tube2);
+
+      // Subtle continuous ambient data pulses along the conduits
+      for (let i = 0; i < 6; i++) {
+        const isFirst = i < 3;
+        const pGeo = new THREE.SphereGeometry(0.11, 10, 10);
+        const pMat = new THREE.MeshBasicMaterial({
+          color: isFirst ? 0x38bdf8 : 0x34d399,
+          transparent: true,
+          opacity: 0.7
+        });
+        const pulse = new THREE.Mesh(pGeo, pMat);
+        scene.add(pulse);
+        ambientConduitPulses.push({
+          mesh: pulse,
+          curve: isFirst ? conduitCurve1To2 : conduitCurve2To3,
+          t: (i % 3) / 3,
+          speed: 0.16
+        });
+      }
+    }
+
+    /** Ambient Floating Space/Data Particles */
+    function buildAmbientParticles() {
+      const count = 180;
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array(count * 3);
+
+      for (let i = 0; i < count; i++) {
+        positions[i * 3]     = (Math.random() - 0.5) * 42;
+        positions[i * 3 + 1] = (Math.random() - 0.35) * 18;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 28;
+      }
+
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0x64748b,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.55
+      });
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      ambientParticles.push(points);
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. LIVE 3D STATE SYNC & EVENT ORB SIMULATION
+    // --------------------------------------------------------------------------
+
+    /** Updates the 3D Balance Bar and 3D Stock Cubes to reflect current domainState */
+    function sync3DStateVisuals() {
+      // Scale Balance bar (max visual height around 2.8)
+      const targetScaleY = Math.max(0.08, Math.min(2.8, (domainState.balance / 100) * 1.6));
+      balanceBarMesh.scale.y = targetScaleY;
+
+      // Rebuild Stock Cubes stack
+      while (stockCubesGroup.children.length > 0) {
+        stockCubesGroup.remove(stockCubesGroup.children[0]);
+      }
+
+      const displayStock = Math.min(domainState.stock, 6);
+      for (let i = 0; i < displayStock; i++) {
+        const cGeo = new THREE.BoxGeometry(0.62, 0.52, 0.62);
+        const cMat = new THREE.MeshStandardMaterial({
+          color: 0x8b5cf6,
+          emissive: 0xa78bfa,
+          emissiveIntensity: 0.55,
+          roughness: 0.2
+        });
+        const cube = new THREE.Mesh(cGeo, cMat);
+        cube.position.y = 0.28 + i * 0.62;
+        stockCubesGroup.add(cube);
+      }
+
+      // If stock is 0, show a dim hollow wireframe outline
+      if (domainState.stock === 0) {
+        const emptyGeo = new THREE.BoxGeometry(0.62, 0.52, 0.62);
+        const emptyMat = new THREE.MeshBasicMaterial({
+          color: 0xf43f5e,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.45
+        });
+        const emptyBox = new THREE.Mesh(emptyGeo, emptyMat);
+        emptyBox.position.y = 0.28;
+        stockCubesGroup.add(emptyBox);
+      }
+
+      // Update floating 3D state label
+      document.getElementById('lbl-state').textContent =
+        `Balance: $${domainState.balance} | Stock: ${domainState.stock}`;
+    }
+
+    /** Creates an expanding 3D shockwave ring at the Invariant Gate */
+    function spawnShockwave(position, colorHex) {
+      const geo = new THREE.RingGeometry(0.3, 0.48, 32);
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(position);
+      mesh.rotation.y = Math.PI / 2;
+      scene.add(mesh);
+
+      shockwaves.push({
+        mesh,
+        age: 0,
+        maxAge: 0.75
+      });
+    }
+
+    /**
+     * Fires an event from Phase 1 into the Phase 2 Invariant Gate & LLM Simulator.
+     * Evaluates invariants strictly and deterministically.
+     */
+    function triggerEvent(type) {
+      domainState.eventCounter++;
+      const id = domainState.eventCounter;
+
+      // Determine outcome deterministically against invariants
+      let willPass = true;
+      let eventName = '';
+      let outcomeText = '';
+      let orbColor = 0xf59e0b; // Amber default for PurchaseAttempted
+
+      if (type === 'purchase') {
+        eventName = `PurchaseAttempted(#${id})`;
+        if (domainState.stock < 1) {
+          willPass = false;
+          outcomeText = 'REJECTED · Invariant Violated: Item Stock cannot drop below 0.';
+        } else if (domainState.balance < ITEM_PRICE) {
+          willPass = false;
+          outcomeText = 'REJECTED · Invariant Violated: User Balance cannot drop below $0.';
+        } else {
+          willPass = true;
+          outcomeText = 'ACCEPTED · Balance -$40, Stock -1. ReceiptGenerated -> Phase 3.';
+        }
+      } else if (type === 'restock') {
+        eventName = `RestockItem(#${id})`;
+        orbColor = 0x22d3ee;
+        willPass = true;
+        outcomeText = 'ACCEPTED · Item Stock +1. InventoryReplenished.';
+      } else if (type === 'deposit') {
+        eventName = `DepositFunds(#${id})`;
+        orbColor = 0xa78bfa;
+        willPass = true;
+        outcomeText = 'ACCEPTED · User Balance +$50. AccountCredited.';
+      }
+
+      // Create the 3D Event Orb launching from Phase 1
+      const orbGeo = new THREE.SphereGeometry(0.36, 20, 20);
+      const orbMat = new THREE.MeshStandardMaterial({
+        color: orbColor,
+        emissive: orbColor,
+        emissiveIntensity: 0.9,
+        roughness: 0.1
+      });
+      const orbMesh = new THREE.Mesh(orbGeo, orbMat);
+      orbMesh.position.copy(conduitCurve1To2.getPoint(0));
+      scene.add(orbMesh);
+
+      activeEventOrbs.push({
+        mesh: orbMesh,
+        type,
+        eventName,
+        outcomeText,
+        willPass,
+        stage: 'toGate', // 'toGate' -> 'toCore' -> 'toPhase3' OR 'rejected'
+        t: 0,
+        vel: new THREE.Vector3(),
+        ageAfterReject: 0
+      });
+
+      addLogEntry('TRIGGER', `${eventName} dispatched to LLM Simulator`, 'pending');
+    }
+
+    /** Executes state mutation when an orb clears the Invariant Gate */
+    function applyDeterministicMutation(orb) {
+      if (orb.type === 'purchase') {
+        domainState.balance -= ITEM_PRICE;
+        domainState.stock -= 1;
+        domainState.verifiedRuns += 1;
+      } else if (orb.type === 'restock') {
+        domainState.stock += 1;
+      } else if (orb.type === 'deposit') {
+        domainState.balance += 50;
+      }
+
+      sync3DStateVisuals();
+      updateInspectorUI();
+      addLogEntry('VALID', orb.outcomeText, 'success');
+      showToast(orb.outcomeText, 'success');
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. USER CONTROLS & AUTO-DEMO LOOP
+    // --------------------------------------------------------------------------
+
+    function manualTrigger(type) {
+      // Stop Auto-Demo cleanly when user takes manual control
+      if (autoDemoEnabled) {
+        autoDemoEnabled = false;
+        clearTimeout(autoDemoTimer);
+        updateAutoDemoButton();
+      }
+      triggerEvent(type);
+    }
+
+    function toggleAutoDemo() {
+      autoDemoEnabled = !autoDemoEnabled;
+      updateAutoDemoButton();
+      if (autoDemoEnabled) {
+        scheduleNextAutoDemoStep(600);
+        showToast('Auto-Demo sequence resumed', 'info');
+      } else {
+        clearTimeout(autoDemoTimer);
+        showToast('Auto-Demo paused — Manual control active', 'info');
+      }
+    }
+
+    function updateAutoDemoButton() {
+      const btn = document.getElementById('btn-auto-demo');
+      if (autoDemoEnabled) {
+        btn.textContent = 'Auto-Demo: ON';
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 active:scale-95 transition';
+      } else {
+        btn.textContent = 'Auto-Demo: OFF';
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-400 border border-slate-600/40 active:scale-95 transition';
+      }
+    }
+
+    function scheduleNextAutoDemoStep(delayMs) {
+      clearTimeout(autoDemoTimer);
+      if (!autoDemoEnabled) return;
+
+      autoDemoTimer = setTimeout(() => {
+        if (!autoDemoEnabled) return;
+
+        if (autoDemoStep === 0) {
+          // Step 1: Valid PurchaseAttempted (Balance $100 -> $60, Stock 1 -> 0)
+          triggerEvent('purchase');
+          autoDemoStep = 1;
+          scheduleNextAutoDemoStep(3600);
+        } else if (autoDemoStep === 1) {
+          // Step 2: Invalid PurchaseAttempted (Stock is 0 -> Deterministic Rejection!)
+          triggerEvent('purchase');
+          autoDemoStep = 2;
+          scheduleNextAutoDemoStep(3600);
+        } else {
+          // Step 3: Restock & Deposit back to clean state
+          resetSimulation(true);
+          autoDemoStep = 0;
+          scheduleNextAutoDemoStep(2200);
+        }
+      }, delayMs);
+    }
+
+    function resetSimulation(isAuto = false) {
+      domainState.balance = 100;
+      domainState.stock = 1;
+      if (!isAuto) {
+        domainState.verifiedRuns = 0;
+        domainState.eventCounter = 0;
+        document.getElementById('event-log').innerHTML = '';
+      }
+      sync3DStateVisuals();
+      updateInspectorUI();
+      addLogEntry('RESET', 'State restored -> Balance: $100, Stock: 1', 'info');
+      if (!isAuto) {
+        showToast('Domain State Reset', 'info');
+      }
+    }
+
+    function toggleInspector() {
+      inspectorVisible = !inspectorVisible;
+      const panel = document.getElementById('inspector-panel');
+      if (inspectorVisible) {
+        panel.classList.remove('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      } else {
+        panel.classList.add('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. HUD UPDATES (INSPECTOR, EVENT LOG, TOASTS)
+    // --------------------------------------------------------------------------
+
+    function updateInspectorUI() {
+      document.getElementById('ui-balance').textContent = `$${domainState.balance}`;
+      document.getElementById('ui-stock').textContent = `${domainState.stock}`;
+
+      // Invariant status indicators for next PurchaseAttempted
+      const invBal = document.getElementById('inv-balance');
+      const invStock = document.getElementById('inv-stock');
+
+      if (domainState.balance >= ITEM_PRICE) {
+        invBal.children[1].textContent = 'PASSES';
+        invBal.children[1].className = 'text-emerald-400 font-mono-code text-[10px]';
+      } else {
+        invBal.children[1].textContent = 'WILL REJECT';
+        invBal.children[1].className = 'text-rose-400 font-mono-code text-[10px] font-bold';
+      }
+
+      if (domainState.stock >= 1) {
+        invStock.children[1].textContent = 'PASSES';
+        invStock.children[1].className = 'text-emerald-400 font-mono-code text-[10px]';
+      } else {
+        invStock.children[1].textContent = 'WILL REJECT';
+        invStock.children[1].className = 'text-rose-400 font-mono-code text-[10px] font-bold';
+      }
+
+      // Phase 3 Artifact Badges
+      document.getElementById('gen-count').textContent = `${domainState.verifiedRuns} Verified Run${domainState.verifiedRuns === 1 ? '' : 's'}`;
+      const unlocked = domainState.verifiedRuns > 0;
+      ['art-tests', 'art-entities', 'art-handlers'].forEach(id => {
+        const el = document.getElementById(id);
+        if (unlocked) {
+          el.className = 'rounded-lg py-1 px-1 text-[10px] font-semibold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.25)] transition';
+        } else {
+          el.className = 'rounded-lg py-1 px-1 text-[10px] bg-slate-800/80 border border-slate-700 text-slate-400 transition';
+        }
+      });
+    }
+
+    function addLogEntry(tag, message, tone) {
+      const log = document.getElementById('event-log');
+      const entry = document.createElement('div');
+
+      let tagColor = 'text-sky-400';
+      let borderColor = 'border-slate-700/60';
+      if (tone === 'success') { tagColor = 'text-emerald-400'; borderColor = 'border-emerald-500/35'; }
+      if (tone === 'error')   { tagColor = 'text-rose-400';    borderColor = 'border-rose-500/45'; }
+      if (tone === 'pending') { tagColor = 'text-amber-400';   borderColor = 'border-amber-500/30'; }
+
+      entry.className = `p-2 rounded-lg bg-slate-900/75 border ${borderColor} text-[11px] leading-snug`;
+      entry.innerHTML = `<span class="font-bold ${tagColor}">[${tag}]</span> <span class="text-slate-300">${message}</span>`;
+
+      log.prepend(entry);
+      // Keep log concise
+      while (log.children.length > 25) {
+        log.removeChild(log.lastChild);
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(text, tone = 'info') {
+      const banner = document.getElementById('toast-banner');
+      const content = document.getElementById('toast-content');
+
+      let borderClass = 'border-cyan-400/50 text-cyan-100';
+      if (tone === 'success') borderClass = 'border-emerald-400/60 text-emerald-200';
+      if (tone === 'error')   borderClass = 'border-rose-500/70 text-rose-200';
+
+      content.className = `glass-panel rounded-full px-4 py-2 text-xs font-semibold border shadow-xl ${borderClass}`;
+      content.textContent = text;
+
+      banner.classList.remove('opacity-0', 'translate-y-[-8px]');
+      banner.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', 'translate-y-[-8px]');
+      }, 2600);
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. CAMERA PRESETS & MOUSE/TOUCH ORBIT CONTROLS
+    // --------------------------------------------------------------------------
+
+    function setCameraPreset(preset) {
+      // Highlight active button
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.className = 'cam-btn px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800/80 border border-transparent';
+      });
+      const activeBtn = document.getElementById(`cam-${preset}`);
+      if (activeBtn) {
+        activeBtn.className = 'cam-btn px-3 py-1.5 rounded-xl text-xs font-medium transition bg-cyan-500/20 text-cyan-300 border border-cyan-400/40';
+      }
+
+      if (preset === 'overview') {
+        camState.desiredTheta = 0.22;
+        camState.desiredPhi = 1.24;
+        camState.desiredRadius = window.innerWidth < 640 ? 30 : 21.5;
+        camState.desiredTarget.set(0, 0.5, 0);
+      } else if (preset === 'phase1') {
+        camState.desiredTheta = 0.45;
+        camState.desiredPhi = 1.2;
+        camState.desiredRadius = 11.5;
+        camState.desiredTarget.set(-9.5, 0.2, 0);
+      } else if (preset === 'phase2') {
+        camState.desiredTheta = -0.18;
+        camState.desiredPhi = 1.25;
+        camState.desiredRadius = 12.5;
+        camState.desiredTarget.set(-0.6, 0.2, 0);
+      } else if (preset === 'phase3') {
+        camState.desiredTheta = -0.45;
+        camState.desiredPhi = 1.2;
+        camState.desiredRadius = 11.5;
+        camState.desiredTarget.set(9.5, 0.2, 0);
+      }
+    }
+
+    function setupControls(container) {
+      // Mouse Orbit
+      container.addEventListener('mousedown', e => {
+        camState.isDragging = true;
+        camState.prevX = e.clientX;
+        camState.prevY = e.clientY;
+      });
+
+      window.addEventListener('mouseup', () => {
+        camState.isDragging = false;
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (!camState.isDragging) return;
+        const dx = e.clientX - camState.prevX;
+        const dy = e.clientY - camState.prevY;
+        camState.prevX = e.clientX;
+        camState.prevY = e.clientY;
+
+        camState.desiredTheta -= dx * 0.0065;
+        camState.desiredPhi = Math.max(0.35, Math.min(Math.PI / 2 - 0.06, camState.desiredPhi - dy * 0.0065));
+      });
+
+      // Mouse Wheel Zoom
+      container.addEventListener('wheel', e => {
+        e.preventDefault();
+        camState.desiredRadius = Math.max(7, Math.min(38, camState.desiredRadius + e.deltaY * 0.014));
+      }, { passive: false });
+
+      // Touch Orbit & Pinch Zoom
+      container.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          camState.isDragging = true;
+          camState.prevX = e.touches[0].clientX;
+          camState.prevY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          camState.isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          camState.pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: false });
+
+      container.addEventListener('touchmove', e => {
+        e.preventDefault();
+        if (e.touches.length === 1 && camState.isDragging) {
+          const dx = e.touches[0].clientX - camState.prevX;
+          const dy = e.touches[0].clientY - camState.prevY;
+          camState.prevX = e.touches[0].clientX;
+          camState.prevY = e.touches[0].clientY;
+
+          camState.desiredTheta -= dx * 0.0075;
+          camState.desiredPhi = Math.max(0.35, Math.min(Math.PI / 2 - 0.06, camState.desiredPhi - dy * 0.0075));
+        } else if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const delta = camState.pinchDist - dist;
+          camState.pinchDist = dist;
+          camState.desiredRadius = Math.max(7, Math.min(38, camState.desiredRadius + delta * 0.05));
+        }
+      }, { passive: false });
+
+      container.addEventListener('touchend', () => {
+        camState.isDragging = false;
+      });
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. 3D-TO-2D FLOATING LABELS PROJECTION
+    // --------------------------------------------------------------------------
+    function updateProjectedLabels() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const entries = [
+        ['lbl-phase1', labelAnchors.phase1],
+        ['lbl-phase2', labelAnchors.phase2],
+        ['lbl-gate',   labelAnchors.gate],
+        ['lbl-phase3', labelAnchors.phase3],
+        ['lbl-state',  labelAnchors.state]
+      ];
+
+      entries.forEach(([id, worldPos]) => {
+        const el = document.getElementById(id);
+        const projected = worldPos.clone().project(camera);
+
+        // Hide label if behind camera
+        if (projected.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+
+        const x = (projected.x * 0.5 + 0.5) * width;
+        const y = (-projected.y * 0.5 + 0.5) * height;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = '1';
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 10. MAIN ANIMATION LOOP
+    // --------------------------------------------------------------------------
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Smooth Camera Interpolation
+      camState.theta += (camState.desiredTheta - camState.theta) * 0.08;
+      camState.phi += (camState.desiredPhi - camState.phi) * 0.08;
+      camState.radius += (camState.desiredRadius - camState.radius) * 0.08;
+      camState.target.lerp(camState.desiredTarget, 0.08);
+
+      camera.position.x = camState.target.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta);
+      camera.position.y = camState.target.y + camState.radius * Math.cos(camState.phi);
+      camera.position.z = camState.target.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta);
+      camera.lookAt(camState.target);
+
+      // 2. Rotate Core Geometries & Orbital Rings
+      animatedRings.forEach(item => {
+        if (item.speedX) item.mesh.rotation.x += item.speedX * dt;
+        if (item.speedY) item.mesh.rotation.y += item.speedY * dt;
+        if (item.speedZ) item.mesh.rotation.z += item.speedZ * dt;
+      });
+
+      if (llmCoreMesh && llmWireMesh) {
+        llmCoreMesh.rotation.y = elapsed * 0.35;
+        llmCoreMesh.rotation.x = Math.sin(elapsed * 0.5) * 0.2;
+        llmWireMesh.rotation.y = -elapsed * 0.22;
+      }
+
+      // 3. Gently float Phase 3 Code Gen Modules & glow when verified
+      const verifiedGlow = domainState.verifiedRuns > 0 ? 0.52 + Math.sin(elapsed * 3) * 0.12 : 0.16;
+      phase3Modules.forEach(mod => {
+        mod.group.position.y = mod.baseY + Math.sin(elapsed * 1.5 + mod.phaseOffset) * 0.14;
+        mod.mesh.material.emissiveIntensity += (verifiedGlow - mod.mesh.material.emissiveIntensity) * 0.08;
+      });
+
+      // 4. Animate Ambient Conduit Pulses
+      ambientConduitPulses.forEach(p => {
+        p.t = (p.t + p.speed * dt) % 1;
+        p.mesh.position.copy(p.curve.getPoint(p.t));
+      });
+
+      // 5. Animate Active Event Orbs (Phase 1 -> Gate -> LLM Core -> Phase 3 OR Deflect)
+      for (let i = activeEventOrbs.length - 1; i >= 0; i--) {
+        const orb = activeEventOrbs[i];
+
+        if (orb.stage === 'toGate') {
+          orb.t += dt * 0.65;
+          // Gate sits at approximately t = 0.67 along conduitCurve1To2
+          if (orb.t >= 0.67) {
+            orb.t = 0.67;
+            const gatePos = conduitCurve1To2.getPoint(0.67);
+
+            if (orb.willPass) {
+              // PASSED INVARIANT GATE!
+              gateFlashColor.setHex(0x10b981);
+              gateFlashIntensity = 1.0;
+              spawnShockwave(gatePos, 0x10b981);
+              orb.mesh.material.color.setHex(0x10b981);
+              orb.mesh.material.emissive.setHex(0x10b981);
+              orb.stage = 'toCore';
+            } else {
+              // VIOLATED INVARIANT -> REJECT & DEFLECT!
+              gateFlashColor.setHex(0xf43f5e);
+              gateFlashIntensity = 1.0;
+              spawnShockwave(gatePos, 0xf43f5e);
+              orb.mesh.material.color.setHex(0xf43f5e);
+              orb.mesh.material.emissive.setHex(0xf43f5e);
+              orb.vel.set(-4.5, 3.2, (Math.random() - 0.5) * 4.0);
+              orb.stage = 'rejected';
+
+              addLogEntry('REJECTED', orb.outcomeText, 'error');
+              showToast(orb.outcomeText, 'error');
+            }
+          }
+          orb.mesh.position.copy(conduitCurve1To2.getPoint(orb.t));
+        } else if (orb.stage === 'toCore') {
+          orb.t += dt * 0.65;
+          if (orb.t >= 1.0) {
+            // Reached LLM Core -> Mutate State & spawn ReceiptGenerated toward Phase 3
+            applyDeterministicMutation(orb);
+            orb.stage = 'toPhase3';
+            orb.t = 0;
+          } else {
+            orb.mesh.position.copy(conduitCurve1To2.getPoint(orb.t));
+          }
+        } else if (orb.stage === 'toPhase3') {
+          orb.t += dt * 0.72;
+          if (orb.t >= 1.0) {
+            // Reached Phase 3 -> Dissolve into Deterministic Code Modules
+            scene.remove(orb.mesh);
+            activeEventOrbs.splice(i, 1);
+          } else {
+            orb.mesh.position.copy(conduitCurve2To3.getPoint(orb.t));
+          }
+        } else if (orb.stage === 'rejected') {
+          orb.ageAfterReject += dt;
+          orb.vel.y -= 9.5 * dt; // Gravity arc as it bounces away
+          orb.mesh.position.addScaledVector(orb.vel, dt);
+          const scale = Math.max(0.01, 1 - orb.ageAfterReject * 1.15);
+          orb.mesh.scale.setScalar(scale);
+
+          if (orb.ageAfterReject > 0.9) {
+            scene.remove(orb.mesh);
+            activeEventOrbs.splice(i, 1);
+          }
+        }
+      }
+
+      // 6. Animate Invariant Gate Flash Decay
+      if (gateFlashIntensity > 0.01) {
+        gateFlashIntensity = Math.max(0, gateFlashIntensity - dt * 1.6);
+        const baseAmber = new THREE.Color(0xf59e0b);
+        const blended = baseAmber.clone().lerp(gateFlashColor, gateFlashIntensity);
+        invariantGateRing.material.color.copy(blended);
+        invariantGateRing.material.emissive.copy(blended);
+        invariantGatePlane.material.color.copy(blended);
+        invariantGatePlane.material.opacity = 0.16 + gateFlashIntensity * 0.35;
+      }
+
+      // 7. Animate Shockwaves
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.age += dt;
+        const progress = sw.age / sw.maxAge;
+        sw.mesh.scale.setScalar(1 + progress * 4.5);
+        sw.mesh.material.opacity = Math.max(0, 0.9 * (1 - progress));
+
+        if (sw.age >= sw.maxAge) {
+          scene.remove(sw.mesh);
+          shockwaves.splice(i, 1);
+        }
+      }
+
+      // 8. Slowly drift ambient starfield
+      ambientParticles.forEach(p => {
+        p.rotation.y = elapsed * 0.015;
+      });
+
+      // Render & Sync HTML Floating Labels
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    // --------------------------------------------------------------------------
+    // 11. BOOTSTRAP ON WINDOW LOAD
+    // --------------------------------------------------------------------------
+    window.onload = function () {
+      initScene();
+      if (window.innerWidth < 640) {
+        camState.radius = 30;
+        camState.desiredRadius = 30;
+      }
+      animate();
+      // Start the live demonstration automatically
+      scheduleNextAutoDemoStep(1400);
+    };
+  </script>
+</body>
+</html>
