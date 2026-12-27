@@ -7,7 +7,8 @@
     "color": "#e4dfff",
     "path": "./apps/noon-clock/",
     "date": "12-26=2026"
-  },  {
+  },
+  {
     "name": "Primordial Germ Cell Cycle",
     "description": "Human perpetuation.",
     "category": "Creative",
@@ -15,7 +16,7 @@
     "color": "#e4dfff",
     "path": "./apps/primordial-germ-cell-cycle/",
     "date": "12-26=2026"
-  },  
+  },
   {
     "name": "Color Mood",
     "description": "A tiny palette picker for when your brain needs a color nudge.",
@@ -24,5 +25,77 @@
     "color": "#e4dfff",
     "path": "./apps/color-mood/",
     "date": "JUST FOR FUN"
+  },
+  {
+    "name": "3D Stocking Unit GLB Builder & Viewer",
+    "description": "Create stocking-unit models and inspect GLB or GLTF files.",
+    "category": "Tools",
+    "icon": "▣",
+    "color": "#d9efff",
+    "path": "./apps/3d-stocking-unit-glb-builder-viewer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Vibe Stocking App (duplicate)",
+    "description": "Manage and visualize product stocking in a 3D store workflow.",
+    "category": "Inventory",
+    "icon": "◈",
+    "color": "#e4dfff",
+    "path": "./apps/glb-vibe-stocking-app/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Shelf Life Dates",
+    "description": "Calculate product expiration dates and shelf life.",
+    "category": "Tools",
+    "icon": "⌛",
+    "color": "#d9f5e5",
+    "path": "./apps/shelf-life-expiration-date-calculator/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Stocking Simulation Mobile",
+    "description": "Run a mobile-friendly simulation of receiving, stocking, and managing inventory.",
+    "category": "Simulation",
+    "icon": "▤",
+    "color": "#e4dfff",
+    "path": "./apps/stocking-simulation-mobile/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Stocking Unit App",
+    "description": "Work with stocking units and product displays.",
+    "category": "Inventory",
+    "icon": "▥",
+    "color": "#d9efff",
+    "path": "./apps/stocking-unit-app/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "SUPERMARKET '97",
+    "description": "A top-down supermarket management and chaos simulation inspired by 1997.",
+    "category": "Simulation",
+    "icon": "✦",
+    "color": "#fff0c2",
+    "path": "./apps/supermarket-1997-gta-1-style-sim/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "SUPERMARKET 2: Anywhere City",
+    "description": "Build and manage a supermarket franchise in an Anywhere City chaos sim.",
+    "category": "Simulation",
+    "icon": "✦",
+    "color": "#fff0c2",
+    "path": "./apps/supermarket-2-anywhere-city-gta-2-style/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Vibe Stocking App",
+    "description": "Manage and visualize product stocking in a 3D store workflow.",
+    "category": "Inventory",
+    "icon": "◈",
+    "color": "#e4dfff",
+    "path": "./apps/vibe-stocking-app/",
+    "date": "12-26-2026"
   }
 ]
