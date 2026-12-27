@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Chaos Simulation</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #030305;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+        }
+
+        #webgl-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #ui-trigger {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 120px;
+            height: 120px;
+            z-index: 100;
+            cursor: default;
+        }
+
+        #ui-panel {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 260px;
+            background: rgba(10, 12, 16, 0.75);
+            border: 1px solid rgba(80, 255, 255, 0.15);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-radius: 8px;
+            padding: 20px;
+            color: #88c0d0;
+            z-index: 101;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        #ui-trigger:hover + #ui-panel, #ui-panel:hover {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .panel-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .panel-row span.value {
+            color: #eceff4;
+            font-weight: bold;
+        }
+
+        #fps-display {
+            font-size: 24px;
+            color: #eceff4;
+            text-align: right;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+
+        .slider-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #88c0d0;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 8px #88c0d0;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        hr {
+            border: 0;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.05);
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="webgl-container"></div>
+    
+    <!-- Top right hitbox to trigger panel visibility -->
+    <div id="ui-trigger"></div>
+    
+    <div id="ui-panel">
+        <div class="panel-row" style="align-items: flex-end; justify-content: flex-end;">
+            <div id="fps-display">60 FPS</div>
+        </div>
+        <hr>
+        <div class="slider-container">
+            <div class="panel-row">
+                <span>Particles</span>
+                <span id="val-qty" class="value">20000</span>
+            </div>
+            <input type="range" id="slider-qty" min="1000" max="60000" step="1000" value="20000">
+        </div>
+        <div class="slider-container">
+            <div class="panel-row">
+                <span>Flow Speed</span>
+                <span id="val-speed" class="value">1.0</span>
+            </div>
+            <input type="range" id="slider-speed" min="0.1" max="3.0" step="0.1" value="1.0">
+        </div>
+        <div class="slider-container">
+            <div class="panel-row">
+                <span>Chaos Mutator</span>
+                <span id="val-chaos" class="value">1.5</span>
+            </div>
+            <input type="range" id="slider-chaos" min="0.5" max="4.0" step="0.1" value="1.5">
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        const UI = {
+            qtySlider: document.getElementById('slider-qty'),
+            qtyValue: document.getElementById('val-qty'),
+            speedSlider: document.getElementById('slider-speed'),
+            speedValue: document.getElementById('val-speed'),
+            chaosSlider: document.getElementById('slider-chaos'),
+            chaosValue: document.getElementById('val-chaos'),
+            fpsDisplay: document.getElementById('fps-display')
+        };
+
+        const config = {
+            maxParticles: 60000,
+            currentParticles: 20000,
+            speed: 1.0,
+            chaos: 1.5,
+            lineDrawLimit: 600, // Max particles to check for line connections (performance)
+            connectionDistance: 12.0
+        };
+
+        // UI Event Listeners
+        UI.qtySlider.addEventListener('input', (e) => {
+            config.currentParticles = parseInt(e.target.value);
+            UI.qtyValue.innerText = config.currentParticles;
+            particleGeometry.setDrawRange(0, config.currentParticles);
+        });
+
+        UI.speedSlider.addEventListener('input', (e) => {
+            config.speed = parseFloat(e.target.value);
+            UI.speedValue.innerText = config.speed.toFixed(1);
+        });
+
+        UI.chaosSlider.addEventListener('input', (e) => {
+            config.chaos = parseFloat(e.target.value);
+            UI.chaosValue.innerText = config.chaos.toFixed(1);
+        });
+
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x030305, 0.0035);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 50, 180);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.04;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+        controls.enablePan = false;
+        controls.maxDistance = 400;
+        controls.minDistance = 10;
+
+        function createParticleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            
+            const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.1, 'rgba(200, 230, 255, 0.8)');
+            gradient.addColorStop(0.4, 'rgba(50, 120, 255, 0.2)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 64, 64);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        const positions = new Float32Array(config.maxParticles * 3);
+        const colors = new Float32Array(config.maxParticles * 3);
+        const sizes = new Float32Array(config.maxParticles);
+        
+        const colorPalette = [
+            new THREE.Color(0x00d2ff), // Cyan
+            new THREE.Color(0x3a7bd5), // Blue
+            new THREE.Color(0x8a2387), // Purple
+            new THREE.Color(0xe94057), // Pink-Red
+            new THREE.Color(0xf27121)  // Orange
+        ];
+
+        for (let i = 0; i < config.maxParticles; i++) {
+            // Initial chaotic distribution inside a sphere
+            const radius = 100 * Math.cbrt(Math.random());
+            const theta = Math.random() * 2 * Math.PI;
+            const phi = Math.acos(2 * Math.random() - 1);
+
+            positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+            positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+            positions[i * 3 + 2] = radius * Math.cos(phi);
+
+            // Assign a blended color based on random palette selection
+            const col = colorPalette[Math.floor(Math.random() * colorPalette.length)].clone();
+            // Introduce slight variation
+            col.lerp(new THREE.Color(0xffffff), Math.random() * 0.2);
+            
+            colors[i * 3] = col.r;
+            colors[i * 3 + 1] = col.g;
+            colors[i * 3 + 2] = col.b;
+
+            sizes[i] = Math.random() * 2.0 + 0.5;
+        }
+
+        const particleGeometry = new THREE.BufferGeometry();
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        particleGeometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+        particleGeometry.setDrawRange(0, config.currentParticles);
+
+        // Using ShaderMaterial for better control over size and glow scaling with distance
+        const particleMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                pointTexture: { value: createParticleTexture() },
+                time: { value: 0.0 }
+            },
+            vertexShader: `
+                attribute float size;
+                // 'color' attribute is automatically provided by Three.js when vertexColors is true
+                varying vec3 vColor;
+                uniform float time;
+                void main() {
+                    vColor = color;
+                    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                    // Add subtle pulsing based on position and time
+                    float pulse = 1.0 + 0.3 * sin(time * 2.0 + position.x * 0.05);
+                    gl_PointSize = size * pulse * (250.0 / -mvPosition.z);
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D pointTexture;
+                varying vec3 vColor;
+                void main() {
+                    vec4 texColor = texture2D(pointTexture, gl_PointCoord);
+                    gl_FragColor = vec4(vColor, 1.0) * texColor;
+                }
+            `,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            vertexColors: true
+        });
+
+        const particles = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particles);
+
+        // Limit max lines to prevent extreme slowdowns
+        const maxLines = config.lineDrawLimit * config.lineDrawLimit; 
+        const linePositions = new Float32Array(maxLines * 6);
+        const lineColors = new Float32Array(maxLines * 6);
+
+        const lineGeometry = new THREE.BufferGeometry();
+        lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+        lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
+
+        const lineMaterial = new THREE.LineBasicMaterial({
+            vertexColors: true,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: 0.15,
+            depthWrite: false
+        });
+
+        const linesMesh = new THREE.LineSegments(lineGeometry, lineMaterial);
+        scene.add(linesMesh);
+
+        let globalTime = 0;
+        
+        function updateParticles(deltaTime) {
+            const posAttr = particleGeometry.attributes.position;
+            const posArray = posAttr.array;
+            
+            // Scaled time based on user speed
+            globalTime += deltaTime * config.speed * 0.2;
+            const t = globalTime;
+            const chaos = config.chaos * 0.01;
+
+            let lineCount = 0;
+            const checkLimit = Math.min(config.currentParticles, config.lineDrawLimit);
+
+            for (let i = 0; i < config.currentParticles; i++) {
+                const i3 = i * 3;
+                let x = posArray[i3];
+                let y = posArray[i3 + 1];
+                let z = posArray[i3 + 2];
+
+                // Complex layered trigonometric attractor (Chaotic Flow)
+                // Influenced by Clifford attractors and curl noise
+                let dx = Math.sin(y * chaos + t) * Math.cos(z * chaos - t);
+                let dy = Math.sin(z * chaos + t) * Math.cos(x * chaos - t);
+                let dz = Math.sin(x * chaos + t) * Math.cos(y * chaos - t);
+
+                // Secondary high frequency interference
+                dx += 0.5 * Math.sin(y * chaos * 2.3 - t * 1.5);
+                dy += 0.5 * Math.sin(z * chaos * 2.3 - t * 1.5);
+                dz += 0.5 * Math.sin(x * chaos * 2.3 - t * 1.5);
+
+                // Apply velocity
+                const velocityScale = config.speed * 0.8;
+                x += dx * velocityScale;
+                y += dy * velocityScale;
+                z += dz * velocityScale;
+
+                // Gravitational pull towards center to maintain structure and prevent infinite drift
+                const distFromCenter = Math.sqrt(x*x + y*y + z*z);
+                if (distFromCenter > 20) {
+                    const pull = (distFromCenter - 20) * 0.001 * config.speed;
+                    x -= (x / distFromCenter) * pull;
+                    y -= (y / distFromCenter) * pull;
+                    z -= (z / distFromCenter) * pull;
+                }
+
+                posArray[i3] = x;
+                posArray[i3 + 1] = y;
+                posArray[i3 + 2] = z;
+
+                // Only process lines for a subset of particles for performance
+                if (i < checkLimit) {
+                    for (let j = i + 1; j < checkLimit; j++) {
+                        const j3 = j * 3;
+                        const px = posArray[j3];
+                        const py = posArray[j3 + 1];
+                        const pz = posArray[j3 + 2];
+
+                        const dx = x - px;
+                        const dy = y - py;
+                        const dz = z - pz;
+                        const distSq = dx*dx + dy*dy + dz*dz;
+
+                        if (distSq < config.connectionDistance * config.connectionDistance) {
+                            const lc = lineCount * 6;
+                            
+                            // Line start point
+                            linePositions[lc] = x;
+                            linePositions[lc + 1] = y;
+                            linePositions[lc + 2] = z;
+                            
+                            // Line end point
+                            linePositions[lc + 3] = px;
+                            linePositions[lc + 4] = py;
+                            linePositions[lc + 5] = pz;
+
+                            // Alpha/Color intensity based on proximity
+                            const intensity = 1.0 - (Math.sqrt(distSq) / config.connectionDistance);
+                            const cR = colors[i3] * intensity;
+                            const cG = colors[i3+1] * intensity;
+                            const cB = colors[i3+2] * intensity;
+                            
+                            const cpR = colors[j3] * intensity;
+                            const cpG = colors[j3+1] * intensity;
+                            const cpB = colors[j3+2] * intensity;
+
+                            lineColors[lc] = cR; lineColors[lc+1] = cG; lineColors[lc+2] = cB;
+                            lineColors[lc+3] = cpR; lineColors[lc+4] = cpG; lineColors[lc+5] = cpB;
+
+                            lineCount++;
+                        }
+                    }
+                }
+            }
+
+            posAttr.needsUpdate = true;
+            
+            lineGeometry.attributes.position.needsUpdate = true;
+            lineGeometry.attributes.color.needsUpdate = true;
+            lineGeometry.setDrawRange(0, lineCount * 2);
+            
+            particleMaterial.uniforms.time.value = globalTime;
+        }
+
+        let lastTime = performance.now();
+        let frames = 0;
+        let lastFpsTime = performance.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const currentTime = performance.now();
+            const deltaTime = (currentTime - lastTime) / 16.666; // Normalize to approx 60fps scale
+            lastTime = currentTime;
+
+            // Update FPS Counter
+            frames++;
+            if (currentTime - lastFpsTime >= 1000) {
+                UI.fpsDisplay.innerText = frames + ' FPS';
+                
+                // Color formatting based on framerate health
+                if(frames > 50) UI.fpsDisplay.style.color = "#a3be8c"; // Greenish
+                else if(frames > 30) UI.fpsDisplay.style.color = "#ebcb8b"; // Yellowish
+                else UI.fpsDisplay.style.color = "#bf616a"; // Reddish
+                
+                frames = 0;
+                lastFpsTime = currentTime;
+            }
+
+            updateParticles(deltaTime);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start chaos
+        animate();
+    </script>
+</body>
+</html>

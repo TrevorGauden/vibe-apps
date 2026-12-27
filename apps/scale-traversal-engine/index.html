@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Scale Spacetime Traversal Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Inter', system-ui, sans-serif;
+            user-select: none;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            z-index: 1;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            padding: 1.5rem;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .glass-panel {
+            background: rgba(10, 15, 25, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            pointer-events: auto;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .hud-text {
+            font-family: monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .bar-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .bar-fill {
+            height: 100%;
+            transition: width 0.1s ease, background-color 0.3s ease;
+        }
+        
+        /* CRT Scanline overlay for aesthetic */
+        .scanlines {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: 5;
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body class="text-slate-200">
+
+    <div id="canvas-container">
+        <canvas id="spacetime-canvas"></canvas>
+    </div>
+    <div class="scanlines"></div>
+
+    <div id="ui-layer">
+        <div class="flex justify-between items-start">
+            <div class="glass-panel w-80 flex flex-col gap-4">
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-tight">Scale Navigator</h1>
+                    <p class="text-xs text-slate-400 hud-text mt-1">Multi-Algorithm Traversal Engine</p>
+                </div>
+                
+                <div class="space-y-3 mt-2">
+                    <div>
+                        <div class="flex justify-between text-[10px] hud-text text-slate-400">
+                            <span>World Coordinates (X, Y)</span>
+                            <span id="coord-display" class="text-cyan-400">0.00, 0.00</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] hud-text text-slate-400">
+                            <span>Magnification (Z-Scale)</span>
+                            <span id="zoom-display" class="text-fuchsia-400">1.00x</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] hud-text text-slate-400">
+                            <span>Local Time Dilation</span>
+                            <span id="time-display" class="text-orange-400">T * 0.01</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-700/50 pt-4 mt-2">
+                    <p class="text-[10px] hud-text text-slate-500 mb-2">Active Computational Layer</p>
+                    
+                    <!-- Macro Indicator -->
+                    <div class="mb-3 transition-opacity duration-300" id="layer-macro">
+                        <div class="flex justify-between items-end mb-1">
+                            <span class="text-xs font-semibold text-orange-400">1. MACRO (Cosmic)</span>
+                            <span class="text-[9px] hud-text text-slate-400" id="pct-macro">100%</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-tight mb-1">Algorithm: Continuous Thermodynamic Noise.</p>
+                        <div class="bar-container"><div class="bar-fill bg-orange-500" id="bar-macro" style="width: 100%"></div></div>
+                    </div>
+
+                    <!-- Meso Indicator -->
+                    <div class="mb-3 transition-opacity duration-300 opacity-50" id="layer-meso">
+                        <div class="flex justify-between items-end mb-1">
+                            <span class="text-xs font-semibold text-fuchsia-400">2. MESO (Coarse Grid)</span>
+                            <span class="text-[9px] hud-text text-slate-400" id="pct-meso">0%</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-tight mb-1">Algorithm: Quantized Spatial Block-Averaging.</p>
+                        <div class="bar-container"><div class="bar-fill bg-fuchsia-500" id="bar-meso" style="width: 0%"></div></div>
+                    </div>
+
+                    <!-- Micro Indicator -->
+                    <div class="transition-opacity duration-300 opacity-50" id="layer-micro">
+                        <div class="flex justify-between items-end mb-1">
+                            <span class="text-xs font-semibold text-cyan-400">3. MICRO (Quantum)</span>
+                            <span class="text-[9px] hud-text text-slate-400" id="pct-micro">0%</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-tight mb-1">Algorithm: High-Frequency Boolean Thresholds.</p>
+                        <div class="bar-container"><div class="bar-fill bg-cyan-500" id="bar-micro" style="width: 0%"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls Help -->
+            <div class="glass-panel py-2 px-4 flex gap-6 text-xs text-slate-300 hud-text">
+                <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded bg-slate-800 border border-slate-600 flex items-center justify-center">🖱️</div>
+                    <span>Scroll to Zoom</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded bg-slate-800 border border-slate-600 flex items-center justify-center">✋</div>
+                    <span>Drag to Pan</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('spacetime-canvas');
+        const ctx = canvas.getContext('2d', { alpha: false }); // Optimize
+        let width, height;
+
+        // Camera / Viewport state
+        // z (zoom) dictates the scale. Lower Z = Macro. Higher Z = Micro.
+        let camera = { x: 0, y: 0, z: 1.0 }; 
+        
+        // Input state
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+
+        // Global simulation time
+        let globalTime = 0;
+
+        // UI Elements
+        const elCoord = document.getElementById('coord-display');
+        const elZoom = document.getElementById('zoom-display');
+        const elTime = document.getElementById('time-display');
+        
+        const uiLayers = {
+            macro: { pct: document.getElementById('pct-macro'), bar: document.getElementById('bar-macro'), container: document.getElementById('layer-macro') },
+            meso:  { pct: document.getElementById('pct-meso'), bar: document.getElementById('bar-meso'), container: document.getElementById('layer-meso') },
+            micro: { pct: document.getElementById('pct-micro'), bar: document.getElementById('bar-micro'), container: document.getElementById('layer-micro') }
+        };
+
+        function resizeCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // We need a fast, stateless 2D noise generator to act as the "ground truth" 
+        // universe data, allowing infinite panning without storing arrays.
+        
+        function hash2d(x, y) {
+            let n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+            return n - Math.floor(n);
+        }
+
+        function smoothNoise(x, y) {
+            let ix = Math.floor(x);
+            let iy = Math.floor(y);
+            let fx = x - ix;
+            let fy = y - iy;
+
+            // Quintic easing (smoothstep)
+            let ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+            let uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+
+            let n00 = hash2d(ix, iy);
+            let n10 = hash2d(ix + 1, iy);
+            let n01 = hash2d(ix, iy + 1);
+            let n11 = hash2d(ix + 1, iy + 1);
+
+            let nx0 = n00 * (1 - ux) + n10 * ux;
+            let nx1 = n01 * (1 - ux) + n11 * ux;
+            return nx0 * (1 - uy) + nx1 * uy;
+        }
+
+        function fractalNoise(x, y, octaves) {
+            let value = 0;
+            let amplitude = 0.5;
+            let frequency = 1.0;
+            for (let i = 0; i < octaves; i++) {
+                value += smoothNoise(x * frequency, y * frequency) * amplitude;
+                amplitude *= 0.5;
+                frequency *= 2.0;
+            }
+            return value;
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastMouseX;
+            const dy = e.clientY - lastMouseY;
+            
+            // Pan world coordinates based on current zoom scale
+            camera.x -= dx / camera.z;
+            camera.y -= dy / camera.z;
+            
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            // Prevent page scrolling
+            e.preventDefault(); 
+
+            const zoomSpeed = 0.002;
+            const factor = Math.exp(-e.deltaY * zoomSpeed);
+            
+            // Get mouse position relative to canvas center
+            const mouseX = e.clientX - width / 2;
+            const mouseY = e.clientY - height / 2;
+            
+            // Calculate world coordinate of mouse *before* zoom
+            const worldX = mouseX / camera.z + camera.x;
+            const worldY = mouseY / camera.z + camera.y;
+            
+            // Apply zoom (Clamp between 0.1 and 1000)
+            camera.z *= factor;
+            camera.z = Math.max(0.1, Math.min(camera.z, 500));
+            
+            // Adjust camera position so the world point under mouse stays there
+            camera.x = worldX - mouseX / camera.z;
+            camera.y = worldY - mouseY / camera.z;
+        }, { passive: false });
+
+
+        
+        // MACRO ALGORITHM: Continuous, smooth, thermodynamic fields. (Lowest Complexity)
+        function renderMacro(alpha) {
+            if (alpha <= 0.01) return;
+            ctx.globalAlpha = alpha;
+            
+            // Grid size on screen (optimization: draw large chunks instead of pixels)
+            const chunkSize = 20; 
+            const cols = Math.ceil(width / chunkSize);
+            const rows = Math.ceil(height / chunkSize);
+            
+            // Slower time dilation
+            const t = globalTime * 0.005; 
+
+            for (let i = 0; i < cols; i++) {
+                for (let j = 0; j < rows; j++) {
+                    // Screen coordinates to world coordinates
+                    const screenX = (i * chunkSize) - width/2;
+                    const screenY = (j * chunkSize) - height/2;
+                    const wx = screenX / camera.z + camera.x;
+                    const wy = screenY / camera.z + camera.y;
+
+                    // Algorithm: 2-Octave Continuous Noise Field
+                    const val = fractalNoise(wx * 0.005 + t, wy * 0.005 - t, 2);
+                    
+                    // Smooth, sweeping cosmic colors
+                    const hue = 220 + val * 60; // Deep blues to purples
+                    const lightness = 10 + val * 40;
+                    
+                    ctx.fillStyle = `hsl(${hue}, 80%, ${lightness}%)`;
+                    ctx.fillRect(i * chunkSize, j * chunkSize, chunkSize + 1, chunkSize + 1); // +1 prevents seam gaps
+                }
+            }
+        }
+
+        // MESO ALGORITHM: Coarse-grained, quantized blocks. (Medium Complexity)
+        function renderMeso(alpha) {
+            if (alpha <= 0.01) return;
+            ctx.globalAlpha = alpha;
+            
+            // Logical block size in world units
+            const blockSize = 20; 
+            
+            // Determine bounds of visible screen in world coordinates
+            const startWX = (-width/2) / camera.z + camera.x;
+            const endWX = (width/2) / camera.z + camera.x;
+            const startWY = (-height/2) / camera.z + camera.y;
+            const endWY = (height/2) / camera.z + camera.y;
+
+            // Snap to block grid
+            const startCol = Math.floor(startWX / blockSize);
+            const endCol = Math.ceil(endWX / blockSize);
+            const startRow = Math.floor(startWY / blockSize);
+            const endRow = Math.ceil(endWY / blockSize);
+
+            const t = globalTime * 0.02;
+
+            for (let c = startCol; c <= endCol; c++) {
+                for (let r = startRow; r <= endRow; r++) {
+                    const wx = c * blockSize;
+                    const wy = r * blockSize;
+
+                    // Algorithm: Quantized Block Averaging
+                    // Use slightly higher frequency noise to represent interior detail
+                    let rawVal = fractalNoise(wx * 0.02, wy * 0.02 + t, 3);
+                    
+                    // Quantize into 5 distinct levels (Reducible complexity boundary)
+                    let levels = 5;
+                    let quantized = Math.floor(rawVal * levels) / levels;
+
+                    // Map world coords back to screen to draw
+                    const screenX = (wx - camera.x) * camera.z + width/2;
+                    const screenY = (wy - camera.y) * camera.z + height/2;
+                    const sizeOnScreen = blockSize * camera.z;
+                    
+                    // Color scheme: Neon fuchsia/pink structural blocks
+                    ctx.fillStyle = `hsl(320, ${50 + quantized*50}%, ${10 + quantized*60}%)`;
+                    ctx.fillRect(screenX, screenY, sizeOnScreen + 1, sizeOnScreen + 1);
+                    
+                    // Draw grid lines to emphasize discrete block nature
+                    ctx.strokeStyle = `rgba(255,255,255,${0.05 * alpha})`;
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(screenX, screenY, sizeOnScreen, sizeOnScreen);
+                }
+            }
+        }
+
+        // MICRO ALGORITHM: Strict binary boolean logic grid. (Maximum Irreducible Complexity)
+        function renderMicro(alpha) {
+            if (alpha <= 0.01) return;
+            ctx.globalAlpha = alpha;
+            
+            // Cellular Automaton resolution (1 world unit = 1 cell)
+            const cellSize = 2.0; 
+            
+            const startWX = (-width/2) / camera.z + camera.x;
+            const endWX = (width/2) / camera.z + camera.x;
+            const startWY = (-height/2) / camera.z + camera.y;
+            const endWY = (height/2) / camera.z + camera.y;
+
+            const startCol = Math.floor(startWX / cellSize);
+            const endCol = Math.ceil(endWX / cellSize);
+            const startRow = Math.floor(startWY / cellSize);
+            const endRow = Math.ceil(endWY / cellSize);
+
+            // Fast, discrete time steps
+            const t = Math.floor(globalTime * 0.2); 
+
+            // Calculate pixel dimensions
+            const sizeOnScreen = cellSize * camera.z;
+
+            // Optimization: If cells are smaller than 1 pixel, skip drawing individual cells
+            if (sizeOnScreen < 1) return;
+
+            for (let c = startCol; c <= endCol; c++) {
+                for (let r = startRow; r <= endRow; r++) {
+                    const wx = c * cellSize;
+                    const wy = r * cellSize;
+                    
+                    // Algorithm: Boolean Thresholding (Simulated Automata)
+                    // We use high-frequency offset hashing to simulate rapid state changes based on neighbors/time
+                    const noiseVal = hash2d(wx * 0.1 + t*0.01, wy * 0.1 - t*0.01);
+                    
+                    // Strict Binary Output (0 or 1)
+                    const state = noiseVal > 0.5 ? 1 : 0;
+
+                    const screenX = (wx - camera.x) * camera.z + width/2;
+                    const screenY = (wy - camera.y) * camera.z + height/2;
+
+                    if (state === 1) {
+                        ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`; // Cyan active bit
+                        ctx.fillRect(screenX, screenY, sizeOnScreen - (sizeOnScreen*0.1), sizeOnScreen - (sizeOnScreen*0.1));
+                    } else {
+                        ctx.fillStyle = `rgba(15, 23, 42, ${alpha * 0.5})`; // Dark void bit
+                        ctx.fillRect(screenX, screenY, sizeOnScreen, sizeOnScreen);
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            globalTime++;
+
+            // Clear Background
+            ctx.fillStyle = '#050505';
+            ctx.globalAlpha = 1.0;
+            ctx.fillRect(0, 0, width, height);
+
+            // Determine Opacity Mix based on Zoom Level (Logarithmic scale)
+            // Zoom < 5: 100% Macro
+            // Zoom 5-15: Crossfade Macro/Meso
+            // Zoom 15-50: 100% Meso
+            // Zoom 50-100: Crossfade Meso/Micro
+            // Zoom > 100: 100% Micro
+
+            let opacMacro = 0;
+            let opacMeso = 0;
+            let opacMicro = 0;
+            let activeLayer = "";
+            let timeDilationStr = "";
+
+            if (camera.z < 5) {
+                opacMacro = 1.0;
+                activeLayer = "MACRO"; timeDilationStr = "T * 0.005";
+            } else if (camera.z < 15) {
+                // Crossfade Macro -> Meso
+                const progress = (camera.z - 5) / 10; // 0.0 to 1.0
+                opacMacro = 1.0 - progress;
+                opacMeso = progress;
+                activeLayer = "TRANSITION (Mac->Mes)"; timeDilationStr = "T * 0.01";
+            } else if (camera.z < 50) {
+                opacMeso = 1.0;
+                activeLayer = "MESO"; timeDilationStr = "T * 0.02";
+            } else if (camera.z < 100) {
+                // Crossfade Meso -> Micro
+                const progress = (camera.z - 50) / 50;
+                opacMeso = 1.0 - progress;
+                opacMicro = progress;
+                activeLayer = "TRANSITION (Mes->Mic)"; timeDilationStr = "T * 0.1";
+            } else {
+                opacMicro = 1.0;
+                activeLayer = "MICRO"; timeDilationStr = "T (Discrete Steps)";
+            }
+
+            // Draw active layers from bottom (Macro) up to top (Micro)
+            renderMacro(opacMacro);
+            renderMeso(opacMeso);
+            renderMicro(opacMicro);
+
+            // Update UI HUD
+            elCoord.innerText = `${camera.x.toFixed(2)}, ${camera.y.toFixed(2)}`;
+            elZoom.innerText = `${camera.z.toFixed(2)}x`;
+            elTime.innerText = timeDilationStr;
+
+            // Sync Layer Bars and Opacities
+            const setUI = (ui, val) => {
+                ui.pct.innerText = `${Math.round(val * 100)}%`;
+                ui.bar.style.width = `${Math.round(val * 100)}%`;
+                ui.container.style.opacity = val > 0 ? (0.3 + val * 0.7) : 0.3;
+                if(val === 1.0) ui.container.classList.add('brightness-150');
+                else ui.container.classList.remove('brightness-150');
+            };
+
+            setUI(uiLayers.macro, opacMacro);
+            setUI(uiLayers.meso, opacMeso);
+            setUI(uiLayers.micro, opacMicro);
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start Loop
+        animate();
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Meta Sublime</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: rgba(255, 255, 255, 0.7);
+            pointer-events: none;
+            transition: opacity 1.5s ease-in-out;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+            z-index: 10;
+        }
+
+        #ui-layer h1 {
+            font-weight: 300;
+            letter-spacing: 4px;
+            margin-bottom: 8px;
+            font-size: 2rem;
+        }
+
+        #ui-layer p {
+            font-weight: 300;
+            letter-spacing: 1px;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .hidden {
+            opacity: 0 !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <h1>SUBLIME</h1>
+        <p>Touch to disturb. Pan and zoom to dive deeper.</p>
+    </div>
+    <canvas id="glcanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('glcanvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        const uiLayer = document.getElementById('ui-layer');
+
+        if (!gl) {
+            document.body.innerHTML = '<div style="color:white; padding: 20px;">WebGL is not supported by your browser.</div>';
+        }
+
+        // Vertex Shader: A simple full-screen quad
+        const vsSource = `
+            attribute vec2 a_position;
+            void main() {
+                gl_Position = vec4(a_position, 0.0, 1.0);
+            }
+        `;
+
+        // Fragment Shader: The mathematical heart of the velvety flow
+        const fsSource = `
+            precision highp float;
+            uniform vec2 u_res;
+            uniform float u_time;
+            uniform vec2 u_offset;
+            uniform float u_zoom;
+            
+            // Allow up to 5 simultaneous ripples/disturbances
+            uniform vec3 u_disturbances[5];
+            uniform float u_disturb_count;
+
+            // Smooth rotation matrix
+            mat2 rot(float a) {
+                float s = sin(a), c = cos(a);
+                return mat2(c, -s, s, c);
+            }
+
+            // A scale-invariant function to map highly warped space to rich, velvety colors
+            vec3 getVelvetColor(vec2 uvCoord, float time, float shock) {
+                float slowTime = time * 0.1; // Drastically slow down the chromatic shifting (halved)
+                float r = cos(uvCoord.x + uvCoord.y + 1.0) * 0.5 + 0.5;
+                float g = sin(uvCoord.x + uvCoord.y + 1.0) * 0.5 + 0.5;
+                float b = (sin(uvCoord.x + slowTime) + cos(uvCoord.y + slowTime)) * 0.25 + 0.5;
+
+                // Deep purples, ecstatic magentas, glowing cyan, and gold threads
+                vec3 col = mix(vec3(0.02, 0.0, 0.1), vec3(0.7, 0.1, 0.4), r);
+                col = mix(col, vec3(0.0, 0.8, 0.9), g * 0.5);
+                col = mix(col, vec3(1.0, 0.6, 0.0), b * 0.4);
+
+                // Inner glowing fractals created by inverse distance fields
+                float glow = 0.015 / (abs(sin(uvCoord.x * 3.0) * cos(uvCoord.y * 3.0)) + 0.01);
+                
+                // Add extreme vibrance where disturbances occur
+                col += vec3(0.9, 0.3, 0.8) * glow * (1.0 + shock * 3.0);
+                col += vec3(1.0, 1.0, 1.0) * shock * 0.1; 
+                
+                return col;
+            }
+
+            void main() {
+                vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+                vec2 p = uv * u_zoom + u_offset;
+
+                float shockwave = 0.0;
+                vec2 warp = vec2(0.0);
+                
+                // Process interactive disturbances (the "meta sublime" ripples)
+                for(int i = 0; i < 5; i++) {
+                    if (float(i) >= u_disturb_count) break;
+                    
+                    float age = u_time - u_disturbances[i].z;
+                    if (age > 0.0 && age < 6.0) {
+                        vec2 center = u_disturbances[i].xy;
+                        float d = length(p - center);
+                        
+                        // Expanding wave math, proportionally scaled to current zoom
+                        float wave = max(0.0, 1.0 - abs(d - age * 0.4 * u_zoom) * (3.0 / u_zoom));
+                        wave *= exp(-age * 0.8); 
+                        
+                        shockwave += wave;
+                        warp += normalize(p - center) * wave * 0.3 * u_zoom;
+                    }
+                }
+
+                p += warp; 
+
+                // --- Infinite Scale-Invariant Fractal (Holons in Holons) ---
+                float S = 2.0; // Scale factor per iteration octave
+                float zLog = log2(u_zoom);
+                float zInt = floor(zLog);
+                float zFract = fract(zLog); // Fractional zoom for seamless blending
+                
+                vec2 q = p;
+                
+                // Iterate through octaves of scale dynamically locked to your zoom level
+                for (float i = -7.0; i <= 7.0; i++) {
+                    float index = zInt + i;
+                    float freq = pow(S, -index);
+                    
+                    // Smooth bell curve to fade layers in and out seamlessly based on zoom
+                    float dist = abs(i - zFract);
+                    float weight = smoothstep(7.0, 3.0, dist);
+                    
+                    if (weight > 0.0) {
+                        vec2 scaledQ = q * freq;
+                        float modifier = 1.2 + shockwave * 0.1;
+                        
+                        // Significantly slow down the continuous structural warping for a velvety feel (halved)
+                        float t = u_time * 0.0075 + index * 0.05; 
+                        
+                        // Iterative domain shifting proportionally matched to scale size
+                        vec2 shift = vec2(
+                            sin(modifier * scaledQ.y + t),
+                            cos(modifier * scaledQ.x + t)
+                        );
+                        
+                        q += (shift / freq) * 0.6 * weight;
+                        
+                        // Smoothly applied fractal rotation
+                        float angle = (0.05 + shockwave * 0.02) * weight;
+                        float s = sin(angle), c = cos(angle);
+                        q = mat2(c, -s, s, c) * q;
+                    }
+                }
+
+                // Sample the color at the two nearest scales to guarantee continuous, infinite resolution
+                float freq1 = pow(S, -zInt);
+                float freq2 = pow(S, -(zInt + 1.0));
+                
+                vec3 col1 = getVelvetColor(q * freq1, u_time, shockwave);
+                vec3 col2 = getVelvetColor(q * freq2, u_time, shockwave);
+                
+                // Blend perfectly between scales based on your exact sub-zoom level
+                // Switched to a linear blend to remove the "locking" pause at scale multiples
+                float blend = zFract;
+                vec3 baseColor = mix(col1, col2, blend);
+
+                // Smooth vignette for depth
+                vec2 screenUV = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+                float vignette = exp(-length(screenUV) * 0.6);
+                baseColor *= vignette;
+
+                // Tone mapping and gamma correction
+                baseColor = baseColor / (1.0 + baseColor);
+                baseColor = pow(baseColor, vec3(1.0/2.2));
+
+                gl_FragColor = vec4(baseColor, 1.0);
+            }
+        `;
+
+        function createShader(gl, type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                console.error('Shader compilation error:', gl.getShaderInfoLog(shader));
+                gl.deleteShader(shader);
+                return null;
+            }
+            return shader;
+        }
+
+        const vertexShader = createShader(gl, gl.VERTEX_SHADER, vsSource);
+        const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fsSource);
+
+        const program = gl.createProgram();
+        gl.attachShader(program, vertexShader);
+        gl.attachShader(program, fragmentShader);
+        gl.linkProgram(program);
+
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            console.error('Program linking error:', gl.getProgramInfoLog(program));
+        }
+
+        gl.useProgram(program);
+
+        // Setup geometry (Full screen quad)
+        const positionBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        const positions = new Float32Array([
+            -1.0, -1.0,  1.0, -1.0, -1.0,  1.0,
+            -1.0,  1.0,  1.0, -1.0,  1.0,  1.0,
+        ]);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+
+        const positionLocation = gl.getAttribLocation(program, 'a_position');
+        gl.enableVertexAttribArray(positionLocation);
+        gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+        // Uniform locations
+        const uResLocation = gl.getUniformLocation(program, 'u_res');
+        const uTimeLocation = gl.getUniformLocation(program, 'u_time');
+        const uOffsetLocation = gl.getUniformLocation(program, 'u_offset');
+        const uZoomLocation = gl.getUniformLocation(program, 'u_zoom');
+        const uDisturbancesLocation = gl.getUniformLocation(program, 'u_disturbances');
+        const uDisturbCountLocation = gl.getUniformLocation(program, 'u_disturb_count');
+
+        // State variables for smooth zooming and panning
+        let targetZoom = 1.0;
+        let currentZoom = 1.0;
+        let targetOffsetX = 0.0;
+        let targetOffsetY = 0.0;
+        let currentOffsetX = 0.0;
+        let currentOffsetY = 0.0;
+
+        // Disturbance tracking (Ripples)
+        const MAX_DISTURBANCES = 5;
+        const disturbances = new Float32Array(MAX_DISTURBANCES * 3); // [x, y, time]
+        let disturbIndex = 0;
+        let disturbCount = 0;
+        let startTime = performance.now();
+
+        // Input state
+        let isDragging = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        let initialPinchDistance = null;
+        let uiHidden = false;
+        
+        // Double tap tracking
+        let lastTapTime = 0;
+
+        function hideUI() {
+            if (!uiHidden) {
+                uiLayer.classList.add('hidden');
+                uiHidden = true;
+            }
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth * window.devicePixelRatio;
+            canvas.height = window.innerHeight * window.devicePixelRatio;
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            gl.uniform2f(uResLocation, canvas.width, canvas.height);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Helper to convert screen coordinates to WebGL world coordinates
+        function getWorldCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            // Map to normalized device coordinates relative to height
+            const uvX = (clientX - rect.left - rect.width / 2) / rect.height;
+            const uvY = -(clientY - rect.top - rect.height / 2) / rect.height; // WebGL Y is flipped
+            
+            return {
+                x: uvX * targetZoom + targetOffsetX,
+                y: uvY * targetZoom + targetOffsetY,
+                uvX, uvY
+            };
+        }
+
+        // Add a "meta sublime" disturbance
+        function triggerDisturbance(clientX, clientY) {
+            hideUI();
+            const world = getWorldCoords(clientX, clientY);
+            const timeInSeconds = (performance.now() - startTime) / 1000.0;
+
+            disturbances[disturbIndex * 3] = world.x;
+            disturbances[disturbIndex * 3 + 1] = world.y;
+            disturbances[disturbIndex * 3 + 2] = timeInSeconds;
+            
+            disturbIndex = (disturbIndex + 1) % MAX_DISTURBANCES;
+            if (disturbCount < MAX_DISTURBANCES) disturbCount++;
+        }
+
+        // --- Mouse Events ---
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+
+        canvas.addEventListener('dblclick', (e) => {
+            triggerDisturbance(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', () => isDragging = false);
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            hideUI();
+            
+            const rect = canvas.getBoundingClientRect();
+            const deltaX = e.clientX - lastMouseX;
+            const deltaY = e.clientY - lastMouseY;
+            
+            // Adjust offset proportional to zoom level and screen height
+            targetOffsetX -= (deltaX / rect.height) * targetZoom;
+            targetOffsetY += (deltaY / rect.height) * targetZoom;
+            
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            hideUI();
+            
+            const worldBefore = getWorldCoords(e.clientX, e.clientY);
+            
+            // Calculate new zoom - drastically reduced zoom step per scroll click (was 1.15)
+            const zoomFactor = e.deltaY > 0 ? 1.04 : 1 / 1.04;
+            targetZoom *= zoomFactor;
+            
+            // Replaced limits with a massive range (10^-12 to 10^12) to allow near-infinite zoom exploring
+            targetZoom = Math.max(1e-12, Math.min(targetZoom, 1e12));
+            
+            // Adjust offset so zooming centers on mouse pointer
+            targetOffsetX = worldBefore.x - worldBefore.uvX * targetZoom;
+            targetOffsetY = worldBefore.y - worldBefore.uvY * targetZoom;
+        }, { passive: false });
+
+        // --- Touch Events ---
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 1) {
+                isDragging = true;
+                lastMouseX = e.touches[0].clientX;
+                lastMouseY = e.touches[0].clientY;
+                
+                // Handle double tap
+                const currentTime = performance.now();
+                const tapLength = currentTime - lastTapTime;
+                if (tapLength < 500 && tapLength > 0) {
+                    triggerDisturbance(e.touches[0].clientX, e.touches[0].clientY);
+                }
+                lastTapTime = currentTime;
+            } else if (e.touches.length === 2) {
+                isDragging = false;
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                initialPinchDistance = Math.sqrt(dx * dx + dy * dy);
+                
+                // Track center point of pinch for correct panning during zoom
+                lastMouseX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                lastMouseY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) initialPinchDistance = null;
+            if (e.touches.length === 0) isDragging = false;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            hideUI();
+
+            if (e.touches.length === 1 && isDragging) {
+                const rect = canvas.getBoundingClientRect();
+                const deltaX = e.touches[0].clientX - lastMouseX;
+                const deltaY = e.touches[0].clientY - lastMouseY;
+                
+                targetOffsetX -= (deltaX / rect.height) * targetZoom;
+                targetOffsetY += (deltaY / rect.height) * targetZoom;
+                
+                lastMouseX = e.touches[0].clientX;
+                lastMouseY = e.touches[0].clientY;
+            } else if (e.touches.length === 2 && initialPinchDistance) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                const pinchCenterX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const pinchCenterY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+
+                // Handle panning while pinching
+                const rect = canvas.getBoundingClientRect();
+                const panDeltaX = pinchCenterX - lastMouseX;
+                const panDeltaY = pinchCenterY - lastMouseY;
+                targetOffsetX -= (panDeltaX / rect.height) * targetZoom;
+                targetOffsetY += (panDeltaY / rect.height) * targetZoom;
+
+                // Handle zoom
+                const worldBefore = getWorldCoords(pinchCenterX, pinchCenterY);
+                const zoomFactor = initialPinchDistance / distance;
+                targetZoom *= zoomFactor;
+                targetZoom = Math.max(1e-12, Math.min(targetZoom, 1e12));
+                
+                // Readjust offset to zoom into the pinch center
+                targetOffsetX = worldBefore.x - worldBefore.uvX * targetZoom;
+                targetOffsetY = worldBefore.y - worldBefore.uvY * targetZoom;
+
+                initialPinchDistance = distance;
+                lastMouseX = pinchCenterX;
+                lastMouseY = pinchCenterY;
+            }
+        }, { passive: false });
+
+        function render(time) {
+            // Linear interpolation (lerp) for buttery smooth camera movement
+            // Lowered lerp speed for a longer, silkier glide
+            const lerpSpeed = 0.05;
+            currentZoom += (targetZoom - currentZoom) * lerpSpeed;
+            currentOffsetX += (targetOffsetX - currentOffsetX) * lerpSpeed;
+            currentOffsetY += (targetOffsetY - currentOffsetY) * lerpSpeed;
+
+            const timeInSeconds = (time - startTime) / 1000.0;
+
+            gl.uniform1f(uTimeLocation, timeInSeconds);
+            gl.uniform2f(uOffsetLocation, currentOffsetX, currentOffsetY);
+            gl.uniform1f(uZoomLocation, currentZoom);
+            
+            gl.uniform1f(uDisturbCountLocation, disturbCount);
+            if (disturbCount > 0) {
+                gl.uniform3fv(uDisturbancesLocation, disturbances);
+            }
+
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+            requestAnimationFrame(render);
+        }
+
+        // Initial setup timeout to hide UI automatically if user does nothing
+        setTimeout(hideUI, 6000);
+
+        // Start the infinite animation loop
+        requestAnimationFrame(render);
+
+    </script>
+</body>
+</html>

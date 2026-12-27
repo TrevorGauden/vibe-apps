@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OmniScan Hybrid — Native Android & Fallback Scanner</title>
+    <!-- Tailwind CSS for responsive high-contrast mobile UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        surface: {
+                            950: '#090d16',
+                            900: '#111827',
+                            850: '#172033',
+                            800: '#1e293b',
+                        },
+                        accent: {
+                            500: '#10b981', // Emerald for retail/inventory high-contrast visibility
+                            600: '#059669',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Ensure smooth mobile scrolling and prevent accidental pull-to-refresh during active scans */
+        html, body {
+            overscroll-behavior-y: contain;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Hide scrollbar on horizontal pill selector */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Force html5-qrcode video element to fill container cleanly when fallback is active */
+        #html5qr-reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            border-radius: 1rem;
+        }
+    </style>
+</head>
+<body class="bg-surface-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-accent-500 selection:text-white">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-full max-w-sm px-4 pointer-events-none"></div>
+
+    <!-- Top Compact Header & Live Engine Badge -->
+    <header class="sticky top-0 z-40 bg-surface-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+        <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-accent-500/15 border border-accent-500/30 flex items-center justify-center text-accent-500">
+                    <!-- Inline SVG Barcode Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m4-8v8m4-8v8m3-8v8"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm font-extrabold tracking-tight text-white leading-tight">OmniScan Hybrid</h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span id="engine-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                        <span id="engine-status-badge" class="text-[11px] font-mono font-medium text-slate-400">Initializing Engine...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Toggles: Audio Beep & Haptic Vibration -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-toggle-beep" onclick="toggleBeep()" class="p-2.5 rounded-xl bg-surface-850 border border-slate-700/70 text-accent-500 active:scale-95 transition" title="Toggle Beep Sound" aria-label="Toggle Beep Sound">
+                    <svg id="icon-beep-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                    </svg>
+                    <svg id="icon-beep-off" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                    </svg>
+                </button>
+
+                <button id="btn-toggle-vibe" onclick="toggleVibe()" class="p-2.5 rounded-xl bg-surface-850 border border-slate-700/70 text-accent-500 active:scale-95 transition" title="Toggle Haptic Vibration" aria-label="Toggle Haptic Vibration">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="7" y="4" width="10" height="16" rx="2" ry="2"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8v8M21 8v8"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Mobile-First Container -->
+    <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-3 pb-10 flex flex-col gap-4">
+
+        <!-- 1. Engine Mode Selector -->
+        <section aria-label="Scanner Engine Selector" class="bg-surface-900 p-1.5 rounded-2xl border border-slate-800">
+            <div class="grid grid-cols-3 gap-1 text-xs font-semibold">
+                <button onclick="setEngineMode('auto')" id="mode-auto" class="py-2 px-2 rounded-xl transition text-center bg-accent-600 text-white shadow-sm">
+                    Auto (Native 1st)
+                </button>
+                <button onclick="setEngineMode('native')" id="mode-native" class="py-2 px-2 rounded-xl transition text-center text-slate-400 hover:text-white">
+                    Native API Only
+                </button>
+                <button onclick="setEngineMode('fallback')" id="mode-fallback" class="py-2 px-2 rounded-xl transition text-center text-slate-400 hover:text-white">
+                    html5-qrcode
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. Viewfinder & Controls Card -->
+        <section class="bg-surface-900 rounded-3xl border border-slate-800 overflow-hidden shadow-xl">
+            
+            <!-- Viewport Container -->
+            <div id="viewport-wrapper" class="relative w-full aspect-[4/3] sm:aspect-video bg-black overflow-hidden flex items-center justify-center">
+                
+                <!-- Native Engine Elements: Video + Synchronized Overlay Canvas -->
+                <video id="native-video" class="hidden w-full h-full object-cover" playsinline muted></video>
+                <canvas id="overlay-canvas" class="hidden absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                <!-- Fallback Engine Mount Point -->
+                <div id="html5qr-reader" class="hidden w-full h-full"></div>
+
+                <!-- Idle / Error / Offline Prompt Overlay -->
+                <div id="camera-idle-overlay" class="absolute inset-0 bg-surface-950/90 flex flex-col items-center justify-center p-6 text-center z-10">
+                    <div id="idle-icon-wrap" class="w-14 h-14 rounded-2xl bg-surface-850 border border-slate-700 flex items-center justify-center text-accent-500 mb-3">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                            <circle cx="12" cy="13" r="3"/>
+                        </svg>
+                    </div>
+                    <h2 id="idle-title" class="text-base font-bold text-white mb-1">Scanner Ready</h2>
+                    <p id="idle-subtitle" class="text-xs text-slate-400 max-w-xs mb-5">Tap Start Camera below for rapid 1D retail barcode & QR detection.</p>
+                    
+                    <button id="btn-start-camera" onclick="startScanner()" class="w-full max-w-[220px] py-3.5 px-5 rounded-2xl bg-accent-600 hover:bg-accent-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-accent-600/25 flex items-center justify-center gap-2 transition">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <span>Start Camera</span>
+                    </button>
+                </div>
+
+                <!-- Live Scanning Floating HUD (Top Right Pill) -->
+                <div id="live-hud-pill" class="hidden absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-emerald-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        LIVE SCAN
+                    </span>
+                    <span id="fps-badge" class="px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-[11px] font-mono text-slate-300">
+                        READY
+                    </span>
+                </div>
+            </div>
+
+            <!-- One-Handed Bottom Action Bar -->
+            <div class="p-3 bg-surface-900 border-t border-slate-800 grid grid-cols-3 gap-2">
+                <!-- Start / Stop Toggle -->
+                <button id="btn-stop-camera" onclick="stopScanner()" disabled class="py-3 px-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 font-semibold text-xs flex items-center justify-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                    <span>Stop</span>
+                </button>
+
+                <!-- Torch / Flashlight Toggle -->
+                <button id="btn-torch" onclick="toggleTorch()" disabled class="py-3 px-3 rounded-xl bg-surface-850 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    <span id="torch-label">Torch</span>
+                </button>
+
+                <!-- Scan Image File Button -->
+                <label for="image-file-input" class="cursor-pointer py-3 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21"/>
+                    </svg>
+                    <span>Scan Image</span>
+                </label>
+                <input id="image-file-input" type="file" accept="image/*" class="hidden" onchange="handleImageFileScan(event)">
+            </div>
+        </section>
+
+        <!-- 3. Latest Decoded Result Card -->
+        <section aria-label="Latest Scanned Code" class="bg-surface-900 rounded-3xl border border-slate-800 p-4 shadow-lg">
+            <div class="flex items-center justify-between mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Latest Scan</span>
+                    <span id="latest-format-badge" class="hidden px-2 py-0.5 rounded-md bg-accent-500/15 border border-accent-500/30 text-accent-400 font-mono text-[11px] font-bold">
+                        UPC_A
+                    </span>
+                </div>
+                <span id="latest-timestamp" class="text-[11px] font-mono text-slate-500"></span>
+            </div>
+
+            <!-- Empty Result Placeholder -->
+            <div id="result-empty" class="py-6 text-center border border-dashed border-slate-800 rounded-2xl">
+                <p class="text-xs text-slate-500">Point camera at a barcode or upload an image.</p>
+            </div>
+
+            <!-- Active Result Display -->
+            <div id="result-populated" class="hidden space-y-3">
+                <div id="latest-payload" class="p-3.5 rounded-2xl bg-surface-950 border border-slate-800 font-mono text-sm text-white break-all select-all max-h-28 overflow-y-auto"></div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="copyLatestPayload()" class="py-3 px-4 rounded-xl bg-white hover:bg-slate-200 text-surface-950 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                        </svg>
+                        <span>Copy Value</span>
+                    </button>
+
+                    <a id="btn-open-url" href="#" target="_blank" rel="noopener noreferrer" class="hidden py-3 px-4 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/>
+                        </svg>
+                        <span>Open Link</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Inventory / Scan History & Export -->
+        <section aria-label="Scan History" class="bg-surface-900 rounded-3xl border border-slate-800 p-4 shadow-lg">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-white">Scan Log</h2>
+                    <span id="history-count-badge" class="px-2 py-0.5 rounded-full bg-surface-850 text-slate-300 font-mono text-[11px] font-semibold">0</span>
+                </div>
+
+                <!-- Export & Clear Actions -->
+                <div id="history-actions" class="hidden flex items-center gap-1.5">
+                    <button onclick="exportHistory('csv')" class="px-2.5 py-1.5 rounded-lg bg-surface-850 hover:bg-surface-800 border border-slate-700 text-[11px] font-semibold text-slate-200 active:scale-95 transition">
+                        CSV
+                    </button>
+                    <button onclick="exportHistory('json')" class="px-2.5 py-1.5 rounded-lg bg-surface-850 hover:bg-surface-800 border border-slate-700 text-[11px] font-semibold text-slate-200 active:scale-95 transition">
+                        JSON
+                    </button>
+                    <button onclick="clearHistory()" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-semibold text-rose-400 active:scale-95 transition">
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <div id="history-list" class="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                <p class="text-xs text-slate-500 text-center py-6">Scanned barcodes will accumulate here for CSV/JSON export.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Hidden elements for fallback file scan & safe clipboard copy -->
+    <div id="html5qr-file-hidden" class="hidden"></div>
+    <textarea id="clipboard-buffer" class="fixed -top-96 left-0 opacity-0 pointer-events-none" aria-hidden="true"></textarea>
+
+    <script>
+        // =========================================================================
+        // CONFIGURATION & APPLICATION STATE
+        // =========================================================================
+        const SUPPORTED_FORMATS = [
+            'ean_13',
+            'ean_8',
+            'upc_a',
+            'upc_e',
+            'code_128',
+            'code_39',
+            'qr_code',
+            'data_matrix',
+            'itf',
+            'pdf417'
+        ];
+
+        const HTML5_QRCODE_CDN = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+
+        const state = {
+            engineMode: localStorage.getItem('omniscan_engine_mode') || 'auto', // 'auto' | 'native' | 'fallback'
+            activeEngine: null, // 'native' | 'fallback' | null
+            nativeSupported: false,
+            detectorInstance: null,
+            mediaStream: null,
+            videoTrack: null,
+            rafId: null,
+            isScanning: false,
+            torchOn: false,
+            html5QrInstance: null,
+            html5QrLoaded: false,
+            beepEnabled: localStorage.getItem('omniscan_beep') !== 'false',
+            vibeEnabled: localStorage.getItem('omniscan_vibe') !== 'false',
+            lastCode: '',
+            lastCodeTime: 0,
+            detectedBoxes: [], // For drawing live bounding box overlays
+            boxExpiryTime: 0,
+            history: JSON.parse(localStorage.getItem('omniscan_hybrid_history') || '[]')
+        };
+
+        // =========================================================================
+        // INITIALIZATION
+        // =========================================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            syncFeedbackButtonsUI();
+            renderHistory();
+            await detectNativeCapabilities();
+            updateEngineModeUI();
+        });
+
+        async function detectNativeCapabilities() {
+            if ('BarcodeDetector' in window) {
+                try {
+                    const browserFormats = await window.BarcodeDetector.getSupportedFormats();
+                    const usableFormats = SUPPORTED_FORMATS.filter(f => browserFormats.includes(f));
+                    if (usableFormats.length > 0) {
+                        state.nativeSupported = true;
+                        state.detectorInstance = new window.BarcodeDetector({ formats: usableFormats });
+                    }
+                } catch (err) {
+                    console.warn('BarcodeDetector check failed:', err);
+                    state.nativeSupported = false;
+                }
+            }
+            refreshEngineStatusBadge();
+        }
+
+        function resolveTargetEngine() {
+            if (state.engineMode === 'native') return 'native';
+            if (state.engineMode === 'fallback') return 'fallback';
+            // 'auto' mode: prefer Native BarcodeDetector when available
+            return state.nativeSupported ? 'native' : 'fallback';
+        }
+
+        function refreshEngineStatusBadge() {
+            const badge = document.getElementById('engine-status-badge');
+            const dot = document.getElementById('engine-dot');
+            const target = resolveTargetEngine();
+
+            if (state.isScanning) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                badge.className = 'text-[11px] font-mono font-semibold text-emerald-400';
+                badge.textContent = state.activeEngine === 'native'
+                    ? 'Engine: Native Android BarcodeDetector'
+                    : 'Engine: html5-qrcode Fallback';
+                return;
+            }
+
+            if (target === 'native') {
+                if (state.nativeSupported) {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    badge.className = 'text-[11px] font-mono font-medium text-slate-300';
+                    badge.textContent = 'Ready: Native BarcodeDetector (0 KB)';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                    badge.className = 'text-[11px] font-mono font-medium text-rose-400';
+                    badge.textContent = 'Native API Unavailable on Browser';
+                }
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                badge.className = 'text-[11px] font-mono font-medium text-slate-300';
+                badge.textContent = state.html5QrLoaded
+                    ? 'Ready: html5-qrcode (Loaded)'
+                    : 'Ready: html5-qrcode (On-Demand CDN)';
+            }
+        }
+
+        // =========================================================================
+        // ENGINE MODE SWITCHING & LAZY CDN LOADER
+        // =========================================================================
+        async function setEngineMode(mode) {
+            if (state.engineMode === mode) return;
+            const wasScanning = state.isScanning;
+            if (wasScanning) {
+                await stopScanner();
+            }
+
+            state.engineMode = mode;
+            localStorage.setItem('omniscan_engine_mode', mode);
+            updateEngineModeUI();
+            refreshEngineStatusBadge();
+
+            if (wasScanning) {
+                await startScanner();
+            }
+        }
+
+        function updateEngineModeUI() {
+            ['auto', 'native', 'fallback'].forEach(m => {
+                const btn = document.getElementById(`mode-${m}`);
+                if (m === state.engineMode) {
+                    btn.className = 'py-2 px-2 rounded-xl transition text-center bg-accent-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'py-2 px-2 rounded-xl transition text-center text-slate-400 hover:text-white';
+                }
+            });
+        }
+
+        function ensureHtml5QrcodeLoaded() {
+            if (window.Html5Qrcode) {
+                state.html5QrLoaded = true;
+                return Promise.resolve();
+            }
+
+            if (!navigator.onLine) {
+                return Promise.reject(new Error('OFFLINE_NO_FALLBACK'));
+            }
+
+            return new Promise((resolve, reject) => {
+                const existing = document.querySelector(`script[src="${HTML5_QRCODE_CDN}"]`);
+                if (existing) {
+                    existing.addEventListener('load', () => {
+                        state.html5QrLoaded = true;
+                        resolve();
+                    });
+                    existing.addEventListener('error', () => reject(new Error('CDN_LOAD_FAILED')));
+                    return;
+                }
+
+                const script = document.createElement('script');
+                script.src = HTML5_QRCODE_CDN;
+                script.async = true;
+                script.onload = () => {
+                    state.html5QrLoaded = true;
+                    refreshEngineStatusBadge();
+                    resolve();
+                };
+                script.onerror = () => reject(new Error('CDN_LOAD_FAILED'));
+                document.head.appendChild(script);
+            });
+        }
+
+        // =========================================================================
+        // UNIFIED CAMERA START / STOP CONTROLLER
+        // =========================================================================
+        async function startScanner() {
+            if (state.isScanning) return;
+
+            const targetEngine = resolveTargetEngine();
+            const idleOverlay = document.getElementById('camera-idle-overlay');
+            const startBtn = document.getElementById('btn-start-camera');
+
+            if (targetEngine === 'native' && !state.nativeSupported) {
+                showIdleMessage(
+                    'Native API Unsupported',
+                    'This browser lacks window.BarcodeDetector. Switch to "Auto" or "html5-qrcode" above.'
+                );
+                showToast('Native BarcodeDetector not supported in this browser.', 'error');
+                return;
+            }
+
+            startBtn.disabled = true;
+            startBtn.querySelector('span').textContent = 'Starting...';
+
+            try {
+                if (targetEngine === 'native') {
+                    await startNativeEngine();
+                } else {
+                    await startFallbackEngine();
+                }
+
+                state.isScanning = true;
+                state.activeEngine = targetEngine;
+                idleOverlay.classList.add('hidden');
+                document.getElementById('live-hud-pill').classList.remove('hidden');
+                document.getElementById('btn-stop-camera').disabled = false;
+                refreshEngineStatusBadge();
+            } catch (err) {
+                console.error('Scanner start error:', err);
+                handleStartError(err);
+            } finally {
+                startBtn.disabled = false;
+                startBtn.querySelector('span').textContent = 'Start Camera';
+            }
+        }
+
+        async function stopScanner() {
+            if (!state.isScanning && !state.mediaStream) return;
+
+            // Stop Native Loop & Stream
+            if (state.rafId) {
+                cancelAnimationFrame(state.rafId);
+                state.rafId = null;
+            }
+            if (state.mediaStream) {
+                state.mediaStream.getTracks().forEach(track => track.stop());
+                state.mediaStream = null;
+                state.videoTrack = null;
+            }
+
+            // Stop Fallback Instance
+            if (state.html5QrInstance) {
+                try {
+                    await state.html5QrInstance.stop();
+                    state.html5QrInstance.clear();
+                } catch (e) {
+                    console.warn('Fallback stop cleanup:', e);
+                }
+                state.html5QrInstance = null;
+            }
+
+            // Reset UI Elements
+            const video = document.getElementById('native-video');
+            const canvas = document.getElementById('overlay-canvas');
+            const fallbackDiv = document.getElementById('html5qr-reader');
+
+            video.srcObject = null;
+            video.classList.add('hidden');
+            canvas.classList.add('hidden');
+            fallbackDiv.classList.add('hidden');
+
+            state.isScanning = false;
+            state.activeEngine = null;
+            state.torchOn = false;
+            state.detectedBoxes = [];
+
+            document.getElementById('camera-idle-overlay').classList.remove('hidden');
+            document.getElementById('live-hud-pill').classList.add('hidden');
+            document.getElementById('btn-stop-camera').disabled = true;
+            document.getElementById('btn-torch').disabled = true;
+            document.getElementById('torch-label').textContent = 'Torch';
+            document.getElementById('btn-torch').classList.remove('bg-amber-500/20', 'border-amber-400', 'text-amber-300');
+
+            refreshEngineStatusBadge();
+        }
+
+        function handleStartError(err) {
+            if (err && err.message === 'OFFLINE_NO_FALLBACK') {
+                showIdleMessage(
+                    'Offline — Fallback Unavailable',
+                    'You are offline and html5-qrcode has not been cached yet. Connect briefly or use Chrome on Android for built-in Native scanning.'
+                );
+                showToast('Offline: Cannot fetch html5-qrcode from CDN.', 'error');
+            } else if (err && err.message === 'CDN_LOAD_FAILED') {
+                showIdleMessage(
+                    'Fallback Library Load Failed',
+                    'Could not load html5-qrcode from unpkg CDN. Check internet connection or switch to Native API.'
+                );
+                showToast('Failed to load fallback library.', 'error');
+            } else if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                showIdleMessage(
+                    'Camera Permission Blocked',
+                    'Allow camera access in Chrome site settings, and ensure you are running on http://localhost:8080 or HTTPS.'
+                );
+                showToast('Camera permission denied.', 'error');
+            } else {
+                showIdleMessage(
+                    'Camera Unavailable',
+                    'Could not open rear camera. Ensure no other app is locking the camera and try again.'
+                );
+                showToast('Unable to start camera.', 'error');
+            }
+        }
+
+        function showIdleMessage(title, subtitle) {
+            document.getElementById('idle-title').textContent = title;
+            document.getElementById('idle-subtitle').textContent = subtitle;
+        }
+
+        // =========================================================================
+        // ENGINE 1: NATIVE ANDROID BARCODEDETECTOR + RETICLE & BOUNDING BOX CANVAS
+        // =========================================================================
+        async function startNativeEngine() {
+            const video = document.getElementById('native-video');
+            const canvas = document.getElementById('overlay-canvas');
+
+            const constraints = {
+                audio: false,
+                video: {
+                    facingMode: 'environment',
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                }
+            };
+
+            state.mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+            video.srcObject = state.mediaStream;
+            video.classList.remove('hidden');
+            canvas.classList.remove('hidden');
+
+            await video.play();
+
+            // Check Torch Capability on Video Track
+            const tracks = state.mediaStream.getVideoTracks();
+            if (tracks.length > 0) {
+                state.videoTrack = tracks[0];
+                const caps = state.videoTrack.getCapabilities ? state.videoTrack.getCapabilities() : {};
+                if (caps.torch) {
+                    document.getElementById('btn-torch').disabled = false;
+                }
+            }
+
+            // Start Detection & Reticle Render Loop
+            let lastDetectTime = 0;
+            const DETECT_INTERVAL_MS = 90; // ~11 detections/sec keeps CPU cool while feeling instantaneous
+
+            const renderLoop = async (timestamp) => {
+                if (!state.mediaStream) return;
+
+                drawOverlayCanvas(video, canvas);
+
+                if (timestamp - lastDetectTime >= DETECT_INTERVAL_MS && video.readyState >= video.HAVE_ENOUGH_DATA) {
+                    lastDetectTime = timestamp;
+                    const t0 = performance.now();
+                    try {
+                        const barcodes = await state.detectorInstance.detect(video);
+                        const dt = Math.round(performance.now() - t0);
+                        document.getElementById('fps-badge').textContent = `${dt}ms`;
+
+                        if (barcodes && barcodes.length > 0) {
+                            state.detectedBoxes = barcodes.map(b => b.cornerPoints || rectToPoints(b.boundingBox));
+                            state.boxExpiryTime = performance.now() + 350;
+
+                            const primary = barcodes[0];
+                            handleDecodedResult(
+                                primary.rawValue,
+                                (primary.format || 'BARCODE').toUpperCase()
+                            );
+                        }
+                    } catch (detectErr) {
+                        // Frame skip if camera buffers momentarily
+                    }
+                }
+
+                state.rafId = requestAnimationFrame(renderLoop);
+            };
+
+            state.rafId = requestAnimationFrame(renderLoop);
+        }
+
+        function rectToPoints(rect) {
+            if (!rect) return [];
+            return [
+                { x: rect.x, y: rect.y },
+                { x: rect.x + rect.width, y: rect.y },
+                { x: rect.x + rect.width, y: rect.y + rect.height },
+                { x: rect.x, y: rect.y + rect.height }
+            ];
+        }
+
+        function drawOverlayCanvas(video, canvas) {
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== rect.width || canvas.height !== rect.height) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Subtle darkened vignette around targeting zone
+            const boxW = Math.min(w * 0.78, 340);
+            const boxH = Math.min(h * 0.52, 210);
+            const boxX = (w - boxW) / 2;
+            const boxY = (h - boxH) / 2;
+
+            ctx.fillStyle = 'rgba(9, 13, 22, 0.38)';
+            ctx.fillRect(0, 0, w, boxY); // top
+            ctx.fillRect(0, boxY + boxH, w, h - (boxY + boxH)); // bottom
+            ctx.fillRect(0, boxY, boxX, boxH); // left
+            ctx.fillRect(boxX + boxW, boxY, w - (boxX + boxW), boxH); // right
+
+            // 2. Crisp Targeting Reticle Corner Brackets
+            const cornerLen = 24;
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+
+            // Top-Left
+            ctx.beginPath();
+            ctx.moveTo(boxX, boxY + cornerLen);
+            ctx.lineTo(boxX, boxY);
+            ctx.lineTo(boxX + cornerLen, boxY);
+            ctx.stroke();
+
+            // Top-Right
+            ctx.beginPath();
+            ctx.moveTo(boxX + boxW - cornerLen, boxY);
+            ctx.lineTo(boxX + boxW, boxY);
+            ctx.lineTo(boxX + boxW, boxY + cornerLen);
+            ctx.stroke();
+
+            // Bottom-Left
+            ctx.beginPath();
+            ctx.moveTo(boxX, boxY + boxH - cornerLen);
+            ctx.lineTo(boxX, boxY + boxH);
+            ctx.lineTo(boxX + cornerLen, boxY + boxH);
+            ctx.stroke();
+
+            // Bottom-Right
+            ctx.beginPath();
+            ctx.moveTo(boxX + boxW - cornerLen, boxY + boxH);
+            ctx.lineTo(boxX + boxW, boxY + boxH);
+            ctx.lineTo(boxX + boxW, boxY + boxH - cornerLen);
+            ctx.stroke();
+
+            // 3. Laser guide line inside reticle
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(boxX + 14, h / 2);
+            ctx.lineTo(boxX + boxW - 14, h / 2);
+            ctx.stroke();
+
+            // 4. Detected Barcode Bounding Polygon (mapped from video coordinates to object-cover canvas)
+            if (state.detectedBoxes.length > 0 && performance.now() < state.boxExpiryTime && video.videoWidth > 0) {
+                const vw = video.videoWidth;
+                const vh = video.videoHeight;
+                const scale = Math.max(w / vw, h / vh);
+                const offsetX = (w - vw * scale) / 2;
+                const offsetY = (h - vh * scale) / 2;
+
+                ctx.strokeStyle = '#34d399';
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+                ctx.lineWidth = 3;
+
+                state.detectedBoxes.forEach(points => {
+                    if (!points || points.length < 4) return;
+                    ctx.beginPath();
+                    points.forEach((pt, idx) => {
+                        const sx = pt.x * scale + offsetX;
+                        const sy = pt.y * scale + offsetY;
+                        if (idx === 0) ctx.moveTo(sx, sy);
+                        else ctx.lineTo(sx, sy);
+                    });
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                });
+            }
+        }
+
+        // =========================================================================
+        // ENGINE 2: HTML5-QRCODE FALLBACK ENGINE
+        // =========================================================================
+        async function startFallbackEngine() {
+            await ensureHtml5QrcodeLoaded();
+
+            const fallbackDiv = document.getElementById('html5qr-reader');
+            fallbackDiv.classList.remove('hidden');
+
+            state.html5QrInstance = new window.Html5Qrcode('html5qr-reader');
+
+            const config = {
+                fps: 12,
+                qrbox: (viewfinderWidth, viewfinderHeight) => {
+                    const w = Math.floor(Math.min(viewfinderWidth * 0.8, 320));
+                    const h = Math.floor(Math.min(viewfinderHeight * 0.55, 200));
+                    return { width: Math.max(w, 160), height: Math.max(h, 120) };
+                }
+            };
+
+            await state.html5QrInstance.start(
+                { facingMode: 'environment' },
+                config,
+                (decodedText, decodedResult) => {
+                    const fmt = decodedResult?.result?.format?.formatName || 'CODE';
+                    handleDecodedResult(decodedText, fmt.toUpperCase());
+                },
+                () => {}
+            );
+
+            document.getElementById('fps-badge').textContent = 'FALLBACK';
+
+            // Check Torch on html5-qrcode track if supported
+            try {
+                const caps = state.html5QrInstance.getRunningTrackCameraCapabilities();
+                if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+                    document.getElementById('btn-torch').disabled = false;
+                }
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // TORCH / FLASHLIGHT CONTROL
+        // =========================================================================
+        async function toggleTorch() {
+            if (!state.isScanning) return;
+            const nextState = !state.torchOn;
+
+            try {
+                if (state.activeEngine === 'native' && state.videoTrack) {
+                    await state.videoTrack.applyConstraints({
+                        advanced: [{ torch: nextState }]
+                    });
+                } else if (state.activeEngine === 'fallback' && state.html5QrInstance) {
+                    const torchFeature = state.html5QrInstance.getRunningTrackCameraCapabilities().torchFeature();
+                    await torchFeature.apply(nextState);
+                }
+
+                state.torchOn = nextState;
+                const btn = document.getElementById('btn-torch');
+                const label = document.getElementById('torch-label');
+
+                if (state.torchOn) {
+                    btn.classList.add('bg-amber-500/20', 'border-amber-400', 'text-amber-300');
+                    label.textContent = 'Torch On';
+                } else {
+                    btn.classList.remove('bg-amber-500/20', 'border-amber-400', 'text-amber-300');
+                    label.textContent = 'Torch';
+                }
+            } catch (err) {
+                showToast('Torch not supported on this camera.', 'error');
+            }
+        }
+
+        // =========================================================================
+        // IMAGE FILE SCANNING (NATIVE IMAGEBITMAP -> HTML5-QRCODE FALLBACK)
+        // =========================================================================
+        async function handleImageFileScan(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            event.target.value = ''; // Reset input so same image can be re-scanned
+
+            const targetEngine = resolveTargetEngine();
+
+            // 1. Try Native BarcodeDetector with createImageBitmap
+            if (targetEngine === 'native' && state.nativeSupported && state.detectorInstance) {
+                try {
+                    const bitmap = await createImageBitmap(file);
+                    const barcodes = await state.detectorInstance.detect(bitmap);
+                    bitmap.close();
+
+                    if (barcodes && barcodes.length > 0) {
+                        handleDecodedResult(
+                            barcodes[0].rawValue,
+                            (barcodes[0].format || 'BARCODE').toUpperCase(),
+                            true
+                        );
+                        return;
+                    } else {
+                        showToast('No barcode or QR code found in image.', 'error');
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('Native image scan failed, trying fallback if in auto mode:', err);
+                    if (state.engineMode === 'native') {
+                        showToast('Native image scan failed for this file.', 'error');
+                        return;
+                    }
+                }
+            }
+
+            // 2. Fallback to html5-qrcode file scan
+            try {
+                await ensureHtml5QrcodeLoaded();
+                const fileScanner = new window.Html5Qrcode('html5qr-file-hidden');
+                const result = await fileScanner.scanFileV2(file, false);
+                const fmt = result?.result?.format?.formatName || 'CODE';
+                handleDecodedResult(result.decodedText, fmt.toUpperCase(), true);
+                fileScanner.clear();
+            } catch (err) {
+                if (err && err.message === 'OFFLINE_NO_FALLBACK') {
+                    showToast('Offline: Fallback image scanner unavailable.', 'error');
+                } else {
+                    showToast('No barcode or QR code detected in image.', 'error');
+                }
+            }
+        }
+
+        // =========================================================================
+        // DECODED PAYLOAD HANDLING, DEBOUNCE, AUDIO & HAPTICS
+        // =========================================================================
+        function handleDecodedResult(rawValue, format, bypassCooldown = false) {
+            if (!rawValue) return;
+
+            const now = Date.now();
+            const COOLDOWN_MS = 2200;
+
+            if (!bypassCooldown && rawValue === state.lastCode && (now - state.lastCodeTime) < COOLDOWN_MS) {
+                return;
+            }
+
+            state.lastCode = rawValue;
+            state.lastCodeTime = now;
+
+            // Sensory feedback
+            if (state.beepEnabled) triggerSynthesizedBeep();
+            if (state.vibeEnabled && navigator.vibrate) {
+                try { navigator.vibrate(40); } catch (e) {}
+            }
+
+            const timestampStr = new Date().toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            // Update Latest Scan Card
+            displayLatestScan(rawValue, format, timestampStr);
+
+            // Append to History Log
+            state.history.unshift({
+                id: now,
+                value: rawValue,
+                format: format,
+                timestamp: new Date().toISOString(),
+                displayTime: timestampStr
+            });
+
+            if (state.history.length > 100) state.history.pop();
+            localStorage.setItem('omniscan_hybrid_history', JSON.stringify(state.history));
+            renderHistory();
+
+            showToast(`Scanned ${format}`, 'success');
+        }
+
+        function displayLatestScan(value, format, displayTime) {
+            document.getElementById('result-empty').classList.add('hidden');
+            document.getElementById('result-populated').classList.remove('hidden');
+
+            const badge = document.getElementById('latest-format-badge');
+            badge.textContent = format;
+            badge.classList.remove('hidden');
+
+            document.getElementById('latest-timestamp').textContent = displayTime;
+            document.getElementById('latest-payload').textContent = value;
+
+            const linkBtn = document.getElementById('btn-open-url');
+            if (isHttpUrl(value)) {
+                linkBtn.href = value;
+                linkBtn.classList.remove('hidden');
+            } else {
+                linkBtn.classList.add('hidden');
+            }
+        }
+
+        function isHttpUrl(str) {
+            try {
+                const u = new URL(str.trim());
+                return u.protocol === 'http:' || u.protocol === 'https:';
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // =========================================================================
+        // HISTORY LIST, CSV / JSON EXPORT & CLIPBOARD
+        // =========================================================================
+        function renderHistory() {
+            const listEl = document.getElementById('history-list');
+            const countBadge = document.getElementById('history-count-badge');
+            const actionsEl = document.getElementById('history-actions');
+
+            countBadge.textContent = state.history.length;
+
+            if (state.history.length === 0) {
+                actionsEl.classList.add('hidden');
+                listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Scanned barcodes will accumulate here for CSV/JSON export.</p>`;
+                return;
+            }
+
+            actionsEl.classList.remove('hidden');
+            listEl.innerHTML = state.history.map((item, idx) => `
+                <div class="p-3 rounded-2xl bg-surface-950 border border-slate-800/90 flex items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="selectHistoryItem(${idx})">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-1.5 py-0.5 rounded bg-surface-850 border border-slate-700 text-accent-400 font-mono text-[10px] font-bold">
+                                ${escapeHtml(item.format)}
+                            </span>
+                            <span class="text-[11px] font-mono text-slate-500">${escapeHtml(item.displayTime)}</span>
+                        </div>
+                        <p class="font-mono text-xs text-slate-200 truncate">${escapeHtml(item.value)}</p>
+                    </div>
+                    <button onclick="copyStringByIndex(${idx})" class="p-2.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-slate-300 active:scale-95 transition shrink-0" title="Copy">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                        </svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function selectHistoryItem(index) {
+            const item = state.history[index];
+            if (item) {
+                displayLatestScan(item.value, item.format, item.displayTime);
+            }
+        }
+
+        function copyStringByIndex(index) {
+            const item = state.history[index];
+            if (item) copyToClipboard(item.value);
+        }
+
+        function copyLatestPayload() {
+            const val = document.getElementById('latest-payload').textContent;
+            if (val) copyToClipboard(val);
+        }
+
+        function copyToClipboard(text) {
+            const buffer = document.getElementById('clipboard-buffer');
+            buffer.value = text;
+            buffer.select();
+            buffer.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Copied to clipboard', 'success');
+            } catch (e) {
+                showToast('Copy failed', 'error');
+            }
+        }
+
+        function exportHistory(type) {
+            if (state.history.length === 0) return;
+
+            let content = '';
+            let mime = '';
+            let filename = `omniscan-export-${new Date().toISOString().slice(0, 10)}`;
+
+            if (type === 'json') {
+                content = JSON.stringify(state.history, null, 2);
+                mime = 'application/json;charset=utf-8;';
+                filename += '.json';
+            } else {
+                const header = 'Timestamp,Format,Payload\n';
+                const rows = state.history.map(item => {
+                    const safeVal = `"${String(item.value).replace(/"/g, '""')}"`;
+                    return `${item.timestamp},${item.format},${safeVal}`;
+                }).join('\n');
+                content = header + rows;
+                mime = 'text/csv;charset=utf-8;';
+                filename += '.csv';
+            }
+
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast(`Exported ${filename}`, 'success');
+        }
+
+        function clearHistory() {
+            state.history = [];
+            localStorage.removeItem('omniscan_hybrid_history');
+            renderHistory();
+            showToast('Scan log cleared', 'info');
+        }
+
+        // =========================================================================
+        // AUDIO & HAPTIC FEEDBACK TOGGLES
+        // =========================================================================
+        function toggleBeep() {
+            state.beepEnabled = !state.beepEnabled;
+            localStorage.setItem('omniscan_beep', state.beepEnabled);
+            syncFeedbackButtonsUI();
+            if (state.beepEnabled) triggerSynthesizedBeep();
+        }
+
+        function toggleVibe() {
+            state.vibeEnabled = !state.vibeEnabled;
+            localStorage.setItem('omniscan_vibe', state.vibeEnabled);
+            syncFeedbackButtonsUI();
+            if (state.vibeEnabled && navigator.vibrate) {
+                try { navigator.vibrate(40); } catch (e) {}
+            }
+        }
+
+        function syncFeedbackButtonsUI() {
+            const beepBtn = document.getElementById('btn-toggle-beep');
+            const beepOnIcon = document.getElementById('icon-beep-on');
+            const beepOffIcon = document.getElementById('icon-beep-off');
+
+            if (state.beepEnabled) {
+                beepBtn.classList.add('text-accent-500');
+                beepBtn.classList.remove('text-slate-500');
+                beepOnIcon.classList.remove('hidden');
+                beepOffIcon.classList.add('hidden');
+            } else {
+                beepBtn.classList.remove('text-accent-500');
+                beepBtn.classList.add('text-slate-500');
+                beepOnIcon.classList.add('hidden');
+                beepOffIcon.classList.remove('hidden');
+            }
+
+            const vibeBtn = document.getElementById('btn-toggle-vibe');
+            if (state.vibeEnabled) {
+                vibeBtn.classList.add('text-accent-500');
+                vibeBtn.classList.remove('text-slate-500');
+            } else {
+                vibeBtn.classList.remove('text-accent-500');
+                vibeBtn.classList.add('text-slate-500');
+            }
+        }
+
+        function triggerSynthesizedBeep() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(1046.5, ctx.currentTime); // Crisp C6 retail scanner pitch
+                osc.frequency.setValueAtTime(1318.5, ctx.currentTime + 0.045); // Slight upward chirp
+
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.11);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.11);
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // UTILITIES
+        // =========================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-400/40',
+                error: 'bg-rose-600 text-white border-rose-400/40',
+                info: 'bg-surface-800 text-slate-100 border-slate-700'
+            };
+
+            toast.className = `${styles[type]} border px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold tracking-wide transition-all duration-200 opacity-0 -translate-y-2`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', '-translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 220);
+            }, 2200);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>

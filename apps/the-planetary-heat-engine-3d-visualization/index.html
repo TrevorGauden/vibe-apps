@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Planetary Heat Engine — 3D Visualization</title>
+
+    <!-- Tailwind CSS for responsive mobile-first UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Three.js (r128) for 3D WebGL rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Google Font: Inter & Space Grotesk for crisp sci-fi legibility -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* =====================================================================
+           CUSTOM STYLES & MOBILE-FIRST ERGONOMICS
+           ===================================================================== */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #04070d;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #e2e8f0;
+            overscroll-behavior: none;
+        }
+
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* Full-screen WebGL canvas with touch-action disabled for smooth custom orbit/pinch */
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Glassmorphic UI Panels */
+        .glass-panel {
+            background: rgba(8, 13, 24, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Custom sleek range sliders for touch interaction */
+        input[type="range"].engine-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.25);
+            outline: none;
+        }
+
+        input[type="range"].engine-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"].engine-slider::-webkit-slider-thumb:active {
+            transform: scale(1.18);
+        }
+
+        input[type="range"].slider-amber::-webkit-slider-thumb {
+            border-color: #f59e0b;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+        }
+
+        input[type="range"].slider-cyan::-webkit-slider-thumb {
+            border-color: #2dd4bf;
+            box-shadow: 0 0 12px rgba(45, 212, 191, 0.7);
+        }
+
+        /* Hide scrollbars on horizontal chapter rail */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Pulse animation for active indicators */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.65; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.15); }
+        }
+        .pulse-dot {
+            animation: pulseGlow 2s infinite ease-in-out;
+        }
+
+        /* Smooth UI hide/show transition */
+        .ui-fade {
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .ui-hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(12px);
+        }
+    </style>
+</head>
+<body class="select-none">
+
+    <!-- =======================================================================
+         3D WEBGL CANVAS CONTAINER
+         ======================================================================= -->
+    <div id="canvas-container" aria-label="Interactive 3D Planetary Heat Engine"></div>
+
+    <!-- =======================================================================
+         FALLBACK ERROR MESSAGE (ONLY SHOWN IF WEBGL FAILS)
+         ======================================================================= -->
+    <div id="webgl-error" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/95">
+        <div class="glass-panel rounded-2xl p-6 max-w-sm text-center">
+            <h2 class="font-display text-lg font-bold text-amber-400 mb-2">3D Graphics Unavailable</h2>
+            <p class="text-sm text-slate-300">Your browser or device does not currently support WebGL rendering. Try opening this page in an updated mobile browser.</p>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         TOP HUD: COMPACT HEADER & LIVE THERMODYNAMIC TELEMETRY
+         ======================================================================= -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+        <div class="max-w-3xl mx-auto flex flex-col gap-2">
+            <!-- Top Row: Title + Quick Action Buttons -->
+            <div class="flex items-center justify-between gap-2 pointer-events-auto">
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+                    <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
+                    <div class="leading-tight">
+                        <h1 class="font-display text-xs sm:text-sm font-bold tracking-wide text-white uppercase">Planetary Heat Engine</h1>
+                        <p id="mode-subtitle" class="text-[10px] sm:text-xs text-amber-300/90 font-medium">Ch. 1 · Geological Battery</p>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Controls Drawer, Auto-Tour, Clean View -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-sliders" title="Tune Thermodynamic Levers" class="glass-panel rounded-xl p-2.5 text-slate-200 hover:text-white active:scale-95 transition flex items-center gap-1.5 text-xs font-medium">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <span class="hidden sm:inline">Levers</span>
+                    </button>
+
+                    <button id="btn-autoplay" title="Auto-Tour Conversation" class="glass-panel rounded-xl p-2.5 text-slate-200 hover:text-white active:scale-95 transition flex items-center gap-1.5 text-xs font-medium">
+                        <svg id="icon-play" class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <svg id="icon-pause" class="w-4 h-4 text-amber-400 hidden" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                        </svg>
+                        <span id="autoplay-label" class="hidden sm:inline">Tour</span>
+                    </button>
+
+                    <button id="btn-hud-toggle" title="Toggle Immersive View" class="glass-panel rounded-xl p-2.5 text-slate-300 hover:text-white active:scale-95 transition">
+                        <svg id="icon-eye" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Second Row: Live Mini Telemetry Strip -->
+            <div id="telemetry-strip" class="ui-fade grid grid-cols-3 gap-1.5 sm:gap-2 pointer-events-auto">
+                <!-- Buried Vault Gauge -->
+                <div class="glass-panel rounded-xl px-2.5 py-1.5">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Buried Vault</span>
+                        <span id="val-vault" class="font-semibold text-amber-300">86%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1 overflow-hidden">
+                        <div id="bar-vault" class="h-full bg-gradient-to-r from-red-500 to-amber-400 rounded-full transition-all duration-300" style="width: 86%"></div>
+                    </div>
+                </div>
+
+                <!-- Entropy Rate Gauge -->
+                <div class="glass-panel rounded-xl px-2.5 py-1.5">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Entropy Flux</span>
+                        <span id="val-entropy" class="font-semibold text-orange-300">1.8x</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1 overflow-hidden">
+                        <div id="bar-entropy" class="h-full bg-gradient-to-r from-amber-400 to-rose-500 rounded-full transition-all duration-300" style="width: 45%"></div>
+                    </div>
+                </div>
+
+                <!-- Biosphere Stress / Flow Source Gauge -->
+                <div class="glass-panel rounded-xl px-2.5 py-1.5">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                        <span id="label-channel">Biosphere</span>
+                        <span id="val-channel" class="font-semibold text-sky-300">Warming</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1 overflow-hidden">
+                        <div id="bar-channel" class="h-full bg-gradient-to-r from-sky-400 to-amber-400 rounded-full transition-all duration-300" style="width: 38%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- =======================================================================
+         INTERACTIVE LEVERS PANEL (COLLAPSIBLE OVERLAY FOR MOBILE)
+         ======================================================================= -->
+    <aside id="sliders-panel" class="hidden fixed top-28 sm:top-32 right-3 sm:right-5 z-30 w-64 sm:w-72 glass-panel rounded-2xl p-4 pointer-events-auto">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-display text-xs font-bold uppercase tracking-wider text-slate-200">Thermodynamic Levers</h3>
+            <button id="btn-close-sliders" class="text-slate-400 hover:text-white p-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Lever 1: Jevons Efficiency -->
+        <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-amber-300 font-medium">Jevons Efficiency</span>
+                <span id="readout-jevons" class="text-slate-300 font-mono">30%</span>
+            </div>
+            <input id="slider-jevons" type="range" min="0" max="100" value="30" class="engine-slider slider-amber">
+            <p class="text-[10px] text-slate-400 mt-1 leading-snug">Higher efficiency unlocks more demand, turbocharging throughput.</p>
+        </div>
+
+        <!-- Lever 2: Predictive Foresight (Thermodynamic Judo) -->
+        <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-teal-300 font-medium">Predictive Steering</span>
+                <span id="readout-foresight" class="text-slate-300 font-mono">15%</span>
+            </div>
+            <input id="slider-foresight" type="range" min="0" max="100" value="15" class="engine-slider slider-cyan">
+            <p class="text-[10px] text-slate-400 mt-1 leading-snug">Engages neural feedback to cap the fossil vault and unfurl solar wings.</p>
+        </div>
+
+        <!-- Action Buttons: Refill Vault & Reset Camera -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700/60">
+            <button id="btn-refill" class="rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-200 text-[11px] font-medium py-2 px-2 transition active:scale-95">
+                Refill Vault
+            </button>
+            <button id="btn-reset-cam" class="rounded-xl bg-slate-700/40 hover:bg-slate-700/60 border border-slate-600/40 text-slate-200 text-[11px] font-medium py-2 px-2 transition active:scale-95">
+                Reset View
+            </button>
+        </div>
+    </aside>
+
+    <!-- =======================================================================
+         TOUCH HINT PILL (FADES OUT AFTER FIRST INTERACTION)
+         ======================================================================= -->
+    <div id="touch-hint" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none transition-opacity duration-700">
+        <div class="glass-panel rounded-full px-4 py-1.5 text-[11px] text-slate-200/90 flex items-center gap-2">
+            <span>Drag to orbit</span>
+            <span class="text-slate-500">•</span>
+            <span>Pinch to zoom</span>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         BOTTOM HUD: STORY CARD + 4-CHAPTER CONVERSATION TIMELINE
+         ======================================================================= -->
+    <footer id="bottom-hud" class="ui-fade fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
+        <div class="max-w-3xl mx-auto flex flex-col gap-2.5">
+
+            <!-- Vault Exhaustion Alert Banner (Non-blocking inline message box) -->
+            <div id="collapse-banner" class="hidden pointer-events-auto glass-panel border-rose-500/50 bg-rose-950/75 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2">
+                <div class="text-xs text-rose-200">
+                    <strong class="text-rose-100">Wildfire Burnout:</strong> Buried geological battery depleted.
+                </div>
+                <div class="flex gap-1.5 shrink-0">
+                    <button id="btn-rescue-solar" class="rounded-lg bg-teal-500/30 border border-teal-400/50 text-teal-200 text-[11px] font-semibold px-2.5 py-1 active:scale-95">Re-Pipe Solar</button>
+                    <button id="btn-banner-refill" class="rounded-lg bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[11px] font-semibold px-2.5 py-1 active:scale-95">Refill</button>
+                </div>
+            </div>
+
+            <!-- Concise Story Card reflecting the active beat of our chat -->
+            <div id="story-card" class="glass-panel rounded-2xl px-4 py-3 pointer-events-auto relative">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span id="chapter-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Beat 1 of 4</span>
+                            <h2 id="chapter-title" class="font-display text-sm sm:text-base font-bold text-white">Stone Age Brains on a Planetary Machine</h2>
+                        </div>
+                        <p id="chapter-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Digging up 300 million years of buried sunlight to erect glowing pockets of intricate order—mistaking abstract scoreboards for the physical game.
+                        </p>
+                    </div>
+                    <button id="btn-collapse-story" title="Minimize caption" class="text-slate-400 hover:text-white p-1 shrink-0 mt-0.5">
+                        <svg id="icon-chevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Color Legend Strip inside story card -->
+                <div id="legend-strip" class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2.5 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400">
+                    <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-400 inline-block"></i>Buried Vault</span>
+                    <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-rose-500 inline-block"></i>Waste Entropy</span>
+                    <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-violet-400 inline-block"></i>Consciousness Web</span>
+                    <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-teal-300 inline-block"></i>Solar Steady-Flow</span>
+                </div>
+            </div>
+
+            <!-- 4-Chapter Interactive Selector Bar (Thumb-friendly mobile buttons) -->
+            <nav class="grid grid-cols-4 gap-1.5 sm:gap-2 pointer-events-auto" aria-label="Conversation Chapters">
+                <button data-chapter="0" class="chapter-btn glass-panel rounded-xl py-2.5 px-1.5 text-center transition active:scale-95 border-amber-400/70 bg-amber-500/20">
+                    <div class="text-[10px] font-bold text-amber-300">I</div>
+                    <div class="text-[10px] sm:text-xs font-semibold text-white truncate">Machine</div>
+                </button>
+                <button data-chapter="1" class="chapter-btn glass-panel rounded-xl py-2.5 px-1.5 text-center transition active:scale-95">
+                    <div class="text-[10px] font-bold text-orange-400">II</div>
+                    <div class="text-[10px] sm:text-xs font-semibold text-slate-300 truncate">Wildfire</div>
+                </button>
+                <button data-chapter="2" class="chapter-btn glass-panel rounded-xl py-2.5 px-1.5 text-center transition active:scale-95">
+                    <div class="text-[10px] font-bold text-violet-400">III</div>
+                    <div class="text-[10px] sm:text-xs font-semibold text-slate-300 truncate">Whistle</div>
+                </button>
+                <button data-chapter="3" class="chapter-btn glass-panel rounded-xl py-2.5 px-1.5 text-center transition active:scale-95">
+                    <div class="text-[10px] font-bold text-teal-300">IV</div>
+                    <div class="text-[10px] sm:text-xs font-semibold text-slate-300 truncate">Judo</div>
+                </button>
+            </nav>
+        </div>
+    </footer>
+
+    <!-- =======================================================================
+         3D ENGINE & SIMULATION SCRIPT
+         ======================================================================= -->
+    <script>
+        (function () {
+            'use strict';
+
+            /* -----------------------------------------------------------------
+               1. CONVERSATION CHAPTER DEFINITIONS
+               Each chapter maps directly to a stage of our conversation and sets
+               target physical parameters that the 3D model smoothly morphs toward.
+               ----------------------------------------------------------------- */
+            const CHAPTERS = [
+                {
+                    id: 0,
+                    badge: 'Beat 1 of 4 · Reality Check',
+                    subtitle: 'Ch. 1 · Geological Battery',
+                    title: 'Stone Age Brains on a Planetary Machine',
+                    desc: 'Digging up 300 million years of buried ancient sunlight to weave glowing pockets of cities, grids, and fictions—improvising at redline.',
+                    accent: '#fbbf24',
+                    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+                    btnActiveClass: 'border-amber-400/70 bg-amber-500/20',
+                    jevons: 28,
+                    foresight: 12,
+                    burnBias: 1.0,
+                    camTheta: 0.45,
+                    camPhi: 1.18,
+                    camRadius: 11.2
+                },
+                {
+                    id: 1,
+                    badge: 'Beat 2 of 4 · Thermodynamics',
+                    subtitle: 'Ch. 2 · Dissipative Wildfire',
+                    title: 'Order Built to Accelerate Entropy',
+                    desc: 'Like a hurricane or convection cell, civilization self-organizes to drain Earth’s buried chemical vault down to waste heat as fast as physics allows.',
+                    accent: '#fb923c',
+                    badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+                    btnActiveClass: 'border-orange-400/70 bg-orange-500/20',
+                    jevons: 62,
+                    foresight: 18,
+                    burnBias: 1.85,
+                    camTheta: 1.45,
+                    camPhi: 1.02,
+                    camRadius: 10.6
+                },
+                {
+                    id: 2,
+                    badge: 'Beat 3 of 4 · The Agency Paradox',
+                    subtitle: 'Ch. 3 · Steam Whistle & Jevons',
+                    title: 'Consciousness Watching the Needles Redline',
+                    desc: 'Efficiency rings turbocharge consumption (Jevons Paradox). Our violet neural halo wakes up and sees the cliff—yet struggles to push uphill against the gradient.',
+                    accent: '#a78bfa',
+                    badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-500/30',
+                    btnActiveClass: 'border-violet-400/70 bg-violet-500/20',
+                    jevons: 94,
+                    foresight: 32,
+                    burnBias: 2.5,
+                    camTheta: 2.6,
+                    camPhi: 1.24,
+                    camRadius: 11.8
+                },
+                {
+                    id: 3,
+                    badge: 'Beat 4 of 4 · Re-Piping the Gradient',
+                    subtitle: 'Ch. 4 · Thermodynamic Judo',
+                    title: 'Predictive Feedback & Steady-State Flow',
+                    desc: 'Foresight acts as a physical lever: sealing the finite fossil vault, unfurling solar wings to tap continuous sunlight, and venting entropy cleanly without cooking home.',
+                    accent: '#2dd4bf',
+                    badgeClass: 'bg-teal-500/20 text-teal-300 border-teal-500/30',
+                    btnActiveClass: 'border-teal-400/70 bg-teal-500/20',
+                    jevons: 68,
+                    foresight: 96,
+                    burnBias: 0.08,
+                    camTheta: -0.75,
+                    camPhi: 1.08,
+                    camRadius: 12.6
+                }
+            ];
+
+            /* -----------------------------------------------------------------
+               2. SIMULATION STATE
+               ----------------------------------------------------------------- */
+            const state = {
+                chapterIndex: 0,
+                autoPlay: false,
+                autoPlayTimer: 0,
+                hudMinimal: false,
+                storyCollapsed: false,
+                hasInteracted: false,
+
+                // Core thermodynamic variables (smoothly interpolated in loop)
+                targetJevons: 28,
+                jevons: 28,
+                targetForesight: 12,
+                foresight: 12,
+                vaultFuel: 0.88,         // 0.0 to 1.0 (buried fossil battery)
+                burnRate: 1.0,           // Live dissipation multiplier
+                solarCapture: 0.12,      // 0.0 to 1.0 (steady-state flow ratio)
+                biosphereHeat: 0.35,     // 0.0 (cool) to 1.0 (feverish redline)
+
+                // Spherical camera controller with damping
+                cam: {
+                    theta: 0.45,
+                    phi: 1.18,
+                    radius: 11.2,
+                    targetTheta: 0.45,
+                    targetPhi: 1.18,
+                    targetRadius: 11.2,
+                    isDragging: false,
+                    lastX: 0,
+                    lastY: 0,
+                    pinchDist: 0,
+                    idleTime: 0
+                }
+            };
+
+            // Three.js references
+            let scene, camera, renderer, clock;
+            let planetGroup, coreMesh, coreGlowMesh, crustWireMesh, atmosphereMesh;
+            let cityGroup, jevonsRingsGroup, consciousnessGroup, solarWingsGroup;
+            let convectionParticles, entropyParticles, solarParticles, closedLoopParticles;
+            let sunOrb, sunLight, coreLight, consciousnessLines;
+            let glowTexture;
+
+            // Particle data arrays for smooth custom animation
+            const convectionData = [];
+            const entropyData = [];
+            const solarData = [];
+            const loopData = [];
+            const solarWingPivots = [];
+            const citySpireMaterials = [];
+
+            /* -----------------------------------------------------------------
+               3. PROCEDURAL GLOW TEXTURE (NO EXTERNAL IMAGES OR BASE64)
+               ----------------------------------------------------------------- */
+            function createGlowTexture() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 64;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+                grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                grad.addColorStop(0.25, 'rgba(255, 255, 255, 0.8)');
+                grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.22)');
+                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 64, 64);
+                const tex = new THREE.CanvasTexture(canvas);
+                tex.needsUpdate = true;
+                return tex;
+            }
+
+            /* -----------------------------------------------------------------
+               4. INITIALIZE THREE.JS SCENE & ALL 3D METAPHOR LAYERS
+               ----------------------------------------------------------------- */
+            function initScene() {
+                const container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x04070d, 0.014);
+
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 160);
+
+                // Adjust initial camera distance slightly further back on narrow portrait phones
+                if (width < 640) {
+                    state.cam.radius = 13.0;
+                    state.cam.targetRadius = 13.0;
+                }
+
+                renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    alpha: false,
+                    powerPreference: 'high-performance'
+                });
+                renderer.setSize(width, height);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setClearColor(0x04070d, 1);
+                container.appendChild(renderer.domElement);
+
+                clock = new THREE.Clock();
+                glowTexture = createGlowTexture();
+
+                // --- Lighting ---
+                const ambient = new THREE.AmbientLight(0x334155, 1.1);
+                scene.add(ambient);
+
+                sunLight = new THREE.DirectionalLight(0xfff3d1, 1.6);
+                sunLight.position.set(-14, 9, 10);
+                scene.add(sunLight);
+
+                const rimLight = new THREE.PointLight(0x38bdf8, 1.4, 30);
+                rimLight.position.set(10, -6, -10);
+                scene.add(rimLight);
+
+                // Root planetary assembly
+                planetGroup = new THREE.Group();
+                scene.add(planetGroup);
+
+                buildStarfield();
+                buildSunAndIncomingFlow();
+                buildBuriedCoreAndCrust();
+                buildCivilizationCities();
+                buildJevonsRings();
+                buildConvectionVortex();
+                buildEntropyExhaust();
+                buildConsciousnessHalo();
+                buildSolarWingsAndClosedLoops();
+
+                bindInputEvents(container);
+                bindUIEvents();
+                applyChapter(0, true);
+            }
+
+            /* -----------------------------------------------------------------
+               4A. DEEP SPACE STARFIELD
+               ----------------------------------------------------------------- */
+            function buildStarfield() {
+                const count = 900;
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+                const c = new THREE.Color();
+
+                for (let i = 0; i < count; i++) {
+                    const r = 38 + Math.random() * 55;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                    positions[i * 3 + 1] = r * Math.cos(phi);
+                    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+                    c.setHSL(0.58 + Math.random() * 0.14, 0.35, 0.55 + Math.random() * 0.45);
+                    colors[i * 3] = c.r;
+                    colors[i * 3 + 1] = c.g;
+                    colors[i * 3 + 2] = c.b;
+                }
+
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    size: 0.32,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.78,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending
+                });
+                scene.add(new THREE.Points(geo, mat));
+            }
+
+            /* -----------------------------------------------------------------
+               4B. CONTINUOUS SUNLIGHT SOURCE & INCOMING PHOTON STREAM
+               ----------------------------------------------------------------- */
+            function buildSunAndIncomingFlow() {
+                const sunPos = new THREE.Vector3(-12.5, 7.2, 6.0);
+
+                // Radiant sun orb
+                const sunGeo = new THREE.SphereGeometry(1.15, 24, 24);
+                const sunMat = new THREE.MeshBasicMaterial({ color: 0xffe8a3 });
+                sunOrb = new THREE.Mesh(sunGeo, sunMat);
+                sunOrb.position.copy(sunPos);
+                scene.add(sunOrb);
+
+                // Soft solar corona sprite
+                const haloMat = new THREE.SpriteMaterial({
+                    map: glowTexture,
+                    color: 0xffc857,
+                    transparent: true,
+                    opacity: 0.85,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const sunHalo = new THREE.Sprite(haloMat);
+                sunHalo.scale.set(7.5, 7.5, 1);
+                sunOrb.add(sunHalo);
+
+                // Incoming photon stream from Sun toward Planet (amplified in Chapter 4)
+                const count = 260;
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+                const dir = new THREE.Vector3().subVectors(new THREE.Vector3(0, 0, 0), sunPos).normalize();
+                const perp1 = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+                const perp2 = new THREE.Vector3().crossVectors(dir, perp1).normalize();
+
+                for (let i = 0; i < count; i++) {
+                    const t = Math.random();
+                    const spread = (Math.random() - 0.5) * 3.4;
+                    const spread2 = (Math.random() - 0.5) * 3.4;
+                    solarData.push({
+                        t: t,
+                        speed: 0.18 + Math.random() * 0.22,
+                        offset1: spread,
+                        offset2: spread2,
+                        origin: sunPos.clone(),
+                        dir: dir.clone(),
+                        p1: perp1.clone(),
+                        p2: perp2.clone()
+                    });
+                    colors[i * 3] = 1.0;
+                    colors[i * 3 + 1] = 0.85;
+                    colors[i * 3 + 2] = 0.45;
+                }
+
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    size: 0.34,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.3,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                solarParticles = new THREE.Points(geo, mat);
+                scene.add(solarParticles);
+            }
+
+            /* -----------------------------------------------------------------
+               4C. PLANETARY CORE (BURIED GEOLOGICAL BATTERY), CRUST & ATMOSPHERE
+               ----------------------------------------------------------------- */
+            function buildBuriedCoreAndCrust() {
+                // Inner glowing geological battery (300M years of compressed sunlight)
+                const coreGeo = new THREE.IcosahedronGeometry(1.45, 2);
+                const coreMat = new THREE.MeshStandardMaterial({
+                    color: 0xff8c1a,
+                    emissive: 0xff5500,
+                    emissiveIntensity: 1.5,
+                    roughness: 0.35,
+                    metalness: 0.2,
+                    flatShading: true
+                });
+                coreMesh = new THREE.Mesh(coreGeo, coreMat);
+                planetGroup.add(coreMesh);
+
+                // Core pulsing inner wireframe shell (fossil veins)
+                const veinGeo = new THREE.IcosahedronGeometry(1.58, 1);
+                const veinMat = new THREE.MeshBasicMaterial({
+                    color: 0xffd166,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.45,
+                    blending: THREE.AdditiveBlending
+                });
+                coreGlowMesh = new THREE.Mesh(veinGeo, veinMat);
+                planetGroup.add(coreGlowMesh);
+
+                // Point light radiating from the buried battery
+                coreLight = new THREE.PointLight(0xff7b00, 2.5, 14);
+                planetGroup.add(coreLight);
+
+                // Translucent dark planetary crust so user can inspect the buried vault inside
+                const crustGeo = new THREE.SphereGeometry(2.55, 32, 32);
+                const crustMat = new THREE.MeshPhongMaterial({
+                    color: 0x0b1628,
+                    emissive: 0x071020,
+                    transparent: true,
+                    opacity: 0.56,
+                    shininess: 30,
+                    depthWrite: false
+                });
+                const crustSolid = new THREE.Mesh(crustGeo, crustMat);
+                planetGroup.add(crustSolid);
+
+                // Geodesic latitude/longitude wireframe representing the planetary surface grid
+                const wireGeo = new THREE.IcosahedronGeometry(2.58, 2);
+                const wireMat = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.16
+                });
+                crustWireMesh = new THREE.Mesh(wireGeo, wireMat);
+                planetGroup.add(crustWireMesh);
+
+                // Biosphere Atmosphere Shell (changes color with thermal fever)
+                const atmoGeo = new THREE.SphereGeometry(2.96, 32, 32);
+                const atmoMat = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.14,
+                    side: THREE.BackSide,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                atmosphereMesh = new THREE.Mesh(atmoGeo, atmoMat);
+                planetGroup.add(atmosphereMesh);
+            }
+
+            /* -----------------------------------------------------------------
+               4D. CIVILIZATION LAYER (POCKETS OF INTRICATE ORDER ON THE CRUST)
+               ----------------------------------------------------------------- */
+            function buildCivilizationCities() {
+                cityGroup = new THREE.Group();
+                planetGroup.add(cityGroup);
+
+                const spireCount = 95;
+                const boxGeo = new THREE.BoxGeometry(0.08, 1, 0.08);
+                // Shift pivot to bottom of spire
+                boxGeo.translate(0, 0.5, 0);
+
+                for (let i = 0; i < spireCount; i++) {
+                    // Cluster spires mostly in temperate bands like human population hubs
+                    const lat = (Math.random() - 0.5) * Math.PI * 0.78;
+                    const lon = Math.random() * Math.PI * 2;
+                    const r = 2.57;
+
+                    const x = r * Math.cos(lat) * Math.cos(lon);
+                    const y = r * Math.sin(lat);
+                    const z = r * Math.cos(lat) * Math.sin(lon);
+
+                    const h = 0.14 + Math.random() * 0.42;
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: 0xfde68a,
+                        transparent: true,
+                        opacity: 0.85
+                    });
+                    citySpireMaterials.push(mat);
+
+                    const spire = new THREE.Mesh(boxGeo, mat);
+                    spire.position.set(x, y, z);
+                    spire.scale.set(1, h, 1);
+
+                    // Orient spire radially outward from planet center
+                    const normal = new THREE.Vector3(x, y, z).normalize();
+                    spire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+                    cityGroup.add(spire);
+                }
+            }
+
+            /* -----------------------------------------------------------------
+               4E. JEVONS EFFICIENCY RINGS (TURBINE RINGS AROUND THE EQUATOR)
+               ----------------------------------------------------------------- */
+            function buildJevonsRings() {
+                jevonsRingsGroup = new THREE.Group();
+                planetGroup.add(jevonsRingsGroup);
+
+                const ringConfigs = [
+                    { radius: 3.35, tube: 0.032, tiltX: 0.22, tiltZ: 0.15, color: 0xf59e0b },
+                    { radius: 3.72, tube: 0.025, tiltX: -0.35, tiltZ: 0.28, color: 0xfb7185 },
+                    { radius: 4.05, tube: 0.018, tiltX: 0.52, tiltZ: -0.22, color: 0x38bdf8 }
+                ];
+
+                ringConfigs.forEach((cfg, idx) => {
+                    const ringHolder = new THREE.Group();
+                    ringHolder.rotation.set(cfg.tiltX, 0, cfg.tiltZ);
+
+                    const torusGeo = new THREE.TorusGeometry(cfg.radius, cfg.tube, 10, 84);
+                    const torusMat = new THREE.MeshBasicMaterial({
+                        color: cfg.color,
+                        transparent: true,
+                        opacity: 0.55,
+                        blending: THREE.AdditiveBlending
+                    });
+                    const torus = new THREE.Mesh(torusGeo, torusMat);
+                    torus.rotation.x = Math.PI / 2;
+                    ringHolder.add(torus);
+
+                    // Add orbiting mechanical nodes along each efficiency ring
+                    const nodeCount = 8 + idx * 4;
+                    const nodeGeo = new THREE.OctahedronGeometry(0.085, 0);
+                    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                    for (let j = 0; j < nodeCount; j++) {
+                        const angle = (j / nodeCount) * Math.PI * 2;
+                        const node = new THREE.Mesh(nodeGeo, nodeMat);
+                        node.position.set(Math.cos(angle) * cfg.radius, 0, Math.sin(angle) * cfg.radius);
+                        ringHolder.add(node);
+                    }
+
+                    ringHolder.userData = { baseSpeed: (idx % 2 === 0 ? 1 : -1) * (0.35 + idx * 0.22), mat: torusMat };
+                    jevonsRingsGroup.add(ringHolder);
+                });
+            }
+
+            /* -----------------------------------------------------------------
+               4F. DISSIPATIVE CONVECTION VORTEX (CORE -> SURFACE EXTRACTION)
+               Visualizes energy surging from the buried vault into civilization.
+               ----------------------------------------------------------------- */
+            function buildConvectionVortex() {
+                const count = 380;
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+
+                for (let i = 0; i < count; i++) {
+                    convectionData.push({
+                        progress: Math.random(),
+                        angle: Math.random() * Math.PI * 2,
+                        lat: (Math.random() - 0.5) * Math.PI * 0.85,
+                        speed: 0.22 + Math.random() * 0.35,
+                        swirl: 1.5 + Math.random() * 2.5
+                    });
+                }
+
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    size: 0.28,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.9,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                convectionParticles = new THREE.Points(geo, mat);
+                planetGroup.add(convectionParticles);
+            }
+
+            /* -----------------------------------------------------------------
+               4G. ENTROPY EXHAUST PLUME (WASTE HEAT DISSIPATED TO SPACE)
+               Always active — reminding us the Second Law is never repealed,
+               only redirected.
+               ----------------------------------------------------------------- */
+            function buildEntropyExhaust() {
+                const count = 480;
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+
+                for (let i = 0; i < count; i++) {
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    entropyData.push({
+                        dist: Math.random(),
+                        dir: new THREE.Vector3(
+                            Math.sin(phi) * Math.cos(theta),
+                            Math.cos(phi),
+                            Math.sin(phi) * Math.sin(theta)
+                        ),
+                        speed: 0.14 + Math.random() * 0.25,
+                        swirlOffset: Math.random() * Math.PI * 2
+                    });
+                }
+
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    size: 0.34,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.8,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                entropyParticles = new THREE.Points(geo, mat);
+                planetGroup.add(entropyParticles);
+            }
+
+            /* -----------------------------------------------------------------
+               4H. CONSCIOUSNESS / PREDICTIVE NERVOUS SYSTEM HALO
+               Surrounds the machine: dormant -> agitated steam whistle ->
+               active cyan steering web.
+               ----------------------------------------------------------------- */
+            function buildConsciousnessHalo() {
+                consciousnessGroup = new THREE.Group();
+                planetGroup.add(consciousnessGroup);
+
+                const icoGeo = new THREE.IcosahedronGeometry(4.65, 1);
+                const wireGeo = new THREE.WireframeGeometry(icoGeo);
+                const lineMat = new THREE.LineBasicMaterial({
+                    color: 0xa78bfa,
+                    transparent: true,
+                    opacity: 0.25,
+                    blending: THREE.AdditiveBlending
+                });
+                consciousnessLines = new THREE.LineSegments(wireGeo, lineMat);
+                consciousnessGroup.add(consciousnessLines);
+
+                // Extract unique vertices to place glowing "synapse" observer nodes
+                const posAttr = icoGeo.attributes.position;
+                const seen = new Set();
+                const nodeGeo = new THREE.SphereGeometry(0.08, 10, 10);
+                const nodeMat = new THREE.MeshBasicMaterial({
+                    color: 0xc4b5fd,
+                    transparent: true,
+                    opacity: 0.8
+                });
+
+                for (let i = 0; i < posAttr.count; i++) {
+                    const x = posAttr.getX(i);
+                    const y = posAttr.getY(i);
+                    const z = posAttr.getZ(i);
+                    const key = `${x.toFixed(2)}_${y.toFixed(2)}_${z.toFixed(2)}`;
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        const node = new THREE.Mesh(nodeGeo, nodeMat);
+                        node.position.set(x, y, z);
+                        consciousnessGroup.add(node);
+                    }
+                }
+                consciousnessGroup.userData = { lineMat, nodeMat };
+            }
+
+            /* -----------------------------------------------------------------
+               4I. SOLAR COLLECTOR WINGS & CLOSED MATERIAL LOOPS (CHAPTER 4)
+               Unfurl when Predictive Steering engages Thermodynamic Judo.
+               ----------------------------------------------------------------- */
+            function buildSolarWingsAndClosedLoops() {
+                solarWingsGroup = new THREE.Group();
+                planetGroup.add(solarWingsGroup);
+
+                // Build 6 sleek hexagonal solar sails arranged radially around the planet
+                const wingCount = 6;
+                const hexGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.03, 6);
+                const wingMat = new THREE.MeshPhongMaterial({
+                    color: 0x0f766e,
+                    emissive: 0x14b8a6,
+                    emissiveIntensity: 0.55,
+                    shininess: 90,
+                    transparent: true,
+                    opacity: 0.88,
+                    side: THREE.DoubleSide
+                });
+                const rimMat = new THREE.MeshBasicMaterial({
+                    color: 0x5eead4,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.65
+                });
+
+                for (let i = 0; i < wingCount; i++) {
+                    const angle = (i / wingCount) * Math.PI * 2;
+                    const pivot = new THREE.Group();
+                    pivot.position.set(Math.cos(angle) * 4.2, Math.sin(angle * 2) * 0.9, Math.sin(angle) * 4.2);
+                    pivot.lookAt(-12.5, 7.2, 6.0); // Angle faces toward the Sun
+
+                    const panel = new THREE.Mesh(hexGeo, wingMat);
+                    panel.rotation.x = Math.PI / 2;
+                    pivot.add(panel);
+
+                    const rim = new THREE.Mesh(hexGeo, rimMat);
+                    rim.rotation.x = Math.PI / 2;
+                    rim.scale.set(1.04, 1.04, 1.04);
+                    pivot.add(rim);
+
+                    // Energy tether beam linking each solar collector down to the planet
+                    const beamLen = pivot.position.length() - 2.6;
+                    const beamGeo = new THREE.CylinderGeometry(0.025, 0.045, beamLen, 8);
+                    const beamMat = new THREE.MeshBasicMaterial({
+                        color: 0x2dd4bf,
+                        transparent: true,
+                        opacity: 0.5,
+                        blending: THREE.AdditiveBlending
+                    });
+                    const beam = new THREE.Mesh(beamGeo, beamMat);
+                    // Orient tether from wing back toward planet center
+                    const dirToCenter = pivot.position.clone().negate().normalize();
+                    const tetherHolder = new THREE.Group();
+                    tetherHolder.position.copy(pivot.position.clone().multiplyScalar(0.68));
+                    tetherHolder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirToCenter);
+                    tetherHolder.add(beam);
+
+                    pivot.userData = { tether: tetherHolder, baseAngle: angle };
+                    solarWingsGroup.add(pivot);
+                    solarWingsGroup.add(tetherHolder);
+                    solarWingPivots.push(pivot);
+                }
+
+                // Closed-loop toroidal recycling particles (emerald laminar flows)
+                const count = 220;
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+                for (let i = 0; i < count; i++) {
+                    loopData.push({
+                        angle: Math.random() * Math.PI * 2,
+                        ringIdx: i % 2,
+                        speed: 0.5 + Math.random() * 0.45,
+                        radiusOffset: (Math.random() - 0.5) * 0.25
+                    });
+                    colors[i * 3] = 0.2;
+                    colors[i * 3 + 1] = 0.95;
+                    colors[i * 3 + 2] = 0.82;
+                }
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    size: 0.26,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.0,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                closedLoopParticles = new THREE.Points(geo, mat);
+                planetGroup.add(closedLoopParticles);
+            }
+
+            /* -----------------------------------------------------------------
+               5. TOUCH & MOUSE CAMERA CONTROLS (MOBILE-FIRST SMOOTH ORBIT/PINCH)
+               ----------------------------------------------------------------- */
+            function dismissHint() {
+                if (!state.hasInteracted) {
+                    state.hasInteracted = true;
+                    const hint = document.getElementById('touch-hint');
+                    if (hint) hint.style.opacity = '0';
+                }
+            }
+
+            function bindInputEvents(el) {
+                // Mouse orbit
+                el.addEventListener('mousedown', (e) => {
+                    dismissHint();
+                    state.cam.isDragging = true;
+                    state.cam.lastX = e.clientX;
+                    state.cam.lastY = e.clientY;
+                    state.cam.idleTime = 0;
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!state.cam.isDragging) return;
+                    const dx = e.clientX - state.cam.lastX;
+                    const dy = e.clientY - state.cam.lastY;
+                    state.cam.lastX = e.clientX;
+                    state.cam.lastY = e.clientY;
+
+                    state.cam.targetTheta -= dx * 0.007;
+                    state.cam.targetPhi = Math.max(0.28, Math.min(Math.PI - 0.28, state.cam.targetPhi - dy * 0.007));
+                    state.cam.idleTime = 0;
+                });
+
+                window.addEventListener('mouseup', () => {
+                    state.cam.isDragging = false;
+                });
+
+                // Mouse wheel zoom
+                el.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    dismissHint();
+                    state.cam.targetRadius = Math.max(6.2, Math.min(20, state.cam.targetRadius + e.deltaY * 0.008));
+                    state.cam.idleTime = 0;
+                }, { passive: false });
+
+                // Touch orbit (1 finger) & Pinch zoom (2 fingers)
+                el.addEventListener('touchstart', (e) => {
+                    dismissHint();
+                    state.cam.idleTime = 0;
+                    if (e.touches.length === 1) {
+                        state.cam.isDragging = true;
+                        state.cam.lastX = e.touches[0].clientX;
+                        state.cam.lastY = e.touches[0].clientY;
+                    } else if (e.touches.length === 2) {
+                        state.cam.isDragging = false;
+                        const dx = e.touches[0].clientX - e.touches[1].clientX;
+                        const dy = e.touches[0].clientY - e.touches[1].clientY;
+                        state.cam.pinchDist = Math.hypot(dx, dy);
+                    }
+                }, { passive: true });
+
+                el.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    state.cam.idleTime = 0;
+                    if (e.touches.length === 1 && state.cam.isDragging) {
+                        const dx = e.touches[0].clientX - state.cam.lastX;
+                        const dy = e.touches[0].clientY - state.cam.lastY;
+                        state.cam.lastX = e.touches[0].clientX;
+                        state.cam.lastY = e.touches[0].clientY;
+
+                        state.cam.targetTheta -= dx * 0.0085;
+                        state.cam.targetPhi = Math.max(0.28, Math.min(Math.PI - 0.28, state.cam.targetPhi - dy * 0.0085));
+                    } else if (e.touches.length === 2) {
+                        const dx = e.touches[0].clientX - e.touches[1].clientX;
+                        const dy = e.touches[0].clientY - e.touches[1].clientY;
+                        const dist = Math.hypot(dx, dy);
+                        const delta = state.cam.pinchDist - dist;
+                        state.cam.pinchDist = dist;
+                        state.cam.targetRadius = Math.max(6.2, Math.min(20, state.cam.targetRadius + delta * 0.025));
+                    }
+                }, { passive: false });
+
+                el.addEventListener('touchend', () => {
+                    state.cam.isDragging = false;
+                });
+
+                // Responsive window resize & mobile orientation flip
+                window.addEventListener('resize', () => {
+                    if (!camera || !renderer) return;
+                    const w = window.innerWidth;
+                    const h = window.innerHeight;
+                    camera.aspect = w / h;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(w, h);
+                    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                });
+            }
+
+            /* -----------------------------------------------------------------
+               6. UI CONTROLS & CHAPTER SWITCHING LOGIC
+               ----------------------------------------------------------------- */
+            function applyChapter(index, moveCamera = true) {
+                state.chapterIndex = index;
+                const ch = CHAPTERS[index];
+
+                // Update sliders & targets
+                state.targetJevons = ch.jevons;
+                state.targetForesight = ch.foresight;
+                document.getElementById('slider-jevons').value = ch.jevons;
+                document.getElementById('slider-foresight').value = ch.foresight;
+                document.getElementById('readout-jevons').textContent = ch.jevons + '%';
+                document.getElementById('readout-foresight').textContent = ch.foresight + '%';
+
+                // Refill vault gently if empty when switching back to earlier beats
+                if (state.vaultFuel < 0.25 && index < 3) {
+                    state.vaultFuel = 0.85;
+                }
+
+                // Update camera framing nicely for each beat
+                if (moveCamera) {
+                    const isMobile = window.innerWidth < 640;
+                    state.cam.targetTheta = ch.camTheta;
+                    state.cam.targetPhi = ch.camPhi;
+                    state.cam.targetRadius = ch.camRadius + (isMobile ? 1.8 : 0);
+                }
+
+                // Update HUD text and accent styles
+                document.getElementById('mode-subtitle').textContent = ch.subtitle;
+                document.getElementById('mode-subtitle').style.color = ch.accent;
+                document.getElementById('status-dot').style.backgroundColor = ch.accent;
+
+                const badgeEl = document.getElementById('chapter-badge');
+                badgeEl.textContent = ch.badge;
+                badgeEl.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${ch.badgeClass}`;
+
+                document.getElementById('chapter-title').textContent = ch.title;
+                document.getElementById('chapter-desc').textContent = ch.desc;
+
+                // Highlight active chapter button
+                document.querySelectorAll('.chapter-btn').forEach((btn, idx) => {
+                    const label = btn.querySelector('div:last-child');
+                    btn.className = 'chapter-btn glass-panel rounded-xl py-2.5 px-1.5 text-center transition active:scale-95';
+                    if (idx === index) {
+                        btn.classList.add(...ch.btnActiveClass.split(' '));
+                        label.classList.remove('text-slate-300');
+                        label.classList.add('text-white');
+                    } else {
+                        label.classList.remove('text-white');
+                        label.classList.add('text-slate-300');
+                    }
+                });
+            }
+
+            function bindUIEvents() {
+                // Chapter buttons
+                document.querySelectorAll('.chapter-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        dismissHint();
+                        const idx = parseInt(btn.getAttribute('data-chapter'), 10);
+                        state.autoPlayTimer = 0;
+                        applyChapter(idx, true);
+                    });
+                });
+
+                // Sliders Drawer Toggle
+                const slidersPanel = document.getElementById('sliders-panel');
+                document.getElementById('btn-sliders').addEventListener('click', () => {
+                    dismissHint();
+                    slidersPanel.classList.toggle('hidden');
+                });
+                document.getElementById('btn-close-sliders').addEventListener('click', () => {
+                    slidersPanel.classList.add('hidden');
+                });
+
+                // Jevons Efficiency Slider
+                document.getElementById('slider-jevons').addEventListener('input', (e) => {
+                    state.targetJevons = parseInt(e.target.value, 10);
+                    document.getElementById('readout-jevons').textContent = state.targetJevons + '%';
+                });
+
+                // Predictive Foresight Slider
+                document.getElementById('slider-foresight').addEventListener('input', (e) => {
+                    state.targetForesight = parseInt(e.target.value, 10);
+                    document.getElementById('readout-foresight').textContent = state.targetForesight + '%';
+                });
+
+                // Auto-Tour Toggle
+                document.getElementById('btn-autoplay').addEventListener('click', () => {
+                    dismissHint();
+                    state.autoPlay = !state.autoPlay;
+                    state.autoPlayTimer = 0;
+                    document.getElementById('icon-play').classList.toggle('hidden', state.autoPlay);
+                    document.getElementById('icon-pause').classList.toggle('hidden', !state.autoPlay);
+                    document.getElementById('autoplay-label').textContent = state.autoPlay ? 'Playing' : 'Tour';
+                });
+
+                // Minimal / Clean Immersive View Toggle
+                document.getElementById('btn-hud-toggle').addEventListener('click', () => {
+                    state.hudMinimal = !state.hudMinimal;
+                    document.getElementById('telemetry-strip').classList.toggle('ui-hidden', state.hudMinimal);
+                    document.getElementById('bottom-hud').classList.toggle('ui-hidden', state.hudMinimal);
+                    if (state.hudMinimal) slidersPanel.classList.add('hidden');
+                });
+
+                // Collapse/Expand Story Text inside bottom card
+                document.getElementById('btn-collapse-story').addEventListener('click', () => {
+                    state.storyCollapsed = !state.storyCollapsed;
+                    document.getElementById('chapter-desc').classList.toggle('hidden', state.storyCollapsed);
+                    document.getElementById('legend-strip').classList.toggle('hidden', state.storyCollapsed);
+                    document.getElementById('icon-chevron').style.transform = state.storyCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                });
+
+                // Refill Vault & Rescue Buttons
+                const refillVault = () => {
+                    state.vaultFuel = 1.0;
+                    document.getElementById('collapse-banner').classList.add('hidden');
+                };
+                document.getElementById('btn-refill').addEventListener('click', refillVault);
+                document.getElementById('btn-banner-refill').addEventListener('click', refillVault);
+
+                document.getElementById('btn-rescue-solar').addEventListener('click', () => {
+                    applyChapter(3, true);
+                    document.getElementById('collapse-banner').classList.add('hidden');
+                });
+
+                // Reset Camera View
+                document.getElementById('btn-reset-cam').addEventListener('click', () => {
+                    applyChapter(state.chapterIndex, true);
+                });
+            }
+
+            /* -----------------------------------------------------------------
+               7. MAIN ANIMATION & THERMODYNAMIC PHYSICS LOOP
+               ----------------------------------------------------------------- */
+            const tmpColorA = new THREE.Color();
+            const tmpColorB = new THREE.Color();
+            const tmpColorOut = new THREE.Color();
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                const dt = Math.min(clock.getDelta(), 0.05);
+                const elapsed = clock.getElapsedTime();
+
+                // --- Auto-Tour progression (every 10 seconds) ---
+                if (state.autoPlay) {
+                    state.autoPlayTimer += dt;
+                    if (state.autoPlayTimer > 10.5) {
+                        state.autoPlayTimer = 0;
+                        const next = (state.chapterIndex + 1) % CHAPTERS.length;
+                        applyChapter(next, true);
+                    }
+                }
+
+                // --- Smoothly interpolate thermodynamic parameters ---
+                state.jevons += (state.targetJevons - state.jevons) * dt * 3.0;
+                state.foresight += (state.targetForesight - state.foresight) * dt * 2.5;
+
+                const jevonsNorm = state.jevons / 100;       // 0..1
+                const foresightNorm = state.foresight / 100; // 0..1
+
+                // Solar capture ramps up sharply once predictive steering crosses ~40%
+                const targetSolar = Math.max(0, Math.min(1, (foresightNorm - 0.32) / 0.62));
+                state.solarCapture += (targetSolar - state.solarCapture) * dt * 2.4;
+
+                // Fossil extraction rate is driven UP by Jevons efficiency and DOWN by Solar Re-Piping
+                const fossilDemand = (0.45 + jevonsNorm * 1.9) * (1.0 - state.solarCapture * 0.96);
+                const effectiveFossilBurn = state.vaultFuel > 0.01 ? fossilDemand : 0;
+
+                // Deplete buried vault gently in real time when drawing from underground
+                if (effectiveFossilBurn > 0.05) {
+                    state.vaultFuel = Math.max(0, state.vaultFuel - effectiveFossilBurn * dt * 0.016);
+                }
+
+                // Total energy throughput = buried fossil burn + continuous solar flow
+                // Notice: In Chapter 4, throughput stays vibrant & high — we re-piped rather than shut down!
+                const solarFlowPower = state.solarCapture * (1.35 + jevonsNorm * 0.9);
+                state.burnRate = effectiveFossilBurn + solarFlowPower;
+
+                // Biosphere fever rises with fossil burn and cools smoothly under solar steady-state
+                const targetHeat = Math.min(1, effectiveFossilBurn * 0.45 - state.solarCapture * 0.35 + 0.12);
+                state.biosphereHeat += (Math.max(0.05, targetHeat) - state.biosphereHeat) * dt * 1.8;
+
+                // Show non-blocking burnout alert if fossil vault runs dry while still in wildfire mode
+                const banner = document.getElementById('collapse-banner');
+                if (state.vaultFuel <= 0.02 && state.solarCapture < 0.45) {
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
+                }
+
+                // --- Update Camera Orbit with Smooth Damping ---
+                state.cam.idleTime += dt;
+                if (!state.cam.isDragging && state.cam.idleTime > 2.2) {
+                    state.cam.targetTheta += dt * 0.14; // Gentle cinematic drift
+                }
+
+                state.cam.theta += (state.cam.targetTheta - state.cam.theta) * dt * 4.5;
+                state.cam.phi += (state.cam.targetPhi - state.cam.phi) * dt * 4.5;
+                state.cam.radius += (state.cam.targetRadius - state.cam.radius) * dt * 4.5;
+
+                camera.position.x = state.cam.radius * Math.sin(state.cam.phi) * Math.sin(state.cam.theta);
+                camera.position.y = state.cam.radius * Math.cos(state.cam.phi);
+                camera.position.z = state.cam.radius * Math.sin(state.cam.phi) * Math.cos(state.cam.theta);
+                camera.lookAt(0, 0, 0);
+
+                // --- Animate Planet Rotation ---
+                planetGroup.rotation.y += dt * (0.08 + state.burnRate * 0.04);
+
+                // --- 1. Buried Core (Geological Battery) ---
+                const coreScale = 0.42 + state.vaultFuel * 0.65 + Math.sin(elapsed * 3.5) * 0.02 * (1 - state.solarCapture);
+                coreMesh.scale.setScalar(coreScale);
+                coreGlowMesh.scale.setScalar(coreScale * 1.09);
+                coreMesh.rotation.y -= dt * 0.35;
+                coreGlowMesh.rotation.x += dt * 0.25;
+
+                // Core dims when depleted or peacefully capped off in Solar mode
+                const coreActivity = state.vaultFuel * (1 - state.solarCapture * 0.65);
+                coreMesh.material.emissiveIntensity = 0.25 + coreActivity * (1.2 + jevonsNorm * 0.9);
+                coreLight.intensity = 0.5 + coreActivity * 2.6;
+
+                // --- 2. Biosphere Atmosphere Aura ---
+                tmpColorA.setHex(0x2dd4bf); // Cool sustainable cerulean-teal
+                tmpColorB.setHex(0xf43f5e); // Feverish crimson-orange
+                tmpColorOut.lerpColors(tmpColorA, tmpColorB, state.biosphereHeat);
+                atmosphereMesh.material.color.copy(tmpColorOut);
+                atmosphereMesh.material.opacity = 0.11 + state.biosphereHeat * 0.18 + Math.sin(elapsed * 2.2) * 0.02;
+                atmosphereMesh.scale.setScalar(1.0 + state.biosphereHeat * 0.05);
+
+                // --- 3. Civilization Spires ---
+                tmpColorA.setHex(0xfde047); // Warm sodium city lights
+                tmpColorB.setHex(0x5eead4); // Clean solar-teal grid lights
+                tmpColorOut.lerpColors(tmpColorA, tmpColorB, state.solarCapture);
+                const cityBrightness = Math.min(1, 0.25 + state.burnRate * 0.45);
+                for (let i = 0; i < citySpireMaterials.length; i++) {
+                    citySpireMaterials[i].color.copy(tmpColorOut);
+                    citySpireMaterials[i].opacity = cityBrightness;
+                }
+
+                // --- 4. Jevons Efficiency Turbine Rings ---
+                jevonsRingsGroup.children.forEach((ringHolder) => {
+                    const spin = ringHolder.userData.baseSpeed * (0.4 + jevonsNorm * 3.2) * (0.3 + state.burnRate * 0.55);
+                    ringHolder.rotation.y += dt * spin;
+
+                    tmpColorA.setHex(0xf59e0b);
+                    tmpColorB.setHex(0x2dd4bf);
+                    ringHolder.userData.mat.color.lerpColors(tmpColorA, tmpColorB, state.solarCapture);
+                    ringHolder.userData.mat.opacity = 0.22 + jevonsNorm * 0.55;
+                });
+
+                // --- 5. Dissipative Convection Vortex (Buried Core -> Surface) ---
+                const convPos = convectionParticles.geometry.attributes.position.array;
+                const convCol = convectionParticles.geometry.attributes.color.array;
+                const convActive = effectiveFossilBurn > 0.04;
+                convectionParticles.material.opacity = Math.min(0.95, effectiveFossilBurn * 0.65);
+
+                for (let i = 0; i < convectionData.length; i++) {
+                    const p = convectionData[i];
+                    if (convActive) {
+                        p.progress += dt * p.speed * (0.6 + effectiveFossilBurn * 0.9);
+                        if (p.progress > 1) p.progress -= 1;
+                    }
+                    const r = 1.05 + p.progress * 1.95;
+                    const theta = p.angle + p.progress * p.swirl + elapsed * 0.4;
+                    const cosLat = Math.cos(p.lat);
+
+                    convPos[i * 3] = r * cosLat * Math.cos(theta);
+                    convPos[i * 3 + 1] = r * Math.sin(p.lat);
+                    convPos[i * 3 + 2] = r * cosLat * Math.sin(theta);
+
+                    // Hot white-gold deep inside -> fiery orange-red at surface
+                    convCol[i * 3] = 1.0;
+                    convCol[i * 3 + 1] = 0.85 - p.progress * 0.52;
+                    convCol[i * 3 + 2] = 0.35 - p.progress * 0.3;
+                }
+                convectionParticles.geometry.attributes.position.needsUpdate = true;
+                convectionParticles.geometry.attributes.color.needsUpdate = true;
+
+                // --- 6. Entropy Exhaust Plume (Radiating Waste Heat Outward) ---
+                const entPos = entropyParticles.geometry.attributes.position.array;
+                const entCol = entropyParticles.geometry.attributes.color.array;
+                const exhaustRate = Math.max(0.2, state.burnRate);
+
+                for (let i = 0; i < entropyData.length; i++) {
+                    const p = entropyData[i];
+                    p.dist += dt * p.speed * (0.55 + exhaustRate * 0.65);
+                    if (p.dist > 1) p.dist -= 1;
+
+                    const radius = 2.85 + p.dist * (4.2 + exhaustRate * 1.4);
+                    const swirl = p.dist * 0.65;
+                    const dx = p.dir.x * Math.cos(swirl) - p.dir.z * Math.sin(swirl);
+                    const dz = p.dir.x * Math.sin(swirl) + p.dir.z * Math.cos(swirl);
+
+                    entPos[i * 3] = dx * radius;
+                    entPos[i * 3 + 1] = p.dir.y * radius;
+                    entPos[i * 3 + 2] = dz * radius;
+
+                    // Wildfire exhaust: hot crimson fading to smoky indigo
+                    // Solar steady-state exhaust: clean cool azure/violet infrared glow
+                    const fade = 1.0 - p.dist;
+                    const rWild = 1.0 * fade;
+                    const gWild = (0.38 * fade) * fade;
+                    const bWild = 0.25 + 0.35 * p.dist;
+
+                    const rSteady = 0.25 * fade;
+                    const gSteady = 0.78 * fade;
+                    const bSteady = 0.95 * (0.4 + 0.6 * fade);
+
+                    entCol[i * 3] = rWild + (rSteady - rWild) * state.solarCapture;
+                    entCol[i * 3 + 1] = gWild + (gSteady - gWild) * state.solarCapture;
+                    entCol[i * 3 + 2] = bWild + (bSteady - bWild) * state.solarCapture;
+                }
+                entropyParticles.geometry.attributes.position.needsUpdate = true;
+                entropyParticles.geometry.attributes.color.needsUpdate = true;
+
+                // --- 7. Consciousness / Predictive Neural Halo ---
+                consciousnessGroup.rotation.y -= dt * (0.12 + foresightNorm * 0.25);
+                consciousnessGroup.rotation.z = Math.sin(elapsed * 0.5) * 0.14;
+
+                // Agitated violet flicker in Ch 3 ("Steam Whistle"), serene luminous cyan in Ch 4 ("Judo")
+                const whistleAgitation = (1 - state.solarCapture) * jevonsNorm * (Math.sin(elapsed * 14) * 0.18);
+                tmpColorA.setHex(0xa78bfa); // Reflective / anxious violet
+                tmpColorB.setHex(0x2dd4bf); // Steering cyan-teal
+                tmpColorOut.lerpColors(tmpColorA, tmpColorB, state.solarCapture);
+
+                consciousnessGroup.userData.lineMat.color.copy(tmpColorOut);
+                consciousnessGroup.userData.lineMat.opacity = Math.max(0.08, 0.14 + foresightNorm * 0.48 + whistleAgitation);
+                consciousnessGroup.userData.nodeMat.color.copy(tmpColorOut);
+                consciousnessGroup.userData.nodeMat.opacity = Math.min(1, 0.35 + foresightNorm * 0.65);
+
+                // --- 8. Solar Collector Wings, Incoming Sunlight & Closed Material Loops ---
+                const wingDeploy = state.solarCapture;
+                solarWingsGroup.visible = wingDeploy > 0.02;
+                solarWingsGroup.rotation.y += dt * 0.18;
+
+                solarWingPivots.forEach((pivot, idx) => {
+                    const s = Math.max(0.001, wingDeploy);
+                    pivot.scale.setScalar(s);
+                    pivot.userData.tether.scale.set(s, s, s);
+                    // Keep panels gently tracking the sun while orbiting
+                    pivot.position.y = Math.sin(elapsed * 0.8 + idx) * 0.55;
+                });
+
+                // Incoming Solar Photon River
+                solarParticles.material.opacity = 0.16 + wingDeploy * 0.78;
+                const solPos = solarParticles.geometry.attributes.position.array;
+                for (let i = 0; i < solarData.length; i++) {
+                    const p = solarData[i];
+                    p.t += dt * p.speed * (0.7 + wingDeploy * 1.4);
+                    if (p.t > 1) p.t -= 1;
+
+                    // Stream narrows and focuses smoothly onto the planet's solar wings when deployed
+                    const dist = p.t * 13.8;
+                    const focus = 1.0 - p.t * (0.35 + wingDeploy * 0.45);
+                    solPos[i * 3] = p.origin.x + p.dir.x * dist + (p.p1.x * p.offset1 + p.p2.x * p.offset2) * focus;
+                    solPos[i * 3 + 1] = p.origin.y + p.dir.y * dist + (p.p1.y * p.offset1 + p.p2.y * p.offset2) * focus;
+                    solPos[i * 3 + 2] = p.origin.z + p.dir.z * dist + (p.p1.z * p.offset1 + p.p2.z * p.offset2) * focus;
+                }
+                solarParticles.geometry.attributes.position.needsUpdate = true;
+
+                // Closed-Loop Recycling Rings (Laminar emerald flow in Ch 4)
+                closedLoopParticles.material.opacity = wingDeploy * 0.85;
+                if (wingDeploy > 0.02) {
+                    const lPos = closedLoopParticles.geometry.attributes.position.array;
+                    for (let i = 0; i < loopData.length; i++) {
+                        const p = loopData[i];
+                        p.angle += dt * p.speed * (p.ringIdx === 0 ? 1 : -1);
+                        const r = 3.18 + p.radiusOffset;
+                        const tilt = p.ringIdx === 0 ? 0.48 : -0.48;
+                        const x = Math.cos(p.angle) * r;
+                        const z = Math.sin(p.angle) * r;
+                        lPos[i * 3] = x;
+                        lPos[i * 3 + 1] = z * Math.sin(tilt);
+                        lPos[i * 3 + 2] = z * Math.cos(tilt);
+                    }
+                    closedLoopParticles.geometry.attributes.position.needsUpdate = true;
+                }
+
+                // --- 9. Update Live HUD Telemetry Readouts ---
+                updateTelemetryHUD();
+
+                renderer.render(scene, camera);
+            }
+
+            /* -----------------------------------------------------------------
+               8. THROTTLED HUD TELEMETRY UPDATER
+               ----------------------------------------------------------------- */
+            let lastHudUpdate = 0;
+            function updateTelemetryHUD() {
+                const now = performance.now();
+                if (now - lastHudUpdate < 120) return;
+                lastHudUpdate = now;
+
+                // Buried Vault %
+                const vaultPct = Math.round(state.vaultFuel * 100);
+                document.getElementById('val-vault').textContent = vaultPct + '%';
+                document.getElementById('bar-vault').style.width = vaultPct + '%';
+
+                // Entropy Flux multiplier
+                const flux = Math.max(0.1, state.burnRate).toFixed(1);
+                document.getElementById('val-entropy').textContent = flux + 'x';
+                const fluxPct = Math.min(100, Math.round((state.burnRate / 2.6) * 100));
+                document.getElementById('bar-entropy').style.width = fluxPct + '%';
+
+                // Biosphere / Channel status
+                const valChannel = document.getElementById('val-channel');
+                const barChannel = document.getElementById('bar-channel');
+                const labelChannel = document.getElementById('label-channel');
+
+                if (state.solarCapture > 0.65) {
+                    labelChannel.textContent = 'Steady Flow';
+                    valChannel.textContent = 'Solar Loop';
+                    valChannel.className = 'font-semibold text-teal-300';
+                    barChannel.className = 'h-full bg-gradient-to-r from-teal-400 to-emerald-400 rounded-full transition-all duration-300';
+                    barChannel.style.width = Math.round(state.solarCapture * 100) + '%';
+                } else if (state.biosphereHeat > 0.65) {
+                    labelChannel.textContent = 'Biosphere';
+                    valChannel.textContent = 'Redlining';
+                    valChannel.className = 'font-semibold text-rose-400';
+                    barChannel.className = 'h-full bg-gradient-to-r from-orange-500 to-rose-500 rounded-full transition-all duration-300';
+                    barChannel.style.width = Math.round(state.biosphereHeat * 100) + '%';
+                } else {
+                    labelChannel.textContent = 'Biosphere';
+                    valChannel.textContent = 'Warming';
+                    valChannel.className = 'font-semibold text-amber-300';
+                    barChannel.className = 'h-full bg-gradient-to-r from-sky-400 to-amber-400 rounded-full transition-all duration-300';
+                    barChannel.style.width = Math.round(state.biosphereHeat * 100) + '%';
+                }
+            }
+
+            /* -----------------------------------------------------------------
+               9. BOOTSTRAP ON WINDOW LOAD WITH ERROR HANDLING
+               ----------------------------------------------------------------- */
+            window.onload = function () {
+                try {
+                    if (typeof THREE === 'undefined') {
+                        throw new Error('Three.js failed to load.');
+                    }
+                    initScene();
+                    animate();
+                } catch (err) {
+                    console.error('3D Engine initialization error:', err);
+                    const errBox = document.getElementById('webgl-error');
+                    if (errBox) errBox.classList.remove('hidden');
+                }
+            };
+        })();
+    </script>
+</body>
+</html>

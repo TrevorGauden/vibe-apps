@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <style>
+        /* Base reset and styling */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #030008; /* Deep space background */
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #fff;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Loading Screen */
+        #loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #030008;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 1s ease-out;
+            pointer-events: none;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #00ffcc;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* UI Trigger Zone - Hovering here reveals the menu */
+        #ui-trigger-zone {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 250px;
+            height: 250px;
+            z-index: 10;
+            /* Transparent but intercepts pointer events */
+            background: transparent; 
+        }
+
+        /* The actual UI Panel */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            background: rgba(10, 10, 15, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-15px) scale(0.95);
+            transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
+                        transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+                        visibility 0.4s;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            pointer-events: none; /* Initially non-interactive */
+        }
+
+        /* Show UI when hovering over the invisible trigger zone */
+        #ui-trigger-zone:hover #ui-panel,
+        #ui-panel:hover,
+        #ui-panel:focus-within {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0) scale(1);
+            pointer-events: auto; /* Make contents interactive */
+        }
+
+        /* Sub-styling for UI components */
+        .ui-header {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            color: #00ffcc;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .val-display {
+            color: #fff;
+            font-family: monospace;
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #00ffcc;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+            transition: transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        
+        .hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: rgba(255,255,255,0.4);
+            pointer-events: none;
+            letter-spacing: 1px;
+            z-index: 5;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <div style="letter-spacing: 3px; font-size: 12px; color: #00ffcc;">INITIALIZING FRACTAL MATRIX...</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div class="hint">DRAG TO ROTATE &bull; SCROLL TO ZOOM</div>
+
+    <!-- The invisible trigger area -->
+    <div id="ui-trigger-zone">
+        <!-- The visual panel -->
+        <div id="ui-panel">
+            <div class="ui-header">
+                <span>Simulation</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Speed</span>
+                    <span class="val-display" id="val-speed">0.10</span>
+                </div>
+                <!-- Very slow defaults as requested -->
+                <input type="range" id="ctrl-speed" min="0.0" max="0.5" step="0.01" value="0.10">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Quantity (Performance)</span>
+                    <span class="val-display" id="val-qty">150k</span>
+                </div>
+                <!-- Adjustable for slower PCs -->
+                <input type="range" id="ctrl-qty" min="1000" max="300000" step="1000" value="150000">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Chaos (Structural Folding)</span>
+                    <span class="val-display" id="val-chaos">1.25</span>
+                </div>
+                <input type="range" id="ctrl-chaos" min="0.5" max="2.5" step="0.01" value="1.25">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Bloom intensity</span>
+                    <span class="val-display" id="val-bloom">1.50</span>
+                </div>
+                <input type="range" id="ctrl-bloom" min="0.0" max="3.0" step="0.1" value="1.5">
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        const container = document.getElementById('canvas-container');
+        
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x030008, 0.008); // Reduced fog density to accommodate the larger scale
+
+        // Lowered near clipping plane to 0.01 to prevent geometry from disappearing when very close
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 1000);
+        camera.position.set(0, 0, 15); // Start closer to the structure
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Limit pixel ratio for performance
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x030008, 1);
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.3; // Slow base rotation
+        controls.maxDistance = 150;
+        controls.minDistance = 0.05; // Greatly reduced to allow extreme deep zooming
+
+        const renderScene = new RenderPass(scene, camera);
+        
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            1.5, // Strength
+            0.6, // Radius
+            0.1  // Threshold
+        );
+
+        const composer = new EffectComposer(renderer);
+        composer.addPass(renderScene);
+        composer.addPass(bloomPass);
+
+        const MAX_INSTANCES = 300000;
+        let currentInstances = 150000;
+
+        // Use a very low poly geometry to support massive quantities
+        const geometry = new THREE.TetrahedronGeometry(1.0, 0); 
+
+        // Arrays for instanced attributes
+        const offsets = new Float32Array(MAX_INSTANCES * 3);
+        const colors = new Float32Array(MAX_INSTANCES * 4);
+        const rotations = new Float32Array(MAX_INSTANCES * 3); // Rotation axes
+
+        // Pre-calculate pseudo-random distributions
+        for (let i = 0; i < MAX_INSTANCES; i++) {
+            const i3 = i * 3;
+            const i4 = i * 4;
+
+            // Base position: uniformly distributed inside a sphere to feed into the fractal algorithm
+            const r = 8.0 * Math.cbrt(Math.random());
+            const theta = Math.random() * 2 * Math.PI;
+            const phi = Math.acos(2 * Math.random() - 1);
+
+            offsets[i3] = r * Math.sin(phi) * Math.cos(theta);
+            offsets[i3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+            offsets[i3 + 2] = r * Math.cos(phi);
+
+            // Base colors - slightly muted, shader will overdrive them
+            const color = new THREE.Color();
+            color.setHSL(Math.random(), 0.7, 0.5);
+            colors[i4] = color.r;
+            colors[i4 + 1] = color.g;
+            colors[i4 + 2] = color.b;
+            colors[i4 + 3] = 1.0;
+
+            // Random rotation axes for individual instances
+            const rotAxis = new THREE.Vector3(
+                Math.random() - 0.5,
+                Math.random() - 0.5,
+                Math.random() - 0.5
+            ).normalize();
+            
+            rotations[i3] = rotAxis.x;
+            rotations[i3 + 1] = rotAxis.y;
+            rotations[i3 + 2] = rotAxis.z;
+        }
+
+        geometry.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+        geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(colors, 4));
+        geometry.setAttribute('aRotationAxis', new THREE.InstancedBufferAttribute(rotations, 3));
+
+        const vertexShader = `
+            uniform float uTime;
+            uniform float uSpeed;
+            uniform float uChaos;
+
+            attribute vec3 aOffset;
+            attribute vec4 aColor;
+            attribute vec3 aRotationAxis;
+
+            varying vec3 vColor;
+            varying vec3 vNormal;
+
+            // 3D Rotation Matrix Generator
+            mat4 rotation3d(vec3 axis, float angle) {
+                axis = normalize(axis);
+                float s = sin(angle);
+                float c = cos(angle);
+                float oc = 1.0 - c;
+                return mat4(
+                    oc * axis.x * axis.x + c,           oc * axis.x * axis.y - axis.z * s,  oc * axis.z * axis.x + axis.y * s,  0.0,
+                    oc * axis.x * axis.y + axis.z * s,  oc * axis.y * axis.y + c,           oc * axis.y * axis.z - axis.x * s,  0.0,
+                    oc * axis.z * axis.x - axis.y * s,  oc * axis.y * axis.z + axis.x * s,  oc * axis.z * axis.z + c,           0.0,
+                    0.0,                                0.0,                                0.0,                                1.0
+                );
+            }
+
+            void main() {
+                // Global scaled time
+                float t = uTime * uSpeed;
+                vec3 p = aOffset;
+                
+                // Slowly morphing global rotation axes
+                vec3 axis1 = normalize(vec3(sin(t * 0.1), cos(t * 0.15), sin(t * 0.05)));
+                vec3 axis2 = normalize(vec3(cos(t * 0.12), -sin(t * 0.08), cos(t * 0.1)));
+                
+                mat4 rot1 = rotation3d(axis1, t * 0.2);
+                mat4 rot2 = rotation3d(axis2, t * 0.25);
+
+                // Fractal Formula (Mandelbox-inspired folding and spherical inversion)
+                // This creates the "complex and chaotic" macro structure
+                float scale = 1.0;
+                for (int i = 0; i < 6; i++) {
+                    // Box Fold (parameterized by uChaos)
+                    p = abs(p) - uChaos;
+                    
+                    // Sphere Inversion
+                    float r2 = dot(p, p);
+                    r2 = clamp(r2, 0.1, 10.0); // Prevent infinity explosion
+                    
+                    float k = 1.6 / r2;
+                    p *= k;
+                    scale *= k;
+
+                    // Apply continuous rotational twist
+                    if (i < 5) { // Skip last rotation for stability
+                        if (mod(float(i), 2.0) == 0.0) {
+                            p = (rot1 * vec4(p, 1.0)).xyz;
+                        } else {
+                            p = (rot2 * vec4(p, 1.0)).xyz;
+                        }
+                    }
+                }
+
+                // Scale down the massive fractal space to viewable bounds (increased from 0.06 to 0.15 for a larger start)
+                vec3 finalMacroPos = p * 0.15;
+
+                // Individual Instance Transformation
+                // Local spin over time
+                mat4 localRot = rotation3d(aRotationAxis, t * 1.5 + length(aOffset));
+                vec3 localPos = (localRot * vec4(position, 1.0)).xyz;
+                
+                // Scale instance based on local density approximation
+                float d = length(finalMacroPos);
+                localPos *= (0.02 + 0.03 * sin(d * 10.0 - t));
+
+                // Final World Position
+                vec3 finalPos = finalMacroPos + localPos;
+
+                vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                // Pass Normal
+                vNormal = normalize(normalMatrix * mat3(localRot) * normal);
+
+                // "Fractilicious" Iridescent Coloring
+                // Blend original random color with a time/space dependent iridescent palette
+                vec3 baseColor = aColor.rgb;
+                
+                // Psychedelic cosine palette
+                vec3 irid = 0.5 + 0.5 * cos(2.5 * log(d + 1.0) - t * 1.5 + vec3(0.0, 0.33 * 6.28, 0.66 * 6.28));
+                
+                // Enhance brightness and mix
+                vColor = mix(baseColor, irid, 0.85);
+            }
+        `;
+
+        const fragmentShader = `
+            varying vec3 vColor;
+            varying vec3 vNormal;
+
+            void main() {
+                // Simple faux lighting for depth
+                vec3 lightDir = normalize(vec3(1.0, 1.0, 0.5));
+                float diff = max(dot(vNormal, lightDir), 0.0);
+                float ambient = 0.4;
+                
+                vec3 finalColor = vColor * (diff * 0.6 + ambient);
+                
+                // Overdrive colors slightly for Bloom pass extraction
+                gl_FragColor = vec4(finalColor * 1.2, 1.0);
+            }
+        `;
+
+        const material = new THREE.ShaderMaterial({
+            vertexShader: vertexShader,
+            fragmentShader: fragmentShader,
+            uniforms: {
+                uTime: { value: 0 },
+                uSpeed: { value: 0.10 },
+                uChaos: { value: 1.25 }
+            },
+            transparent: true
+        });
+
+        const instancedMesh = new THREE.InstancedMesh(geometry, material, MAX_INSTANCES);
+        instancedMesh.count = currentInstances; // Initial count based on UI
+        scene.add(instancedMesh);
+
+        
+        // Helper to format numbers (e.g. 150000 -> 150k)
+        const formatK = (num) => (num / 1000).toFixed(0) + 'k';
+
+        // Bind DOM elements
+        const ctrlSpeed = document.getElementById('ctrl-speed');
+        const valSpeed = document.getElementById('val-speed');
+        
+        const ctrlQty = document.getElementById('ctrl-qty');
+        const valQty = document.getElementById('val-qty');
+        
+        const ctrlChaos = document.getElementById('ctrl-chaos');
+        const valChaos = document.getElementById('val-chaos');
+        
+        const ctrlBloom = document.getElementById('ctrl-bloom');
+        const valBloom = document.getElementById('val-bloom');
+
+        // Event Listeners for UI
+        ctrlSpeed.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            material.uniforms.uSpeed.value = v;
+            valSpeed.textContent = v.toFixed(2);
+        });
+
+        ctrlQty.addEventListener('input', (e) => {
+            const v = parseInt(e.target.value);
+            instancedMesh.count = v;
+            valQty.textContent = formatK(v);
+        });
+
+        ctrlChaos.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            material.uniforms.uChaos.value = v;
+            valChaos.textContent = v.toFixed(2);
+        });
+
+        ctrlBloom.addEventListener('input', (e) => {
+            const v = parseFloat(e.target.value);
+            bloomPass.strength = v;
+            valBloom.textContent = v.toFixed(2);
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const delta = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            // Update shader time uniform
+            material.uniforms.uTime.value = elapsed;
+
+            controls.update();
+            
+            // Render via post-processing composer instead of standard renderer
+            composer.render();
+        }
+
+        // Remove Loader once everything is compiled and ready to render
+        setTimeout(() => {
+            const loader = document.getElementById('loader');
+            loader.style.opacity = '0';
+            setTimeout(() => loader.remove(), 1000);
+        }, 500);
+
+        // Start Animation Loop
+        animate();
+
+    </script>
+</body>
+</html>

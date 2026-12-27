@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Psychedelic Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            /* Add a slight blur and contrast boost for that organic glow */
+            filter: blur(1px) contrast(1.2) drop-shadow(0 0 10px rgba(100, 200, 255, 0.5));
+        }
+
+        #ui-layer {
+            position: absolute;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            border-radius: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        #ui-layer.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .custom-file-upload {
+            border: 2px solid transparent;
+            background: linear-gradient(#111, #111) padding-box,
+                        linear-gradient(45deg, #ff00cc, #3333ff) border-box;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            display: inline-block;
+            margin-bottom: 1rem;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(255, 0, 204, 0.3);
+        }
+
+        .custom-file-upload:hover {
+            box-shadow: 0 0 25px rgba(51, 51, 255, 0.6);
+            transform: scale(1.05);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            gap: 1rem;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        #controls.visible {
+            opacity: 1;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            transition: background 0.2s;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        h1 {
+            background: linear-gradient(to right, #ff00cc, #3333ff, #00ffcc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container">
+        <canvas id="visualizer"></canvas>
+    </div>
+
+    <div id="ui-layer">
+        <h1 class="text-3xl font-bold">Cosmic Journey</h1>
+        <p class="text-gray-400 mb-6 text-center max-w-md">Select an audio file to begin the psychedelic visualization.</p>
+        
+        <label for="audio-upload" class="custom-file-upload">
+            Select Audio Track
+        </label>
+        <input type="file" id="audio-upload" accept="audio/*">
+        
+        <p id="file-name" class="text-sm text-gray-500 mt-2"></p>
+    </div>
+
+    <div id="controls">
+        <button id="play-pause" class="control-btn hidden">Pause</button>
+        <button id="change-view" class="control-btn hidden">Change View</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('visualizer');
+        const ctx = canvas.getContext('2d');
+        const audioInput = document.getElementById('audio-upload');
+        const uiLayer = document.getElementById('ui-layer');
+        const fileNameDisplay = document.getElementById('file-name');
+        const controlsDiv = document.getElementById('controls');
+        const playPauseBtn = document.getElementById('play-pause');
+        const changeViewBtn = document.getElementById('change-view');
+
+        let audioCtx;
+        let analyser;
+        let source;
+        let dataArray;
+        let bufferLength;
+        let isPlaying = false;
+        let animationId;
+        let audioElement;
+
+        // Visualizer state
+        let time = 0;
+        let viewMode = 0; // 0: Cosmic Spiral, 1: Organic Web, 2: Accelerating Tunnel
+        const NUM_MODES = 3;
+
+        // Colors
+        let baseHue = 0;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        audioInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            fileNameDisplay.textContent = file.name;
+            
+            if (audioElement) {
+                audioElement.pause();
+                audioElement.removeAttribute('src');
+                if (source) source.disconnect();
+            }
+
+            setupAudio(file);
+        });
+
+        playPauseBtn.addEventListener('click', () => {
+            if (!audioElement) return;
+            if (isPlaying) {
+                audioElement.pause();
+                playPauseBtn.textContent = 'Play';
+            } else {
+                audioElement.play();
+                playPauseBtn.textContent = 'Pause';
+            }
+            isPlaying = !isPlaying;
+        });
+
+        changeViewBtn.addEventListener('click', () => {
+            viewMode = (viewMode + 1) % NUM_MODES;
+        });
+
+        function setupAudio(file) {
+            // Create audio context only after user interaction
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            audioElement = new Audio();
+            audioElement.src = URL.createObjectURL(file);
+            audioElement.load();
+
+            audioElement.addEventListener('canplay', () => {
+                uiLayer.classList.add('hidden');
+                controlsDiv.classList.add('visible');
+                playPauseBtn.classList.remove('hidden');
+                changeViewBtn.classList.remove('hidden');
+                
+                // Disconnect old source if exists
+                if(source) {
+                    source.disconnect();
+                }
+
+                source = audioCtx.createMediaElementSource(audioElement);
+                analyser = audioCtx.createAnalyser();
+                
+                // Adjust FFT size for detailed visualization
+                analyser.fftSize = 1024; 
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+
+                source.connect(analyser);
+                analyser.connect(audioCtx.destination);
+
+                audioElement.play().then(() => {
+                    isPlaying = true;
+                    playPauseBtn.textContent = 'Pause';
+                    if (!animationId) {
+                        draw();
+                    }
+                }).catch(err => console.error("Error playing audio:", err));
+            });
+
+            audioElement.addEventListener('ended', () => {
+                isPlaying = false;
+                playPauseBtn.textContent = 'Play';
+                uiLayer.classList.remove('hidden');
+                controlsDiv.classList.remove('visible');
+            });
+        }
+
+        function drawMode0(centerX, centerY, bassAvg, midAvg, trebleAvg) {
+            // Cosmic Spiral
+            ctx.fillStyle = `rgba(0, 0, 0, ${0.1 + bassAvg * 0.1})`; // Feedback fade
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const numPoints = 150;
+            const maxRadius = Math.min(centerX, centerY) * 1.5;
+            
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            
+            // Global rotation driven by time and mids
+            ctx.rotate(time * (0.001 + midAvg * 0.005));
+
+            for (let i = 0; i < numPoints; i++) {
+                // Read frequency data spread out
+                const dataIndex = Math.floor(i * (bufferLength / numPoints));
+                const v = dataArray[dataIndex] / 128.0; // 0 to ~2
+                
+                // Spiral math
+                const angle = i * 0.2 + time * 0.002;
+                const radius = (i / numPoints) * maxRadius * v * (1 + bassAvg * 0.5);
+                
+                const x = radius * Math.cos(angle);
+                const y = radius * Math.sin(angle);
+
+                // Color based on position and frequency
+                const hue = (baseHue + i * 2 + v * 50) % 360;
+                const sat = 70 + trebleAvg * 30; // Treble increases saturation
+                const light = 40 + v * 20;
+
+                ctx.beginPath();
+                ctx.arc(x, y, 2 + v * 5 * bassAvg, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
+                ctx.fill();
+
+                // Connect to center if loud
+                if (v > 1.5) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(x, y);
+                    ctx.strokeStyle = `hsla(${hue}, 100%, 50%, 0.1)`;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function drawMode1(centerX, centerY, bassAvg, midAvg, trebleAvg) {
+            // Organic Web / Cellular structure
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)'; // Slower fade for trails
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const numNodes = 60;
+            const nodes = [];
+
+            // Generate nodes based on frequency data
+            for (let i = 0; i < numNodes; i++) {
+                const dataIndex = Math.floor(i * (bufferLength / numNodes));
+                const v = dataArray[dataIndex] / 255.0;
+
+                const angle = (i / numNodes) * Math.PI * 2 + time * 0.001;
+                // Base radius pulsates with bass
+                const r = (100 + bassAvg * 200) + Math.sin(time * 0.01 + i) * 50;
+                
+                // Add some organic wandering
+                const noiseX = Math.cos(time * 0.005 + i * 0.1) * 50 * midAvg;
+                const noiseY = Math.sin(time * 0.005 + i * 0.1) * 50 * midAvg;
+
+                nodes.push({
+                    x: centerX + Math.cos(angle) * r * v * 2 + noiseX,
+                    y: centerY + Math.sin(angle) * r * v * 2 + noiseY,
+                    val: v
+                });
+            }
+
+            // Draw connections
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dx = nodes[i].x - nodes[j].x;
+                    const dy = nodes[i].y - nodes[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    // Connect if close enough, threshold driven by treble
+                    const connectDist = 150 + trebleAvg * 100;
+
+                    if (dist < connectDist) {
+                        ctx.beginPath();
+                        ctx.moveTo(nodes[i].x, nodes[i].y);
+                        // Add a curve point for organic feel
+                        const cpX = (nodes[i].x + nodes[j].x) / 2 + Math.sin(time*0.01) * 30;
+                        const cpY = (nodes[i].y + nodes[j].y) / 2 + Math.cos(time*0.01) * 30;
+                        ctx.quadraticCurveTo(cpX, cpY, nodes[j].x, nodes[j].y);
+                        
+                        const alpha = 1 - (dist / connectDist);
+                        const hue = (baseHue + dist * 0.5) % 360;
+                        ctx.strokeStyle = `hsla(${hue}, 80%, 60%, ${alpha * 0.5})`;
+                        ctx.stroke();
+                    }
+                }
+                
+                // Draw nodes
+                ctx.beginPath();
+                ctx.arc(nodes[i].x, nodes[i].y, 2 + nodes[i].val * 10 * bassAvg, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${(baseHue + i * 5) % 360}, 100%, 70%)`;
+                ctx.fill();
+            }
+        }
+
+        function drawMode2(centerX, centerY, bassAvg, midAvg, trebleAvg) {
+            // Accelerating Tunnel
+            ctx.fillStyle = `rgba(0, 0, 0, ${0.1 + trebleAvg * 0.2})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const numRings = 30;
+            const segments = 64;
+            
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            
+            // Speed depends on mid frequencies
+            const speed = time * (0.005 + midAvg * 0.02);
+            
+            for (let i = 0; i < numRings; i++) {
+                // Calculate z depth moving towards viewer
+                let z = (i - (speed % 1)) / numRings;
+                if (z <= 0) continue; // Behind camera
+                
+                // Perspective division
+                const scale = 1 / z;
+                // Base radius
+                const radius = 50 * scale;
+                
+                ctx.beginPath();
+                for (let j = 0; j <= segments; j++) {
+                    const angle = (j / segments) * Math.PI * 2;
+                    // Read audio data for this segment
+                    const dataIndex = Math.floor(j * (bufferLength / segments));
+                    // Modulate radius with audio
+                    const audioMod = 1 + (dataArray[dataIndex] / 255.0) * bassAvg;
+                    
+                    const r = radius * audioMod;
+                    // Add twist based on depth
+                    const twistedAngle = angle + z * Math.PI * Math.sin(time*0.001);
+                    
+                    const x = r * Math.cos(twistedAngle);
+                    const y = r * Math.sin(twistedAngle);
+                    
+                    if (j === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                
+                // Color fades in depth and pulses with audio
+                const alpha = Math.min(1, scale * 0.05);
+                const hue = (baseHue + z * 360 + time * 0.1) % 360;
+                
+                // Fill ring
+                if (i % 2 === 0) {
+                     ctx.fillStyle = `hsla(${hue}, 100%, 10%, ${alpha * 0.2})`;
+                     ctx.fill();
+                }
+
+                // Stroke ring
+                ctx.strokeStyle = `hsla(${hue}, 80%, ${50 + trebleAvg*30}%, ${alpha})`;
+                ctx.lineWidth = 1 + scale * 0.05;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function draw() {
+            animationId = requestAnimationFrame(draw);
+
+            if (!analyser) return;
+
+            analyser.getByteFrequencyData(dataArray);
+
+            // Calculate averages for different frequency bands
+            let bassSum = 0, midSum = 0, trebleSum = 0;
+            const bassEnd = Math.floor(bufferLength * 0.1);
+            const midEnd = Math.floor(bufferLength * 0.6);
+
+            for (let i = 0; i < bufferLength; i++) {
+                if (i < bassEnd) bassSum += dataArray[i];
+                else if (i < midEnd) midSum += dataArray[i];
+                else trebleSum += dataArray[i];
+            }
+
+            // Normalize values 0.0 - 1.0 (roughly)
+            const bassAvg = (bassSum / bassEnd) / 255;
+            const midAvg = (midSum / (midEnd - bassEnd)) / 255;
+            const trebleAvg = (trebleSum / (bufferLength - midEnd)) / 255;
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            // Slowly shift base hue
+            baseHue += 0.5 + bassAvg * 2;
+
+            if (viewMode === 0) {
+                drawMode0(centerX, centerY, bassAvg, midAvg, trebleAvg);
+            } else if (viewMode === 1) {
+                drawMode1(centerX, centerY, bassAvg, midAvg, trebleAvg);
+            } else if (viewMode === 2) {
+                drawMode2(centerX, centerY, bassAvg, midAvg, trebleAvg);
+            }
+
+            time += 16; // Approx ms per frame
+        }
+
+        // Initial background setup
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    </script>
+</body>
+</html>

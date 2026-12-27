@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Inventory Lifecycle Model</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0f172a; /* Slate 900 */
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .worker-btn {
+            position: absolute;
+            pointer-events: auto;
+            transform: translate(-50%, -50%);
+            background-color: #1e293b; /* Slate 800 */
+            border: 2px solid #94a3b8; /* Slate 400 */
+            color: #cbd5e1; /* Slate 300 */
+            border-radius: 50%; /* Circle for worker icon */
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+            transition: all 0.2s ease;
+        }
+        .worker-btn:hover {
+            background-color: #334155; /* Slate 700 */
+            border-color: #cbd5e1;
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+        .worker-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+        
+        #tooltip {
+            position: absolute;
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #cbd5e1;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 20;
+            white-space: nowrap;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.5);
+        }
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        #modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 24px;
+            width: 320px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="app-canvas"></canvas>
+    <div id="ui-layer"></div>
+    <div id="tooltip"></div>
+
+    <div id="modal-overlay">
+        <div class="modal-content">
+            <h2 class="text-lg font-bold text-slate-300 mb-4">Inbound Delivery</h2>
+            
+            <label class="block text-sm text-slate-400 mb-2">Container Size</label>
+            <select id="modal-container" class="w-full bg-slate-900 border border-slate-600 text-slate-300 rounded p-2 mb-4 outline-none focus:border-slate-400">
+                <option value="CASE">Case (5 Pieces)</option>
+                <option value="PALETTE">Palette (50 Pieces)</option>
+            </select>
+
+            <label class="block text-sm text-slate-400 mb-2">Temperature Requirement</label>
+            <select id="modal-temp" class="w-full bg-slate-900 border border-slate-600 text-slate-300 rounded p-2 mb-6 outline-none focus:border-slate-400">
+                <option value="AMBIENT">Ambient (Room Temp)</option>
+                <option value="COOLED">Cooled (Refrigerated)</option>
+                <option value="FROZEN">Below Zero (Frozen)</option>
+            </select>
+
+            <div class="flex justify-end gap-3">
+                <button id="modal-cancel" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded transition-colors text-sm font-semibold">Cancel</button>
+                <button id="modal-receive" class="px-4 py-2 bg-slate-200 hover:bg-white text-slate-900 rounded transition-colors text-sm font-semibold">Receive Delivery</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Constants & Enums ---
+        const PALETTE = {
+            canvasBg: '#0f172a',
+            nodeBg: '#1e293b',
+            nodeBorder: '#475569',
+            text: '#94a3b8',
+            piece: '#cbd5e1',
+            boundary: '#334155',
+            pathMain: '#94a3b8',
+            pathSecondary: '#64748b',
+            pathFaint: '#334155'
+        };
+
+        const TEMPS = {
+            AMBIENT: 'AMBIENT',
+            COOLED: 'COOLED',
+            FROZEN: 'FROZEN'
+        };
+
+        const STATES = {
+            VENDOR: 'VENDOR',
+            RECEIVING: 'RECEIVING',
+            STORAGE: 'STORAGE',
+            DISPLAY_AMBIENT: 'DISPLAY_AMBIENT',
+            DISPLAY_COOLED: 'DISPLAY_COOLED',
+            DISPLAY_FROZEN: 'DISPLAY_FROZEN',
+            CHECKOUT: 'CHECKOUT',
+            CUSTOMER: 'CUSTOMER',
+            TRASH: 'TRASH',
+            DONATION: 'DONATION'
+        };
+
+        // --- MODEL LAYER ---
+        class PieceModel {
+            constructor(id, caseId, tempState) {
+                this.id = id;
+                this.caseId = caseId;
+                this.tempState = tempState;
+                this.state = STATES.VENDOR;
+            }
+        }
+
+        class StoreModel {
+            constructor() {
+                this.pieces = new Map();
+                this.nextPieceId = 1;
+                this.nextCaseId = 1;
+            }
+
+            // Receive a delivery from Vendor to Receiving Dock
+            receiveDelivery(containerType, tempState) {
+                const piecesToCreate = containerType === 'PALETTE' ? 50 : 5;
+                const piecesPerCase = 5;
+                let currentCaseId = this.nextCaseId++;
+
+                for (let i = 0; i < piecesToCreate; i++) {
+                    if (i > 0 && i % piecesPerCase === 0) {
+                        currentCaseId = this.nextCaseId++;
+                    }
+                    const piece = new PieceModel(this.nextPieceId++, currentCaseId, tempState);
+                    piece.state = STATES.RECEIVING;
+                    this.pieces.set(piece.id, piece);
+                }
+                return true;
+            }
+
+            // Move entire cases (for Dock -> Storage, or Dock/Storage -> Display)
+            moveCases(fromState, toState, count = 1, unpackToDisplays = false) {
+                // Find all pieces in fromState, grouped by case
+                const piecesInState = Array.from(this.pieces.values()).filter(p => p.state === fromState);
+                const cases = [...new Set(piecesInState.map(p => p.caseId))];
+
+                if (cases.length < count) return false;
+
+                const casesToMove = cases.slice(0, count);
+                let moved = 0;
+
+                for (const piece of this.pieces.values()) {
+                    if (casesToMove.includes(piece.caseId)) {
+                        if (unpackToDisplays) {
+                            // Unpack to specific displays based on temperature
+                            if (piece.tempState === TEMPS.AMBIENT) piece.state = STATES.DISPLAY_AMBIENT;
+                            if (piece.tempState === TEMPS.COOLED) piece.state = STATES.DISPLAY_COOLED;
+                            if (piece.tempState === TEMPS.FROZEN) piece.state = STATES.DISPLAY_FROZEN;
+                            piece.caseId = null; // Unboxed
+                        } else {
+                            piece.state = toState;
+                        }
+                        moved++;
+                    }
+                }
+                return moved > 0;
+            }
+
+            // Move individual unpacked pieces (Displays -> Checkout, Exit, etc)
+            moveIndividualPieces(fromStates, toState, count = 1) {
+                const validStates = Array.isArray(fromStates) ? fromStates : [fromStates];
+                const available = Array.from(this.pieces.values()).filter(p => validStates.includes(p.state));
+                
+                if (available.length < count) return false;
+
+                for (let i = 0; i < count; i++) {
+                    available[i].state = toState;
+                }
+                return true;
+            }
+        }
+
+        // --- VIEW LAYER ---
+        class ViewNode {
+            constructor(id, label, nx, ny, nw, nh) {
+                this.id = id;
+                this.label = label;
+                this.nx = nx; // Normalized X (0-1)
+                this.ny = ny;
+                this.nw = nw;
+                this.nh = nh;
+                // Absolute pixels (calculated dynamically)
+                this.x = 0; this.y = 0; this.w = 0; this.h = 0;
+            }
+
+            updateScale(width, height) {
+                this.x = this.nx * width;
+                this.y = this.ny * height;
+                this.w = this.nw * width;
+                this.h = this.nh * height;
+            }
+
+            // Utility to draw a rounded rectangle
+            draw(ctx) {
+                ctx.fillStyle = PALETTE.nodeBg;
+                ctx.strokeStyle = PALETTE.nodeBorder;
+                ctx.lineWidth = 2;
+                
+                ctx.beginPath();
+                ctx.roundRect(this.x - this.w/2, this.y - this.h/2, this.w, this.h, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = PALETTE.text;
+                ctx.font = '600 14px Inter';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.label, this.x, this.y - this.h/2 + 20);
+            }
+        }
+
+        class VisualPiece {
+            constructor(modelPiece) {
+                this.id = modelPiece.id;
+                this.x = -100; // Start offscreen
+                this.y = -100;
+                this.targetX = -100;
+                this.targetY = -100;
+                this.state = modelPiece.state;
+                this.caseId = modelPiece.caseId;
+            }
+
+            // Lerp towards target
+            update() {
+                this.x += (this.targetX - this.x) * 0.1;
+                this.y += (this.targetY - this.y) * 0.1;
+            }
+
+            draw(ctx, width, height) {
+                ctx.fillStyle = PALETTE.piece;
+                ctx.beginPath();
+                // Pieces are small rounded rectangles
+                ctx.roundRect(this.x - width/2, this.y - height/2, width, height, 2);
+                ctx.fill();
+            }
+        }
+
+        class StoreView {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.nodes = new Map();
+                this.visualPieces = new Map();
+                this.width = 0;
+                this.height = 0;
+                this.setupNodes();
+                this.resize();
+            }
+
+            setupNodes() {
+                // Defines logical zones in normalized coordinates (center X, center Y, width, height)
+                this.nodes.set(STATES.VENDOR, new ViewNode(STATES.VENDOR, 'Vendor', 0.1, 0.5, 0.12, 0.2));
+                this.nodes.set(STATES.RECEIVING, new ViewNode(STATES.RECEIVING, 'Receiving Dock', 0.3, 0.5, 0.15, 0.3));
+                this.nodes.set(STATES.STORAGE, new ViewNode(STATES.STORAGE, 'Backstock (Storage)', 0.5, 0.2, 0.25, 0.2));
+                
+                // Displays
+                this.nodes.set(STATES.DISPLAY_FROZEN, new ViewNode(STATES.DISPLAY_FROZEN, 'Freezer Display', 0.55, 0.45, 0.15, 0.12));
+                this.nodes.set(STATES.DISPLAY_COOLED, new ViewNode(STATES.DISPLAY_COOLED, 'Cooled Display', 0.55, 0.6, 0.15, 0.12));
+                this.nodes.set(STATES.DISPLAY_AMBIENT, new ViewNode(STATES.DISPLAY_AMBIENT, 'Ambient Display', 0.55, 0.75, 0.15, 0.12));
+                
+                this.nodes.set(STATES.CHECKOUT, new ViewNode(STATES.CHECKOUT, 'Checkout', 0.75, 0.5, 0.1, 0.25));
+                this.nodes.set(STATES.CUSTOMER, new ViewNode(STATES.CUSTOMER, 'Customer', 0.92, 0.5, 0.1, 0.2));
+                
+                this.nodes.set(STATES.TRASH, new ViewNode(STATES.TRASH, 'Trash (Damaged/Recall)', 0.9, 0.2, 0.12, 0.15));
+                this.nodes.set(STATES.DONATION, new ViewNode(STATES.DONATION, 'Donation (Expired)', 0.9, 0.8, 0.12, 0.15));
+            }
+
+            resize() {
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.canvas.width = this.width;
+                this.canvas.height = this.height;
+
+                this.nodes.forEach(node => node.updateScale(this.width, this.height));
+            }
+
+            // Sync visual pieces with model state and arrange them neatly in nodes
+            syncModel(model) {
+                // Add new pieces
+                for (const [id, modelPiece] of model.pieces) {
+                    if (!this.visualPieces.has(id)) {
+                        const vp = new VisualPiece(modelPiece);
+                        // Start position at vendor
+                        const vendor = this.nodes.get(STATES.VENDOR);
+                        vp.x = vendor.x; vp.y = vendor.y;
+                        this.visualPieces.set(id, vp);
+                    }
+                }
+
+                // Group visual pieces by state and case
+                const stateGroups = {};
+                for (const vp of this.visualPieces.values()) {
+                    const modelPiece = model.pieces.get(vp.id);
+                    vp.state = modelPiece.state;
+                    vp.caseId = modelPiece.caseId;
+                    
+                    if (!stateGroups[vp.state]) stateGroups[vp.state] = [];
+                    stateGroups[vp.state].push(vp);
+                }
+
+                // Calculate target coordinates for layout packing
+                for (const [state, vps] of Object.entries(stateGroups)) {
+                    const node = this.nodes.get(state);
+                    if (!node) continue;
+
+                    // Group by cases to draw them together
+                    const cases = new Map();
+                    const unboxed = [];
+
+                    vps.forEach(vp => {
+                        if (vp.caseId) {
+                            if (!cases.has(vp.caseId)) cases.set(vp.caseId, []);
+                            cases.get(vp.caseId).push(vp);
+                        } else {
+                            unboxed.push(vp);
+                        }
+                    });
+
+                    // Grid parameters inside a node
+                    const startX = node.x - node.w/2 + 20;
+                    const startY = node.y - node.h/2 + 40;
+                    const cellW = 30; // space per case or unboxed piece
+                    const cellH = 30;
+                    const maxCols = Math.floor((node.w - 40) / cellW);
+                    
+                    let idx = 0;
+
+                    // Position Cases
+                    cases.forEach((caseGroup) => {
+                        const col = idx % maxCols;
+                        const row = Math.floor(idx / maxCols);
+                        const centerX = startX + col * cellW + cellW/2;
+                        const centerY = startY + row * cellH + cellH/2;
+
+                        // Position 5 pieces inside a tight case layout
+                        const offsets = [
+                            {x: -4, y: -4}, {x: 4, y: -4}, 
+                            {x: 0, y: 0}, 
+                            {x: -4, y: 4}, {x: 4, y: 4}
+                        ];
+
+                        caseGroup.forEach((vp, pIdx) => {
+                            if(pIdx < offsets.length) {
+                                vp.targetX = centerX + offsets[pIdx].x;
+                                vp.targetY = centerY + offsets[pIdx].y;
+                            }
+                        });
+                        idx++;
+                    });
+
+                    // Position Unboxed (individual pieces)
+                    unboxed.forEach((vp) => {
+                        const col = idx % maxCols;
+                        const row = Math.floor(idx / maxCols);
+                        vp.targetX = startX + col * cellW + cellW/2;
+                        vp.targetY = startY + row * cellH + cellH/2;
+                        idx++;
+                    });
+                }
+            }
+
+            render() {
+                this.ctx.clearRect(0, 0, this.width, this.height);
+
+                // Draw Store Boundary
+                this.ctx.strokeStyle = PALETTE.boundary;
+                this.ctx.lineWidth = 2;
+                this.ctx.setLineDash([10, 10]);
+                this.ctx.beginPath();
+                // Boundary bounds (from between Vendor/Receiving to between Checkout/Customer)
+                const boundX = this.width * 0.18;
+                const boundY = this.height * 0.05;
+                const boundW = this.width * 0.65;
+                const boundH = this.height * 0.9;
+                this.ctx.roundRect(boundX, boundY, boundW, boundH, 20);
+                this.ctx.stroke();
+                this.ctx.setLineDash([]); // Reset
+                
+                this.ctx.fillStyle = PALETTE.boundary;
+                this.ctx.font = '700 16px Inter';
+                this.ctx.textAlign = 'left';
+                this.ctx.fillText('STORE INTERIOR', boundX + 20, boundY + 30);
+
+                // Draw Paths
+                this.drawPath(STATES.VENDOR, STATES.RECEIVING, PALETTE.pathMain, 4);
+                this.drawPath(STATES.RECEIVING, STATES.STORAGE, PALETTE.pathSecondary, 3);
+                
+                // Displays split
+                this.drawPath(STATES.RECEIVING, STATES.DISPLAY_FROZEN, PALETTE.pathMain, 4);
+                this.drawPath(STATES.RECEIVING, STATES.DISPLAY_COOLED, PALETTE.pathMain, 4);
+                this.drawPath(STATES.RECEIVING, STATES.DISPLAY_AMBIENT, PALETTE.pathMain, 4);
+                
+                this.drawPath(STATES.STORAGE, STATES.DISPLAY_FROZEN, PALETTE.pathSecondary, 3);
+                this.drawPath(STATES.STORAGE, STATES.DISPLAY_COOLED, PALETTE.pathSecondary, 3);
+                this.drawPath(STATES.STORAGE, STATES.DISPLAY_AMBIENT, PALETTE.pathSecondary, 3);
+
+                // Checkouts
+                this.drawPath(STATES.DISPLAY_FROZEN, STATES.CHECKOUT, PALETTE.pathMain, 4);
+                this.drawPath(STATES.DISPLAY_COOLED, STATES.CHECKOUT, PALETTE.pathMain, 4);
+                this.drawPath(STATES.DISPLAY_AMBIENT, STATES.CHECKOUT, PALETTE.pathMain, 4);
+
+                this.drawPath(STATES.CHECKOUT, STATES.CUSTOMER, PALETTE.pathMain, 4);
+
+                // Exits (Faint)
+                this.drawPath(STATES.DISPLAY_AMBIENT, STATES.TRASH, PALETTE.pathFaint, 1.5);
+                this.drawPath(STATES.DISPLAY_AMBIENT, STATES.DONATION, PALETTE.pathFaint, 1.5);
+
+                // Draw Nodes
+                this.nodes.forEach(node => node.draw(this.ctx));
+
+                // Draw Case Backgrounds (if grouped)
+                this.ctx.fillStyle = '#475569'; // Slightly lighter than node for case box
+                const casesDrawn = new Set();
+                
+                for (const vp of this.visualPieces.values()) {
+                    if (vp.caseId && !casesDrawn.has(vp.caseId)) {
+                        // Estimate case center based on target of first piece (good enough for visual grouping)
+                        const centerX = vp.targetX;
+                        const centerY = vp.targetY;
+                        
+                        // We only draw case boxes if they have roughly reached target to avoid messy flight
+                        const dist = Math.hypot(vp.targetX - vp.x, vp.targetY - vp.y);
+                        if (dist < 5) {
+                            this.ctx.beginPath();
+                            this.ctx.roundRect(centerX - 12, centerY - 12, 24, 24, 4);
+                            this.ctx.fill();
+                        }
+                        casesDrawn.add(vp.caseId);
+                    }
+                }
+
+                // Draw Pieces
+                for (const vp of this.visualPieces.values()) {
+                    vp.update();
+                    vp.draw(this.ctx, 6, 6);
+                }
+            }
+
+            drawPath(fromId, toId, color, width) {
+                const n1 = this.nodes.get(fromId);
+                const n2 = this.nodes.get(toId);
+                
+                this.ctx.strokeStyle = color;
+                this.ctx.lineWidth = width;
+                this.ctx.beginPath();
+                this.ctx.moveTo(n1.x, n1.y);
+                
+                // Curve control points for smooth flow lines
+                const cp1X = n1.x + (n2.x - n1.x) / 2;
+                const cp1Y = n1.y;
+                const cp2X = n1.x + (n2.x - n1.x) / 2;
+                const cp2Y = n2.y;
+                
+                this.ctx.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, n2.x, n2.y);
+                this.ctx.stroke();
+            }
+        }
+
+        // --- CONTROLLER LAYER ---
+        class Controller {
+            constructor() {
+                this.model = new StoreModel();
+                this.view = new StoreView('app-canvas');
+                this.uiLayer = document.getElementById('ui-layer');
+                this.tooltip = document.getElementById('tooltip');
+                
+                this.buttons = [];
+                this.setupButtons();
+                
+                window.addEventListener('resize', () => {
+                    this.view.resize();
+                    this.updateButtonPositions();
+                });
+
+                this.setupModal();
+                this.loop();
+            }
+
+            // Person / Worker Icon SVG Template
+            get workerSvg() {
+                return `<svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`;
+            }
+
+            setupButtons() {
+                const createBtn = (from, to, text, onClick) => {
+                    const btn = document.createElement('div');
+                    btn.className = 'worker-btn';
+                    btn.innerHTML = this.workerSvg;
+                    btn.addEventListener('click', onClick);
+                    
+                    // Tooltip logic
+                    btn.addEventListener('mouseenter', (e) => {
+                        this.tooltip.textContent = text;
+                        this.tooltip.style.opacity = 1;
+                        this.tooltip.style.left = (e.clientX + 15) + 'px';
+                        this.tooltip.style.top = (e.clientY + 15) + 'px';
+                    });
+                    btn.addEventListener('mousemove', (e) => {
+                        this.tooltip.style.left = (e.clientX + 15) + 'px';
+                        this.tooltip.style.top = (e.clientY + 15) + 'px';
+                    });
+                    btn.addEventListener('mouseleave', () => {
+                        this.tooltip.style.opacity = 0;
+                    });
+
+                    this.uiLayer.appendChild(btn);
+                    this.buttons.push({ btn, from, to });
+                };
+
+                // Define Interactions
+                createBtn(STATES.VENDOR, STATES.RECEIVING, "Receive Delivery (Cases/Palettes)", () => this.openModal());
+                
+                createBtn(STATES.RECEIVING, STATES.STORAGE, "Stow 1 Case in Backstock", () => {
+                    this.model.moveCases(STATES.RECEIVING, STATES.STORAGE, 1);
+                });
+
+                // Unpack from Receiving directly to Displays
+                createBtn(STATES.RECEIVING, STATES.DISPLAY_AMBIENT, "Unpack 1 Case to Floor", () => {
+                    this.model.moveCases(STATES.RECEIVING, null, 1, true);
+                });
+
+                // Unpack from Storage to Displays
+                createBtn(STATES.STORAGE, STATES.DISPLAY_AMBIENT, "Unpack 1 Case to Floor", () => {
+                    this.model.moveCases(STATES.STORAGE, null, 1, true);
+                });
+
+                // Move from Displays to Checkout
+                createBtn(STATES.DISPLAY_AMBIENT, STATES.CHECKOUT, "Customer Selects 1 Piece", () => {
+                    const displays = [STATES.DISPLAY_AMBIENT, STATES.DISPLAY_COOLED, STATES.DISPLAY_FROZEN];
+                    this.model.moveIndividualPieces(displays, STATES.CHECKOUT, 1);
+                });
+
+                // Move from Checkout to Customer
+                createBtn(STATES.CHECKOUT, STATES.CUSTOMER, "Complete Purchase (1 Piece)", () => {
+                    this.model.moveIndividualPieces(STATES.CHECKOUT, STATES.CUSTOMER, 1);
+                });
+
+                // Trash / Damaged
+                createBtn(STATES.DISPLAY_AMBIENT, STATES.TRASH, "Discard 1 Piece (Damaged/Recall)", () => {
+                    const displays = [STATES.DISPLAY_AMBIENT, STATES.DISPLAY_COOLED, STATES.DISPLAY_FROZEN];
+                    this.model.moveIndividualPieces(displays, STATES.TRASH, 1);
+                });
+
+                // Donation / Expired
+                createBtn(STATES.DISPLAY_AMBIENT, STATES.DONATION, "Donate 1 Piece (Expired)", () => {
+                    const displays = [STATES.DISPLAY_AMBIENT, STATES.DISPLAY_COOLED, STATES.DISPLAY_FROZEN];
+                    this.model.moveIndividualPieces(displays, STATES.DONATION, 1);
+                });
+
+                this.updateButtonPositions();
+            }
+
+            updateButtonPositions() {
+                this.buttons.forEach(b => {
+                    const n1 = this.view.nodes.get(b.from);
+                    const n2 = this.view.nodes.get(b.to);
+                    
+                    // Specific overrides to position buttons neatly on paths
+                    let midX = n1.x + (n2.x - n1.x) / 2;
+                    let midY = n1.y + (n2.y - n1.y) / 2;
+
+                    // Manual tweaks for specific visual appeal based on routing curves
+                    if(b.from === STATES.RECEIVING && b.to === STATES.DISPLAY_AMBIENT) {
+                        midX = n1.x + (n2.x - n1.x) * 0.4;
+                        midY = this.view.nodes.get(STATES.DISPLAY_COOLED).y; // Center vertically on displays
+                    }
+                    if(b.from === STATES.STORAGE && b.to === STATES.DISPLAY_AMBIENT) {
+                        midX = n1.x + (n2.x - n1.x) * 0.3;
+                        midY = n1.y + (this.view.nodes.get(STATES.DISPLAY_FROZEN).y - n1.y) * 0.7; 
+                    }
+                    if(b.from === STATES.DISPLAY_AMBIENT && b.to === STATES.CHECKOUT) {
+                        midX = n1.x + (n2.x - n1.x) * 0.6;
+                        midY = this.view.nodes.get(STATES.DISPLAY_COOLED).y;
+                    }
+
+                    b.btn.style.left = midX + 'px';
+                    b.btn.style.top = midY + 'px';
+                });
+            }
+
+            setupModal() {
+                this.modalOverlay = document.getElementById('modal-overlay');
+                
+                document.getElementById('modal-cancel').addEventListener('click', () => {
+                    this.modalOverlay.classList.remove('active');
+                });
+
+                document.getElementById('modal-receive').addEventListener('click', () => {
+                    const size = document.getElementById('modal-container').value;
+                    const temp = document.getElementById('modal-temp').value;
+                    
+                    this.model.receiveDelivery(size, temp);
+                    this.modalOverlay.classList.remove('active');
+                });
+            }
+
+            openModal() {
+                this.modalOverlay.classList.add('active');
+                // Reset tooltip so it doesn't get stuck behind modal
+                this.tooltip.style.opacity = 0; 
+            }
+
+            loop() {
+                this.view.syncModel(this.model);
+                this.view.render();
+                requestAnimationFrame(() => this.loop());
+            }
+        }
+
+        // Boot app
+        window.onload = () => {
+            const app = new Controller();
+        };
+    </script>
+</body>
+</html>

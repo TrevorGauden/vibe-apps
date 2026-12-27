@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profound Chaos</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Courier New', Courier, monospace;
+            color: #fff;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 300px;
+            height: 100vh;
+            pointer-events: none; /* Let mouse through when hidden */
+            z-index: 10;
+        }
+
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            right: -280px; /* Hidden by default, slightly exposed for triggering */
+            width: 250px;
+            background: rgba(10, 10, 15, 0.85);
+            border: 1px solid rgba(100, 150, 255, 0.3);
+            border-radius: 8px 0 0 8px;
+            padding: 15px;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.5);
+            transition: right 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: auto; /* Catch mouse events */
+            backdrop-filter: blur(5px);
+        }
+
+        #ui-container:hover #ui-panel {
+            right: 0;
+        }
+
+        .trigger-area {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 50px;
+            height: 100px;
+            pointer-events: auto;
+            /* background: rgba(255,0,0,0.2); Uncomment for debugging */
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            margin-bottom: 15px;
+            text-align: center;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #aaddff;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.2);
+            padding-bottom: 10px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            color: #bbb;
+        }
+
+        input[type=range] {
+            width: 100%;
+            -webkit-appearance: none;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #aaddff;
+            cursor: pointer;
+            margin-top: -4px;
+            box-shadow: 0 0 5px rgba(170, 221, 255, 0.8);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        button {
+            width: 100%;
+            padding: 8px;
+            margin-top: 10px;
+            background: rgba(100, 150, 255, 0.1);
+            border: 1px solid rgba(100, 150, 255, 0.5);
+            color: #aaddff;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            font-family: inherit;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background: rgba(100, 150, 255, 0.3);
+            box-shadow: 0 0 10px rgba(100, 150, 255, 0.5);
+        }
+
+        #fps {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.5);
+            pointer-events: none;
+        }
+
+        #start-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 100;
+            transition: opacity 1s;
+        }
+
+        #start-btn {
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            letter-spacing: 3px;
+            background: transparent;
+            border: 2px solid #fff;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        #start-btn:hover {
+            background: #fff;
+            color: #000;
+            box-shadow: 0 0 20px #fff;
+        }
+        
+        #instructions {
+            margin-top: 20px;
+            color: #888;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-overlay">
+        <button id="start-btn">INITIATE SEQUENCE</button>
+        <div id="instructions">
+            Drag to rotate • Scroll to zoom • Hover top-right for controls<br>
+            Warning: Contains flashing visuals and generative audio.
+        </div>
+    </div>
+
+    <div id="fps">FPS: 0</div>
+
+    <div id="ui-container">
+        <div class="trigger-area"></div>
+        <div id="ui-panel">
+            <h1>Nexus Control</h1>
+            
+            <div class="control-group">
+                <label for="speed">Entropy Rate: <span id="speed-val">1.0</span></label>
+                <input type="range" id="speed" min="0.1" max="5.0" step="0.1" value="1.0">
+            </div>
+
+            <div class="control-group">
+                <label for="complexity">Complexity (Particles): <span id="complexity-val">5000</span></label>
+                <input type="range" id="complexity" min="1000" max="20000" step="1000" value="5000">
+            </div>
+
+            <div class="control-group">
+                <label for="chaos">Chaos Force: <span id="chaos-val">2.0</span></label>
+                <input type="range" id="chaos" min="0.1" max="10.0" step="0.1" value="2.0">
+            </div>
+
+            <div class="control-group">
+                <label for="volume">Harmonic Resonance: <span id="volume-val">-12dB</span></label>
+                <input type="range" id="volume" min="-60" max="0" step="1" value="-12">
+            </div>
+
+            <button id="randomize-btn">Randomize Constants</button>
+            <button id="reset-btn">Reboot System</button>
+        </div>
+    </div>
+
+    <script>
+        // System State
+        const state = {
+            speed: 1.0,
+            complexity: 5000,
+            chaosForce: 2.0,
+            volume: -12,
+            isRunning: false,
+            time: 0
+        };
+
+        // Audio System (Tone.js)
+        let synth, filter, lfo, reverb, delay, volNode;
+        let audioCtxStarted = false;
+
+        async function initAudio() {
+            if (audioCtxStarted) return;
+            await Tone.start();
+            
+            volNode = new Tone.Volume(state.volume).toDestination();
+            reverb = new Tone.Reverb({ decay: 10, preDelay: 0.1 }).connect(volNode);
+            delay = new Tone.FeedbackDelay("8n", 0.6).connect(reverb);
+            
+            filter = new Tone.Filter(200, "lowpass", -24).connect(delay);
+            
+            synth = new Tone.PolySynth(Tone.DuoSynth, {
+                voice0: { oscillator: { type: "sine" } },
+                voice1: { oscillator: { type: "triangle" } }
+            }).connect(filter);
+
+            lfo = new Tone.LFO(0.1, 100, 2000).start();
+            lfo.connect(filter.frequency);
+
+            // Drone generator
+            const drone = new Tone.FMSynth({
+                modulationIndex: 12.22,
+                envelope: { attack: 2, decay: 0, sustain: 1, release: 2 },
+                modulation: { type: "square" },
+                modulationEnvelope: { attack: 2, decay: 0, sustain: 1, release: 2 }
+            }).connect(reverb);
+            
+            drone.volume.value = -15;
+            drone.triggerAttack("C1");
+
+            audioCtxStarted = true;
+            generateSoundSequence();
+        }
+
+        // Procedural melody generation
+        function generateSoundSequence() {
+            if (!state.isRunning) return;
+            
+            const scale = ["C2", "D2", "Eb2", "G2", "Bb2", "C3", "D3", "Eb3"];
+            const note = scale[Math.floor(Math.random() * scale.length)];
+            
+            // Influence sound by chaos force
+            const velocity = 0.3 + (Math.random() * 0.4);
+            const duration = (Math.random() * 2 + 0.5) / state.speed;
+            
+            synth.triggerAttackRelease(note, duration, undefined, velocity);
+            
+            // Schedule next note based on entropy and chaos
+            const nextTime = (Math.random() * 4000 + 1000) / (state.speed * (state.chaosForce/2));
+            setTimeout(generateSoundSequence, nextTime);
+        }
+
+        // 3D Scene Setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.001);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
+        camera.position.z = 200;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Performance optimization
+        document.body.appendChild(renderer.domElement);
+
+        // Interaction (Navigation)
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        const rotationSpeed = 0.005;
+
+        document.addEventListener('mousedown', (e) => {
+            if (!state.isRunning) return;
+            // Ignore UI clicks
+            if(e.target.closest('#ui-container')) return;
+            isDragging = true;
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const deltaMove = {
+                    x: e.offsetX - previousMousePosition.x,
+                    y: e.offsetY - previousMousePosition.y
+                };
+
+                const deltaRotationQuaternion = new THREE.Quaternion()
+                    .setFromEuler(new THREE.Euler(
+                        Math.toRadians(deltaMove.y * 0.5),
+                        Math.toRadians(deltaMove.x * 0.5),
+                        0,
+                        'XYZ'
+                    ));
+
+                if (particleSystem) {
+                    particleSystem.quaternion.multiplyQuaternions(deltaRotationQuaternion, particleSystem.quaternion);
+                }
+                if (coreMesh) {
+                    coreMesh.quaternion.multiplyQuaternions(deltaRotationQuaternion, coreMesh.quaternion);
+                }
+            }
+
+            previousMousePosition = {
+                x: e.offsetX,
+                y: e.offsetY
+            };
+        });
+
+        document.addEventListener('mouseup', () => { isDragging = false; });
+        
+        document.addEventListener('wheel', (e) => {
+            if (!state.isRunning) return;
+            camera.position.z += e.deltaY * 0.5;
+            camera.position.z = Math.max(50, Math.min(camera.position.z, 1000));
+        });
+
+        // Helper
+        Math.toRadians = function(degrees) { return degrees * Math.PI / 180; };
+
+        // Geometry Setup
+        let particleSystem, particleGeometry, particleMaterial;
+        let coreMesh, coreGeometry, coreMaterial;
+        
+        // Attractor variables
+        let a = 10, b = 28, c = 8/3; // Lorenz defaults
+
+        function createSystem() {
+            // Cleanup existing
+            if (particleSystem) {
+                scene.remove(particleSystem);
+                particleGeometry.dispose();
+                particleMaterial.dispose();
+            }
+            if (coreMesh) {
+                scene.remove(coreMesh);
+                coreGeometry.dispose();
+                coreMaterial.dispose();
+            }
+
+            // 1. Particle System (The Chaos)
+            particleGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(state.complexity * 3);
+            const colors = new Float32Array(state.complexity * 3);
+            const sizes = new Float32Array(state.complexity);
+            const phases = new Float32Array(state.complexity); // For animation offset
+
+            const colorObj = new THREE.Color();
+
+            // Initial positions spread out
+            for (let i = 0; i < state.complexity; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 500;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 500;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 500;
+
+                // Cyberpunk/Ethereal palette based on position
+                colorObj.setHSL((positions[i*3]/500 + 0.5) * 0.2 + 0.5, 0.8, 0.6);
+                colors[i * 3] = colorObj.r;
+                colors[i * 3 + 1] = colorObj.g;
+                colors[i * 3 + 2] = colorObj.b;
+
+                sizes[i] = Math.random() * 2;
+                phases[i] = Math.random() * Math.PI * 2;
+            }
+
+            particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            particleGeometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            particleGeometry.setAttribute('phase', new THREE.BufferAttribute(phases, 1));
+
+            // Custom Shader Material for glowing, pulsating particles
+            const vertexShader = `
+                attribute float size;
+                attribute float phase;
+                varying vec3 vColor;
+                uniform float time;
+                uniform float chaosForce;
+                
+                void main() {
+                    vColor = color;
+                    
+                    // Add micro-jitter based on chaos
+                    vec3 pos = position;
+                    float jitter = sin(time * 2.0 + phase) * chaosForce;
+                    pos.x += jitter;
+                    pos.y += cos(time * 3.0 + phase) * chaosForce;
+                    pos.z += sin(time * 1.5 + phase) * chaosForce;
+                    
+                    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                    
+                    // Pulse size
+                    float pSize = size * (1.0 + 0.5 * sin(time * 5.0 + phase));
+                    
+                    gl_PointSize = pSize * (300.0 / -mvPosition.z);
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `;
+
+            const fragmentShader = `
+                varying vec3 vColor;
+                void main() {
+                    // Make it a soft circle
+                    vec2 xy = gl_PointCoord.xy - vec2(0.5);
+                    float ll = length(xy);
+                    if (ll > 0.5) discard;
+                    
+                    // Soft edge
+                    float alpha = smoothstep(0.5, 0.1, ll);
+                    gl_FragColor = vec4(vColor, alpha * 0.8);
+                }
+            `;
+
+            particleMaterial = new THREE.ShaderMaterial({
+                uniforms: {
+                    time: { value: 0 },
+                    chaosForce: { value: state.chaosForce }
+                },
+                vertexShader: vertexShader,
+                fragmentShader: fragmentShader,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                vertexColors: true
+            });
+
+            particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+            scene.add(particleSystem);
+
+            // 2. The Core (Complex inner geometry)
+            coreGeometry = new THREE.IcosahedronGeometry(20, 2); // Detail level 2
+            
+            // Wireframe material for tech look
+            coreMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0x88ccff, 
+                wireframe: true,
+                transparent: true,
+                opacity: 0.3
+            });
+            
+            coreMesh = new THREE.Mesh(coreGeometry, coreMaterial);
+            scene.add(coreMesh);
+        }
+
+        // Animation & Logic
+        let lastTime = 0;
+        let fpsFrames = 0;
+        let fpsLastTime = performance.now();
+        const fpsElement = document.getElementById('fps');
+
+        function animate(currentTime) {
+            requestAnimationFrame(animate);
+
+            if (!state.isRunning) return;
+
+            const delta = (currentTime - lastTime) * 0.001;
+            lastTime = currentTime;
+            state.time += delta * state.speed;
+
+            // FPS Calculation
+            fpsFrames++;
+            if (currentTime - fpsLastTime >= 1000) {
+                fpsElement.textContent = `FPS: ${fpsFrames}`;
+                fpsFrames = 0;
+                fpsLastTime = currentTime;
+            }
+
+            // Update Shader uniforms
+            particleMaterial.uniforms.time.value = state.time;
+            particleMaterial.uniforms.chaosForce.value = state.chaosForce;
+
+            // Core Rotation
+            if (coreMesh) {
+                coreMesh.rotation.x += 0.5 * delta * state.speed;
+                coreMesh.rotation.y += 0.8 * delta * state.speed;
+                
+                // Pulsate core scale
+                const scale = 1 + 0.1 * Math.sin(state.time * 2);
+                coreMesh.scale.set(scale, scale, scale);
+            }
+
+            // Chaotic Attractor Logic for particles
+            const positions = particleGeometry.attributes.position.array;
+            
+            // Slowly mutate attractor constants based on time and chaos force
+            a = 10 + Math.sin(state.time * 0.1) * state.chaosForce;
+            b = 28 + Math.cos(state.time * 0.15) * (state.chaosForce * 2);
+            
+            const dt = 0.005 * state.speed; // Time step for differential equations
+
+            for (let i = 0; i < state.complexity; i++) {
+                const ix = i * 3;
+                let x = positions[ix];
+                let y = positions[ix + 1];
+                let z = positions[ix + 2];
+
+                // Lorenz Attractor Differential Equations
+                const dx = (a * (y - x)) * dt;
+                const dy = (x * (b - z) - y) * dt;
+                const dz = (x * y - c * z) * dt;
+
+                x += dx;
+                y += dy;
+                z += dz;
+
+                // Containment field - gently push back towards center if too far
+                const distSq = x*x + y*y + z*z;
+                if (distSq > 40000) { // Radius ~200
+                    const pull = 0.01 * state.chaosForce;
+                    x -= x * pull;
+                    y -= y * pull;
+                    z -= z * pull;
+                }
+
+                // Occasionally introduce pure random jumps based on chaos
+                if (Math.random() < 0.0001 * state.chaosForce) {
+                     x = (Math.random() - 0.5) * 100;
+                     y = (Math.random() - 0.5) * 100;
+                     z = (Math.random() - 0.5) * 100;
+                }
+
+                positions[ix] = x;
+                positions[ix + 1] = y;
+                positions[ix + 2] = z;
+            }
+
+            particleGeometry.attributes.position.needsUpdate = true;
+
+            // Rotate entire system slowly
+            if(particleSystem) {
+                particleSystem.rotation.y = Math.sin(state.time * 0.05) * 0.5;
+                particleSystem.rotation.x = Math.cos(state.time * 0.03) * 0.2;
+            }
+
+            // Modulate Audio LFO based on core logic
+            if (lfo) {
+                // Ensure frequency stays positive to prevent Tone.js RangeError
+                const freqVal = 0.1 + (state.chaosForce * 0.5) + Math.sin(state.time) * 2;
+                lfo.frequency.value = Math.max(0.1, freqVal);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // UI Handling
+        document.getElementById('start-btn').addEventListener('click', () => {
+            document.getElementById('start-overlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('start-overlay').style.display = 'none';
+            }, 1000);
+            
+            state.isRunning = true;
+            createSystem();
+            initAudio();
+            requestAnimationFrame(animate);
+        });
+
+        // Sliders
+        const bindSlider = (id, stateKey, displaySuffix = '') => {
+            const slider = document.getElementById(id);
+            const display = document.getElementById(`${id}-val`);
+            
+            slider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state[stateKey] = val;
+                
+                // Format display
+                if (id === 'volume') {
+                    display.textContent = val + 'dB';
+                    if (volNode) volNode.volume.rampTo(val, 0.1);
+                } else if (id === 'complexity') {
+                    display.textContent = val;
+                    // Debounce rebuild for complexity
+                    clearTimeout(slider.rebuildTimer);
+                    slider.rebuildTimer = setTimeout(createSystem, 300);
+                } else {
+                    display.textContent = val.toFixed(1);
+                }
+            });
+        };
+
+        bindSlider('speed', 'speed');
+        bindSlider('complexity', 'complexity');
+        bindSlider('chaos', 'chaosForce');
+        bindSlider('volume', 'volume');
+
+        // Buttons
+        document.getElementById('randomize-btn').addEventListener('click', () => {
+            document.getElementById('speed').value = (Math.random() * 4.9 + 0.1).toFixed(1);
+            document.getElementById('chaos').value = (Math.random() * 9.9 + 0.1).toFixed(1);
+            // Don't randomize complexity too drastically to avoid stutters, keep in range
+            const newComp = Math.floor(Math.random() * 15) * 1000 + 1000;
+            document.getElementById('complexity').value = newComp;
+            
+            // Trigger input events to update state and UI
+            ['speed', 'chaos', 'complexity'].forEach(id => {
+                document.getElementById(id).dispatchEvent(new Event('input'));
+            });
+            
+            // Randomize color palette base
+            if (particleSystem) {
+                const colors = particleGeometry.attributes.color.array;
+                const colorObj = new THREE.Color();
+                const hueOffset = Math.random();
+                for (let i = 0; i < state.complexity; i++) {
+                     colorObj.setHSL((hueOffset + (i/state.complexity)*0.5)%1.0, 0.8, 0.6);
+                     colors[i*3] = colorObj.r;
+                     colors[i*3+1] = colorObj.g;
+                     colors[i*3+2] = colorObj.b;
+                }
+                particleGeometry.attributes.color.needsUpdate = true;
+            }
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            document.getElementById('speed').value = 1.0;
+            document.getElementById('complexity').value = 5000;
+            document.getElementById('chaos').value = 2.0;
+            
+            ['speed', 'chaos', 'complexity'].forEach(id => {
+                document.getElementById(id).dispatchEvent(new Event('input'));
+            });
+            
+            camera.position.set(0,0,200);
+            camera.lookAt(0,0,0);
+            if(particleSystem) particleSystem.rotation.set(0,0,0);
+            if(coreMesh) coreMesh.rotation.set(0,0,0);
+            
+            // Reset Attractor constants
+            a = 10; b = 28; c = 8/3;
+        });
+
+        // Handle Window Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>

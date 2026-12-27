@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenSpec — Interactive 3D Architecture</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls & Post-Processing / Labels -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #070b12;
+            font-family: 'Inter', sans-serif;
+            color: #e2e8f0;
+        }
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Glassmorphism HUD panels */
+        .glass-panel {
+            background: rgba(13, 19, 31, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .stage-btn {
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+        }
+        .stage-btn:hover {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.5);
+            transform: translateY(-1px);
+        }
+        .stage-btn.active {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(168, 85, 247, 0.25));
+            border-color: #38bdf8;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.3);
+        }
+        /* Floating 3D HTML Labels */
+        #labels-container {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            overflow: hidden;
+        }
+        .node-label {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s ease, transform 0.1s ease-out;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .node-badge {
+            background: rgba(10, 15, 26, 0.85);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            backdrop-filter: blur(8px);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+            transition: all 0.2s ease;
+        }
+        .node-label:hover .node-badge {
+            border-color: #38bdf8;
+            background: rgba(14, 165, 233, 0.25);
+            transform: scale(1.06);
+        }
+        .agent-tag {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(168, 85, 247, 0.45);
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 10px;
+            color: #e9d5ff;
+            white-space: nowrap;
+        }
+        /* Pulse animation for active stream */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.75; }
+            50% { opacity: 1; }
+        }
+        .pulse-glow {
+            animation: pulseGlow 2.5s infinite ease-in-out;
+        }
+        /* Interactive Tutorial Drawer & Code Styling */
+        .tutorial-drawer {
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+            transform: translateX(105%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .tutorial-drawer.open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .drawer-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .drawer-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        .drawer-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 999px;
+        }
+        .drawer-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.6);
+        }
+        .code-block {
+            background: rgba(6, 10, 19, 0.92);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            user-select: text;
+        }
+        .code-block pre {
+            user-select: text;
+        }
+        .tab-btn {
+            transition: all 0.2s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            color: #38bdf8;
+            border-bottom-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.1);
+        }
+        .os-btn.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.6);
+            color: #e0f2fe;
+        }
+        .walkthrough-card {
+            transition: border-color 0.25s ease, background 0.25s ease;
+        }
+        .walkthrough-card.active-step {
+            border-color: rgba(56, 189, 248, 0.75);
+            background: rgba(14, 165, 233, 0.1);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+        }
+        #copy-toast {
+            transition: transform 0.25s ease, opacity 0.25s ease;
+            transform: translate(-50%, -16px);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #copy-toast.show {
+            transform: translate(-50%, 0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Projected 3D Labels Overlay -->
+    <div id="labels-container"></div>
+
+    <!-- Top Header HUD -->
+    <header class="fixed top-4 left-4 right-4 z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pointer-events-none">
+        <div class="glass-panel rounded-2xl px-5 py-3.5 pointer-events-auto flex items-center gap-3.5">
+            <!-- Custom SVG OpenSpec Hex Logo -->
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-purple-500/20 border border-sky-400/40 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+                    <polyline points="9 10 6 12 9 14"></polyline>
+                    <polyline points="15 10 18 12 15 14"></polyline>
+                    <line x1="13" y1="8" x2="11" y2="16"></line>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-sky-300 via-indigo-200 to-purple-300 bg-clip-text text-transparent">
+                        OpenSpec
+                    </h1>
+                    <span class="mono text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                        SCHEMA v1.1
+                    </span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-400 tracking-wide">
+                    AI Agent Orchestration & Spec-Driven Development
+                </p>
+            </div>
+        </div>
+
+        <!-- Simulation Controls -->
+        <div class="glass-panel rounded-2xl p-2 pointer-events-auto flex flex-wrap items-center gap-2 self-end md:self-auto">
+            <button id="btn-open-tutorials" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-indigo-500/30 hover:from-sky-500/45 hover:to-indigo-500/45 border border-sky-400/60 text-xs font-semibold text-sky-100 flex items-center gap-1.5 transition shadow-lg shadow-sky-500/10">
+                <span>📘</span>
+                <span>Setup &amp; Tutorials</span>
+            </button>
+            <button id="btn-play-pause" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-medium text-sky-200 flex items-center gap-1.5 transition">
+                <span id="play-icon">⏸</span>
+                <span id="play-text">Live Flow</span>
+            </button>
+            <button id="btn-auto-tour" class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-xs font-medium text-purple-200 flex items-center gap-1.5 transition">
+                <span>🎥</span>
+                <span id="tour-text">Auto Tour</span>
+            </button>
+            <button id="btn-reset-cam" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-xs font-medium text-slate-300 transition" title="Reset Camera">
+                Reset View
+            </button>
+        </div>
+    </header>
+
+    <!-- Bottom Interactive Stage Selector & Inspector -->
+    <div class="fixed bottom-4 left-4 right-4 z-10 flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3 pointer-events-none">
+        
+        <!-- Stage Navigation Bar -->
+        <div class="glass-panel rounded-2xl p-2.5 pointer-events-auto overflow-x-auto">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold px-2 mb-1.5 flex items-center justify-between">
+                <span>Architecture Layers & Workflow Stages</span>
+                <span class="text-sky-400 hidden sm:inline">Click stage to inspect</span>
+            </div>
+            <div class="flex items-center gap-1.5 min-w-max">
+                <button data-stage="overview" class="stage-btn active rounded-xl px-3 py-2 text-left">
+                    <div class="text-xs font-semibold text-white">Full Pipeline</div>
+                    <div class="text-[10px] text-slate-400">Isometric Overview</div>
+                </button>
+                <button data-stage="foundation" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="text-xs font-semibold text-sky-300">0. Foundation</div>
+                    <div class="text-[10px] text-slate-400">AST & System Specs</div>
+                </button>
+                <button data-stage="explore" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="mono text-[11px] font-semibold text-cyan-300">/openspec-explore</div>
+                    <div class="text-[10px] text-slate-400">Codebase Analysis</div>
+                </button>
+                <button data-stage="propose" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="mono text-[11px] font-semibold text-indigo-300">/openspec-propose</div>
+                    <div class="text-[10px] text-slate-400">Spec & Design Schema</div>
+                </button>
+                <button data-stage="orchestration" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="text-xs font-semibold text-purple-300">AI Agent Swarm</div>
+                    <div class="text-[10px] text-slate-400">Orchestration Layer</div>
+                </button>
+                <button data-stage="apply" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="mono text-[11px] font-semibold text-blue-300">/openspec-apply-change</div>
+                    <div class="text-[10px] text-slate-400">Atomic File Edits</div>
+                </button>
+                <button data-stage="verify" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="text-xs font-semibold text-emerald-300">Verification Gates</div>
+                    <div class="text-[10px] text-slate-400">100% Quality Gate</div>
+                </button>
+                <button data-stage="archive" class="stage-btn rounded-xl px-3 py-2 text-left">
+                    <div class="mono text-[11px] font-semibold text-amber-300">/openspec-archive</div>
+                    <div class="text-[10px] text-slate-400">Sync & Changelog</div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Telemetry / Inspector Card -->
+        <div id="inspector-card" class="glass-panel rounded-2xl p-4 pointer-events-auto lg:w-96 shrink-0">
+            <div class="flex items-center justify-between mb-1.5">
+                <span id="inspector-badge" class="mono text-[10px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                    SYSTEM OVERVIEW
+                </span>
+                <span class="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span id="inspector-status">SPEC VALIDATED</span>
+                </span>
+            </div>
+            <h2 id="inspector-title" class="text-sm font-bold text-white mb-1">
+                End-to-End Spec-Driven Development
+            </h2>
+            <p id="inspector-desc" class="text-xs text-slate-300 leading-relaxed mb-2.5">
+                OpenSpec synchronizes codebase context with multi-agent swarms. Proposals are validated against schema rules before atomic execution, automated test gates, and changelog archival.
+            </p>
+            <!-- Stage-Specific Quick Command Preview -->
+            <div class="bg-slate-950/80 border border-sky-500/25 rounded-xl px-2.5 py-2 mb-2.5 flex items-center justify-between gap-2">
+                <code id="inspector-cmd" class="mono text-[11px] text-cyan-300 truncate">openspec init --tools claude,cursor</code>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="btn-inspector-copy" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 border border-slate-600/60 transition" title="Copy command">
+                        Copy
+                    </button>
+                    <button id="btn-inspector-guide" class="px-2 py-1 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 text-[10px] font-semibold text-sky-200 border border-sky-400/40 transition">
+                        Example →
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-700/60 text-center">
+                <div class="bg-slate-900/60 rounded-lg p-1.5">
+                    <div class="text-[10px] text-slate-400">Active Agents</div>
+                    <div class="mono text-xs font-bold text-purple-300">6 Nodes</div>
+                </div>
+                <div class="bg-slate-900/60 rounded-lg p-1.5">
+                    <div class="text-[10px] text-slate-400">Quality Gate</div>
+                    <div class="mono text-xs font-bold text-emerald-400">100% Pass</div>
+                </div>
+                <div class="bg-slate-900/60 rounded-lg p-1.5">
+                    <div class="text-[10px] text-slate-400">Format</div>
+                    <div class="mono text-xs font-bold text-sky-300">JSON/YAML</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Non-blocking Copy Confirmation Toast -->
+    <div id="copy-toast" class="fixed top-6 left-1/2 z-50 glass-panel rounded-full px-4 py-2 text-xs font-medium text-emerald-300 border border-emerald-400/50 flex items-center gap-2 shadow-xl">
+        <span>✓</span>
+        <span id="copy-toast-text">Copied to clipboard</span>
+    </div>
+
+    <!-- Interactive Setup & Usage Tutorials Slide-Over Drawer -->
+    <aside id="tutorial-drawer" class="tutorial-drawer fixed top-3 right-3 bottom-3 z-30 w-[calc(100%-1.5rem)] sm:w-[480px] lg:w-[540px] glass-panel rounded-2xl flex flex-col overflow-hidden">
+        <!-- Drawer Header -->
+        <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between bg-slate-900/60 shrink-0">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-base">📘</span>
+                    <h2 class="text-sm sm:text-base font-bold text-white tracking-tight">OpenSpec Setup &amp; Interactive Playbook</h2>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Instance setup, end-to-end examples &amp; 3D-synced workflow guide</p>
+            </div>
+            <button id="btn-close-drawer" class="w-8 h-8 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-300 hover:text-white flex items-center justify-center transition" aria-label="Close tutorials">
+                ✕
+            </button>
+        </div>
+
+        <!-- Drawer Tabs -->
+        <div class="grid grid-cols-3 border-b border-slate-700/60 bg-slate-950/50 text-xs font-medium shrink-0">
+            <button data-tab="setup" class="tab-btn active py-2.5 px-2 text-center text-slate-300 hover:text-white">
+                1. Instance Setup
+            </button>
+            <button data-tab="walkthrough" class="tab-btn py-2.5 px-2 text-center text-slate-300 hover:text-white">
+                2. Full Example
+            </button>
+            <button data-tab="reference" class="tab-btn py-2.5 px-2 text-center text-slate-300 hover:text-white">
+                3. CLI &amp; Slash
+            </button>
+        </div>
+
+        <!-- Drawer Scrollable Content -->
+        <div id="drawer-body" class="drawer-scroll flex-1 overflow-y-auto p-5 space-y-5 text-xs leading-relaxed">
+
+            <!-- ================= TAB 1: INSTANCE SETUP ================= -->
+            <section id="tab-setup" class="space-y-5">
+                <div class="rounded-xl bg-sky-500/10 border border-sky-400/30 p-3.5">
+                    <div class="font-semibold text-sky-300 mb-1">Two Contexts to Remember</div>
+                    <p class="text-slate-300 text-[11px]">
+                        Run <code class="mono text-cyan-300">openspec ...</code> commands in your <strong>terminal</strong> to set up, validate, and manage specs. Run <code class="mono text-purple-300">/openspec-*</code> (or <code class="mono text-purple-300">/opsx:*</code>) commands inside your <strong>AI coding assistant chat</strong> (Claude Code, Cursor, Cline, Copilot, etc.).
+                    </p>
+                </div>
+
+                <!-- Step 1: Install CLI -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300">Step 1 — Install the OpenSpec CLI</h3>
+                        <span class="mono text-[10px] text-slate-400">Standalone or Node 22+</span>
+                    </div>
+
+                    <!-- OS / Package Manager Switcher -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button data-os="unix" class="os-btn active px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-300 transition">macOS / Linux</button>
+                        <button data-os="windows" class="os-btn px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-300 transition">Windows (PS)</button>
+                        <button data-os="npm" class="os-btn px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-300 transition">npm / pnpm</button>
+                        <button data-os="agent" class="os-btn px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-300 transition">Via AI Agent</button>
+                    </div>
+
+                    <div id="install-unix" class="os-pane code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="curl -fsSL https://openspec.dev/cli/install.sh | sh&#10;openspec --version">Copy</button>
+                        <pre class="mono text-[11px] text-cyan-200 overflow-x-auto pr-12"><code># Install standalone OpenSpec binary (no Node required)
+curl -fsSL https://openspec.dev/cli/install.sh | sh
+
+# Verify PATH installation
+openspec --version</code></pre>
+                    </div>
+
+                    <div id="install-windows" class="os-pane hidden code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="irm https://openspec.dev/cli/install.ps1 | iex&#10;openspec --version">Copy</button>
+                        <pre class="mono text-[11px] text-cyan-200 overflow-x-auto pr-12"><code># PowerShell standalone installer
+irm https://openspec.dev/cli/install.ps1 | iex
+
+# Open a new terminal and verify
+openspec --version</code></pre>
+                    </div>
+
+                    <div id="install-npm" class="os-pane hidden code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="npm install -g @fission-ai/openspec@latest&#10;openspec --version">Copy</button>
+                        <pre class="mono text-[11px] text-cyan-200 overflow-x-auto pr-12"><code># Requires Node.js >= 22.20.0
+npm install -g @fission-ai/openspec@latest
+# or: pnpm add -g @fission-ai/openspec@latest
+
+openspec --version</code></pre>
+                    </div>
+
+                    <div id="install-agent" class="os-pane hidden code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="curl -fsSL https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/install.md | claude">Copy</button>
+                        <pre class="mono text-[11px] text-purple-200 overflow-x-auto pr-12"><code># Pipe setup instructions directly to Claude Code
+curl -fsSL https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/install.md | claude
+
+# Or paste into Cursor / Cline chat:
+# "Fetch https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/install.md and follow it."</code></pre>
+                    </div>
+                </div>
+
+                <!-- Step 2: Initialize Project Instance -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Step 2 — Initialize Your Project Instance</h3>
+                        <button onclick="focusStageFromDrawer('foundation')" class="text-[10px] text-sky-400 hover:underline">Focus 3D Layer ↗</button>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Run <code class="mono text-sky-300">openspec init</code> at your repository root. By default, agent skills install globally on your machine; pass <code class="mono text-amber-300">--scope project</code> to commit skills into the repo for your team or CI.
+                    </p>
+                    <div class="code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="cd my-app&#10;openspec init --tools claude,cursor,cline,github-copilot">Copy</button>
+                        <pre class="mono text-[11px] text-emerald-200 overflow-x-auto pr-12"><code>cd my-app
+
+# Interactive tool picker (recommended first run)
+openspec init
+
+# Non-interactive multi-agent setup
+openspec init --tools claude,cursor,cline,github-copilot
+
+# Commit skills inside repo for teammates &amp; CI
+openspec init --scope project --tools claude,cursor</code></pre>
+                    </div>
+                </div>
+
+                <!-- Step 3: Workspace Structure & config.yaml -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-purple-300">Step 3 — Configure Context &amp; Schema</h3>
+                    <p class="text-slate-300 text-[11px]">
+                        Initialization creates the <code class="mono text-cyan-300">openspec/</code> directory—your single source of truth for specs, active change proposals, and project-wide AI rules:
+                    </p>
+                    <div class="code-block rounded-xl p-3">
+                        <pre class="mono text-[11px] text-slate-300 overflow-x-auto"><code>openspec/
+├── config.yaml        <span class="text-slate-500"># Project context, schema &amp; artifact rules</span>
+├── specs/             <span class="text-slate-500"># Living system specifications (source of truth)</span>
+└── changes/           <span class="text-slate-500"># Active in-flight proposals &amp; task checklists</span>
+    └── archive/       <span class="text-slate-500"># Verified &amp; merged historical changes</span></code></pre>
+                    </div>
+                    <p class="text-slate-400 text-[11px]">Example <code class="mono text-sky-300">openspec/config.yaml</code>:</p>
+                    <div class="code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="schema: spec-driven&#10;context: |&#10;  Node.js 22 + TypeScript API using Fastify &amp; PostgreSQL.&#10;  All endpoints require Zod schema validation and unit tests.&#10;rules:&#10;  specs:&#10;    - Express every requirement using testable GIVEN/WHEN/THEN criteria.&#10;  tasks:&#10;    - Keep tasks atomic (under 3 files per step) with test commands.">Copy</button>
+                        <pre class="mono text-[11px] text-amber-200 overflow-x-auto pr-12"><code>schema: spec-driven
+context: |
+  Node.js 22 + TypeScript API using Fastify &amp; PostgreSQL.
+  All endpoints require Zod schema validation and unit tests.
+rules:
+  specs:
+    - Express every requirement using testable GIVEN/WHEN/THEN criteria.
+  tasks:
+    - Keep tasks atomic (under 3 files per step) with test commands.</code></pre>
+                    </div>
+                </div>
+
+                <!-- Step 4: Verify & Maintain -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Step 4 — Validate &amp; Keep Skills Updated</h3>
+                    <div class="code-block rounded-xl p-3 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200 transition" data-copy="openspec validate&#10;openspec config profile&#10;openspec update">Copy</button>
+                        <pre class="mono text-[11px] text-sky-200 overflow-x-auto pr-12"><code># Check specs &amp; changes for schema violations
+openspec validate
+
+# Enable expanded workflow gates (verify, ff, continue)
+openspec config profile
+
+# Refresh AI assistant skills after CLI upgrades
+openspec update</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 2: FULL WALKTHROUGH EXAMPLE ================= -->
+            <section id="tab-walkthrough" class="hidden space-y-3.5">
+                <div class="rounded-xl bg-purple-500/10 border border-purple-400/30 p-3.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-semibold text-purple-200">End-to-End Tutorial: Add API Rate Limiting</span>
+                        <span class="mono text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">3D SYNCED</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Click any step below to fly the 3D camera directly to that pipeline stage and inspect the exact prompts, spec artifacts, and verification output.
+                    </p>
+                </div>
+
+                <!-- Walkthrough Step 1: Explore -->
+                <div class="walkthrough-card rounded-xl border border-slate-700/70 bg-slate-900/60 p-3.5 space-y-2 cursor-pointer" data-step="explore">
+                    <div class="flex items-center justify-between">
+                        <span class="mono text-[11px] font-bold text-cyan-300">1. /openspec-explore</span>
+                        <span class="text-[10px] text-slate-400">Read-Only Analysis • Click to Focus 3D</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Think through the architecture with your agent before writing a single line of code. Explore maps dependencies and challenges assumptions.
+                    </p>
+                    <div class="code-block rounded-lg p-2.5 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200" data-copy="/openspec-explore Help me analyze how sliding-window rate limiting should work across our /api/v1 routes using Redis.">Copy</button>
+                        <pre class="mono text-[11px] text-cyan-200 whitespace-pre-wrap pr-12"><code>&gt; /openspec-explore Help me analyze how sliding-window rate limiting should work across our /api/v1 routes using Redis.</code></pre>
+                    </div>
+                    <div class="text-[10px] text-slate-400 bg-slate-950/60 rounded-lg p-2 border border-slate-800">
+                        <span class="text-cyan-400 font-semibold">Agent Output:</span> Maps <code class="mono">src/server.ts</code>, <code class="mono">src/middleware/auth.ts</code>, identifies unauthenticated vs API-key tiers, and recommends fail-open Redis fallback.
+                    </div>
+                </div>
+
+                <!-- Walkthrough Step 2: Propose -->
+                <div class="walkthrough-card rounded-xl border border-slate-700/70 bg-slate-900/60 p-3.5 space-y-2 cursor-pointer" data-step="propose">
+                    <div class="flex items-center justify-between">
+                        <span class="mono text-[11px] font-bold text-indigo-300">2. /openspec-propose</span>
+                        <span class="text-[10px] text-slate-400">Generate Spec Artifacts</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Converts your settled design into a structured, reviewable change bundle under <code class="mono text-indigo-300">openspec/changes/add-rate-limiting/</code>.
+                    </p>
+                    <div class="code-block rounded-lg p-2.5 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200" data-copy="/openspec-propose Create change 'add-rate-limiting' with 100 req/min per API key, 20 req/min for anonymous IPs, and Retry-After headers.">Copy</button>
+                        <pre class="mono text-[11px] text-indigo-200 whitespace-pre-wrap pr-12"><code>&gt; /openspec-propose Create change 'add-rate-limiting' with 100 req/min per API key, 20 req/min for anonymous IPs, and Retry-After headers.</code></pre>
+                    </div>
+                    <div class="code-block rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400 mb-1 mono">openspec/changes/add-rate-limiting/specs/rate-limit.md</div>
+                        <pre class="mono text-[10.5px] text-slate-200 overflow-x-auto"><code>## ADDED Requirements
+### Requirement: Per-Key Sliding Window
+- GIVEN an authenticated request with X-API-Key
+- WHEN requests exceed 100 within 60 seconds
+- THEN return HTTP 429 with `Retry-After` header
+
+### Requirement: Redis Fail-Open
+- GIVEN Redis is unreachable (&gt;150ms timeout)
+- THEN allow request &amp; emit `rate_limit.degraded` metric</code></pre>
+                    </div>
+                </div>
+
+                <!-- Walkthrough Step 3: Orchestration -->
+                <div class="walkthrough-card rounded-xl border border-slate-700/70 bg-slate-900/60 p-3.5 space-y-2 cursor-pointer" data-step="orchestration">
+                    <div class="flex items-center justify-between">
+                        <span class="mono text-[11px] font-bold text-purple-300">3. Review &amp; Multi-Agent Sync</span>
+                        <span class="text-[10px] text-slate-400">Cross-Agent Handoff</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Because the plan lives in plain Markdown &amp; YAML, you can draft the spec in <strong>Claude Code</strong>, refine edge cases in <strong>Cursor</strong>, and validate via CLI before execution:
+                    </p>
+                    <div class="code-block rounded-lg p-2.5 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200" data-copy="openspec show add-rate-limiting&#10;openspec validate add-rate-limiting">Copy</button>
+                        <pre class="mono text-[11px] text-purple-200 overflow-x-auto pr-12"><code># Inspect &amp; validate spec before coding
+openspec show add-rate-limiting
+openspec validate add-rate-limiting
+# ✓ Schema v1.1 valid (4 tasks, 2 ADDED requirements)</code></pre>
+                    </div>
+                </div>
+
+                <!-- Walkthrough Step 4: Apply Change -->
+                <div class="walkthrough-card rounded-xl border border-slate-700/70 bg-slate-900/60 p-3.5 space-y-2 cursor-pointer" data-step="apply">
+                    <div class="flex items-center justify-between">
+                        <span class="mono text-[11px] font-bold text-blue-300">4. /openspec-apply-change</span>
+                        <span class="text-[10px] text-slate-400">Atomic Task Execution</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Open a fresh chat session for a clean context window. The agent executes <code class="mono text-blue-300">tasks.md</code> sequentially and checks off each item—if interrupted, rerun to resume seamlessly.
+                    </p>
+                    <div class="code-block rounded-lg p-2.5 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200" data-copy="/openspec-apply-change add-rate-limiting">Copy</button>
+                        <pre class="mono text-[11px] text-blue-200 pr-12"><code>&gt; /openspec-apply-change add-rate-limiting</code></pre>
+                    </div>
+                    <div class="code-block rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400 mb-1 mono">openspec/changes/add-rate-limiting/tasks.md (Live Progress)</div>
+                        <pre class="mono text-[10.5px] text-emerald-300 overflow-x-auto"><code>- [x] 1. Add Redis sliding-window store in src/lib/rateLimit.ts
+- [x] 2. Register middleware &amp; headers in src/server.ts
+- [x] 3. Implement fail-open timeout guard (&lt;150ms)
+- [x] 4. Add integration tests for 429 &amp; anonymous tiers</code></pre>
+                    </div>
+                </div>
+
+                <!-- Walkthrough Step 5: Verification Gates -->
+                <div class="walkthrough-card rounded-xl border border-slate-700/70 bg-slate-900/60 p-3.5 space-y-2 cursor-pointer" data-step="verify">
+                    <div class="flex items-center justify-between">
+                        <span class="mono text-[11px] font-bold text-emerald-300">5. Verification Gates</span>
+                        <span class="text-[10px] text-slate-400">100% Spec Conformance</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Verify that every requirement in <code class="mono text-emerald-300">specs/</code> matches the implemented code and all automated test suites pass.
+                    </p>
+                    <div class="code-block rounded-lg p-2.5 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200" data-copy="/opsx:verify add-rate-limiting">Copy</button>
+                        <pre class="mono text-[11px] text-emerald-200 overflow-x-auto pr-12"><code>&gt; /opsx:verify add-rate-limiting
+
+✓ Tasks completed: 4/4 (100%)
+✓ Automated tests: 18 passed, 0 failed
+✓ Spec conformance: Retry-After &amp; fail-open verified</code></pre>
+                    </div>
+                </div>
+
+                <!-- Walkthrough Step 6: Archive -->
+                <div class="walkthrough-card rounded-xl border border-slate-700/70 bg-slate-900/60 p-3.5 space-y-2 cursor-pointer" data-step="archive">
+                    <div class="flex items-center justify-between">
+                        <span class="mono text-[11px] font-bold text-amber-300">6. /openspec-archive-change</span>
+                        <span class="text-[10px] text-slate-400">Merge Specs &amp; Archive</span>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Merges ADDED/MODIFIED/REMOVED deltas into <code class="mono text-amber-300">openspec/specs/</code> and moves the completed change folder into <code class="mono text-amber-300">changes/archive/</code>.
+                    </p>
+                    <div class="code-block rounded-lg p-2.5 relative">
+                        <button class="copy-btn absolute top-2 right-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 border border-slate-600/60 text-[10px] text-slate-200" data-copy="/openspec-archive-change add-rate-limiting">Copy</button>
+                        <pre class="mono text-[11px] text-amber-200 overflow-x-auto pr-12"><code>&gt; /openspec-archive-change add-rate-limiting
+# Or via terminal CLI:
+$ openspec archive add-rate-limiting
+
+✓ Merged deltas -&gt; openspec/specs/rate-limit.md
+✓ Archived -&gt; openspec/changes/archive/2026-12-08-add-rate-limiting/</code></pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 3: CLI & SLASH REFERENCE ================= -->
+            <section id="tab-reference" class="hidden space-y-4">
+                <!-- Terminal CLI Table -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300">Terminal CLI Commands</h3>
+                    <div class="rounded-xl border border-slate-700/70 overflow-hidden divide-y divide-slate-800 bg-slate-950/60">
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-cyan-300 shrink-0">openspec init</code>
+                            <span class="text-[11px] text-slate-300 text-right">Scaffold <code class="mono">openspec/</code> &amp; configure AI tool skills</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-cyan-300 shrink-0">openspec list</code>
+                            <span class="text-[11px] text-slate-300 text-right">List active changes, progress &amp; system specs</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-cyan-300 shrink-0">openspec show &lt;id&gt;</code>
+                            <span class="text-[11px] text-slate-300 text-right">Inspect proposal, deltas &amp; task checklist</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-cyan-300 shrink-0">openspec validate</code>
+                            <span class="text-[11px] text-slate-300 text-right">Verify structural schema &amp; requirement format</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-cyan-300 shrink-0">openspec archive &lt;id&gt;</code>
+                            <span class="text-[11px] text-slate-300 text-right">Merge spec deltas &amp; move folder to archive</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-cyan-300 shrink-0">openspec update</code>
+                            <span class="text-[11px] text-slate-300 text-right">Refresh agent instructions after CLI updates</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Chat Slash Commands -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-purple-300">AI Assistant Slash Commands</h3>
+                    <p class="text-[11px] text-slate-400">Supported in Claude Code, Cursor, Cline, GitHub Copilot, Continue, and Devin (short <code class="mono text-purple-300">/opsx:*</code> aliases also work):</p>
+                    <div class="rounded-xl border border-slate-700/70 overflow-hidden divide-y divide-slate-800 bg-slate-950/60">
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-purple-300 shrink-0">/openspec-explore<br><span class="text-[9px] text-slate-500">alias: /opsx:explore</span></code>
+                            <span class="text-[11px] text-slate-300 text-right">Investigate codebase &amp; map tradeoffs (no edits)</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-purple-300 shrink-0">/openspec-propose<br><span class="text-[9px] text-slate-500">alias: /opsx:propose</span></code>
+                            <span class="text-[11px] text-slate-300 text-right">Draft proposal.md, specs/, design.md &amp; tasks.md</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-purple-300 shrink-0">/openspec-apply-change<br><span class="text-[9px] text-slate-500">alias: /opsx:apply</span></code>
+                            <span class="text-[11px] text-slate-300 text-right">Execute tasks.md atomically &amp; track checkboxes</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-purple-300 shrink-0">/opsx:verify</code>
+                            <span class="text-[11px] text-slate-300 text-right">Run tests &amp; audit implementation vs specs</span>
+                        </div>
+                        <div class="p-2.5 flex items-start justify-between gap-3">
+                            <code class="mono text-[11px] text-purple-300 shrink-0">/openspec-archive-change<br><span class="text-[9px] text-slate-500">alias: /opsx:archive</span></code>
+                            <span class="text-[11px] text-slate-300 text-right">Sync delta specs into main specs &amp; archive</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Supported Agent IDs -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Common <code class="mono">--tools</code> Agent Flags</h3>
+                    <div class="flex flex-wrap gap-1.5">
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-orange-400/40 text-orange-200">claude</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-400/40 text-slate-200">cursor</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-sky-400/40 text-sky-200">cline</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-cyan-400/40 text-cyan-200">github-copilot</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-teal-400/40 text-teal-200">devin</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-purple-400/40 text-purple-200">continue</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-indigo-400/40 text-indigo-200">gemini</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-emerald-400/40 text-emerald-200">codex</span>
+                        <span class="mono text-[10px] px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-400/40 text-amber-200">all</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </aside>
+
+    <script>
+        // ==========================================
+        // 1. STAGE DATA & CAMERA PRESETS
+        // ==========================================
+        const STAGES = {
+            overview: {
+                badge: "SYSTEM OVERVIEW",
+                status: "ALL PIPELINES ACTIVE",
+                title: "End-to-End Spec-Driven Development",
+                desc: "OpenSpec bridges repository context with AI agent swarms. Changes flow from codebase exploration into structured proposals, parallel agent execution, quality verification gates, and synchronized archival.",
+                cmd: "openspec init --tools claude,cursor",
+                guideTab: "setup",
+                camPos: new THREE.Vector3(0, 14.5, 19.5),
+                target: new THREE.Vector3(0, 1.2, 0)
+            },
+            foundation: {
+                badge: "LAYER 0 // FOUNDATION",
+                status: "AST INDEXED",
+                title: "Foundation, Context & System Specs",
+                desc: "Deep codebase & repository context indexed via AST Mapping, Dependency Graphs, and Schema v1.1 (JSON | YAML | TOON) providing deterministic grounding for AI agents.",
+                cmd: "openspec init --scope project --tools claude,cursor",
+                guideTab: "setup",
+                camPos: new THREE.Vector3(-4, 7.5, 13.5),
+                target: new THREE.Vector3(0, -1.2, 1.5)
+            },
+            explore: {
+                badge: "STAGE 01 // DISCOVERY",
+                status: "RADAR SCANNING",
+                title: "/openspec-explore — Problem & Dependency Mapping",
+                desc: "Scans target modules, maps cross-file dependencies, and isolates blast radius prior to drafting specification changes.",
+                cmd: "/openspec-explore Analyze sliding-window rate limiting",
+                guideTab: "walkthrough",
+                camPos: new THREE.Vector3(-12.5, 7.5, 9.5),
+                target: new THREE.Vector3(-8.5, 1.0, 1.5)
+            },
+            propose: {
+                badge: "STAGE 02 // SPECIFICATION",
+                status: "SPEC VALIDATED v1.1",
+                title: "/openspec-propose — Deterministic Spec Core",
+                desc: "Generates structured PROPOSAL.MD, TASKS.MD, and DESIGN.MD artifacts validated against strict Specification Schemas and Quality Gates.",
+                cmd: "/openspec-propose Create change 'add-rate-limiting'",
+                guideTab: "walkthrough",
+                camPos: new THREE.Vector3(-4.5, 7.8, 10.5),
+                target: new THREE.Vector3(-3.2, 1.6, 2.0)
+            },
+            orchestration: {
+                badge: "UPPER TIER // SWARM",
+                status: "6 AGENTS SYNCED",
+                title: "AI Agent Orchestration Layer",
+                desc: "Coordinates specialized coding agents (Claude Code, Cursor, Cline, Devin, GitHub Copilot, Continue) around a shared specification state.",
+                cmd: "openspec validate add-rate-limiting",
+                guideTab: "walkthrough",
+                camPos: new THREE.Vector3(0, 11.5, 9.5),
+                target: new THREE.Vector3(0, 5.2, -1.5)
+            },
+            apply: {
+                badge: "STAGE 03 // EXECUTION",
+                status: "ATOMIC EDITS APPLIED",
+                title: "/openspec-apply-change — Agent Workspace",
+                desc: "Executes atomic, diff-verified file edits inside isolated agent workspaces directly mapped to approved task checklists.",
+                cmd: "/openspec-apply-change add-rate-limiting",
+                guideTab: "walkthrough",
+                camPos: new THREE.Vector3(4.5, 7.8, 10.5),
+                target: new THREE.Vector3(3.2, 1.6, 2.0)
+            },
+            verify: {
+                badge: "STAGE 04 // VALIDATION",
+                status: "100% CONFORMANCE",
+                title: "Verification Gates & Automated Test Runner",
+                desc: "Runs automated test suites and verifies spec conformance. Blocks promotion until 100% quality gate criteria are satisfied.",
+                cmd: "/opsx:verify add-rate-limiting",
+                guideTab: "walkthrough",
+                camPos: new THREE.Vector3(11.5, 7.5, 8.5),
+                target: new THREE.Vector3(8.2, 1.4, 0.5)
+            },
+            archive: {
+                badge: "STAGE 05 // PERSISTENCE",
+                status: "CHANGELOG SYNCED",
+                title: "/openspec-archive-change — Immutable Spec Vault",
+                desc: "Commits verified deltas into the permanent Spec Archive, updates system specifications, and generates synchronized changelogs.",
+                cmd: "/openspec-archive-change add-rate-limiting",
+                guideTab: "walkthrough",
+                camPos: new THREE.Vector3(15.5, 6.8, 9.5),
+                target: new THREE.Vector3(12.2, 1.2, 2.2)
+            }
+        };
+
+        // ==========================================
+        // 2. THREE.JS SCENE SETUP
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x070b12);
+        scene.fog = new THREE.FogExp2(0x070b12, 0.022);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+        camera.position.copy(STAGES.overview.camPos);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+        controls.minDistance = 5;
+        controls.maxDistance = 38;
+        controls.target.copy(STAGES.overview.target);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x1e293b, 1.4);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.6);
+        dirLight.position.set(12, 22, 14);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        const cyanPoint = new THREE.PointLight(0x38bdf8, 2.2, 25);
+        cyanPoint.position.set(-6, 5, 4);
+        scene.add(cyanPoint);
+
+        const purplePoint = new THREE.PointLight(0xa855f7, 2.4, 24);
+        purplePoint.position.set(0, 8, -2);
+        scene.add(purplePoint);
+
+        const emeraldPoint = new THREE.PointLight(0x10b981, 2.0, 20);
+        emeraldPoint.position.set(8, 4, 2);
+        scene.add(emeraldPoint);
+
+        // ==========================================
+        // 3. PROCEDURAL TEXTURES & MATERIALS
+        // ==========================================
+        function createGridTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#090e17';
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.lineWidth = 1;
+            const step = 32;
+            for (let i = 0; i <= 512; i += step) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+            }
+            // Bright intersections
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+            for (let x = 0; x <= 512; x += step * 4) {
+                for (let y = 0; y <= 512; y += step * 4) {
+                    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(16, 16);
+            return tex;
+        }
+
+        function createDocTexture(title, lines, accentColor = '#38bdf8') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 320;
+            const ctx = canvas.getContext('2d');
+            
+            // Card bg
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            ctx.fillRect(0, 0, 256, 320);
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 4;
+            ctx.strokeRect(4, 4, 248, 312);
+
+            // Header bar
+            ctx.fillStyle = accentColor;
+            ctx.globalAlpha = 0.25;
+            ctx.fillRect(8, 8, 240, 42);
+            ctx.globalAlpha = 1.0;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px monospace';
+            ctx.fillText(title, 20, 36);
+
+            // Lines
+            ctx.font = '15px monospace';
+            lines.forEach((line, idx) => {
+                ctx.fillStyle = line.startsWith('✓') ? '#34d399' : '#94a3b8';
+                ctx.fillText(line, 20, 82 + idx * 32);
+            });
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Floor Plane
+        const floorGeo = new THREE.PlaneGeometry(90, 90);
+        const floorMat = new THREE.MeshStandardMaterial({
+            map: createGridTexture(),
+            roughness: 0.7,
+            metalness: 0.3
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -2.2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Shared Materials
+        const platformMat = new THREE.MeshStandardMaterial({
+            color: 0x111827,
+            roughness: 0.35,
+            metalness: 0.75
+        });
+        const platformTopMat = new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            roughness: 0.25,
+            metalness: 0.65
+        });
+
+        // Helper to build beveled/layered glowing platforms
+        function createPlatform(w, h, d, x, y, z, glowColor = 0x38bdf8) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            // Base slab
+            const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), platformMat);
+            base.castShadow = true;
+            base.receiveShadow = true;
+            group.add(base);
+
+            // Top inset plate
+            const top = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, h * 0.25, d * 0.94), platformTopMat);
+            top.position.y = h * 0.52;
+            top.receiveShadow = true;
+            group.add(top);
+
+            // Glowing edge trim
+            const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w * 1.002, h * 0.3, d * 1.002));
+            const edgeMat = new THREE.LineBasicMaterial({ color: glowColor, transparent: true, opacity: 0.75 });
+            const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+            edges.position.y = h * 0.35;
+            group.add(edges);
+
+            scene.add(group);
+            return group;
+        }
+
+        // ==========================================
+        // 4. BUILD ARCHITECTURAL PLATFORMS & NODES
+        // ==========================================
+        const animatedObjects = [];
+        const labelAnchors = [];
+
+        function registerLabel(obj, text, subtext = '', type = 'node', stageKey = 'overview', offset = new THREE.Vector3(0, 1.2, 0)) {
+            const el = document.createElement('div');
+            el.className = 'node-label';
+            if (type === 'agent') {
+                el.innerHTML = `<div class="agent-tag font-semibold">${text}</div>`;
+            } else {
+                el.innerHTML = `
+                    <div class="node-badge">
+                        <div class="mono font-semibold text-sky-300">${text}</div>
+                        ${subtext ? `<div class="text-[9px] text-slate-400">${subtext}</div>` : ''}
+                    </div>
+                `;
+            }
+            el.addEventListener('click', () => selectStage(stageKey));
+            document.getElementById('labels-container').appendChild(el);
+            labelAnchors.push({ obj, el, offset });
+        }
+
+        // --- LAYER 0: FOUNDATION & CONTEXT ---
+        const foundationPlat = createPlatform(13.5, 0.5, 9.5, 0, -1.6, 1.5, 0x0ea5e9);
+        registerLabel(foundationPlat, 'FOUNDATION & CONTEXT', 'AST Mapping • Schema v1.1 (JSON/YAML/TOON)', 'node', 'foundation', new THREE.Vector3(-4.2, 0.6, 4.2));
+
+        // Foundation Data Cubes (AST, Schema v1.1, Dependency Graph)
+        const cubeColors = [0x38bdf8, 0x818cf8, 0x34d399];
+        const cubePositions = [
+            new THREE.Vector3(-2.5, -0.8, 3.8),
+            new THREE.Vector3(0, -0.8, 4.4),
+            new THREE.Vector3(2.5, -0.8, 3.8)
+        ];
+        cubePositions.forEach((pos, idx) => {
+            const cubeGroup = new THREE.Group();
+            cubeGroup.position.copy(pos);
+            const core = new THREE.Mesh(
+                new THREE.BoxGeometry(0.9, 0.9, 0.9),
+                new THREE.MeshStandardMaterial({
+                    color: cubeColors[idx],
+                    emissive: cubeColors[idx],
+                    emissiveIntensity: 0.4,
+                    transparent: true,
+                    opacity: 0.75
+                })
+            );
+            const wire = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(1.1, 1.1, 1.1)),
+                new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })
+            );
+            cubeGroup.add(core, wire);
+            scene.add(cubeGroup);
+            animatedObjects.push({ mesh: cubeGroup, type: 'floatRotate', speed: 0.8 + idx * 0.2, phase: idx });
+        });
+
+        // --- STAGE 1: /openspec-explore (Left) ---
+        const explorePlat = createPlatform(5.2, 0.45, 5.2, -8.8, 0.2, 1.5, 0x22d3ee);
+        registerLabel(explorePlat, '/openspec-explore', 'Problem & Dependency Mapping', 'node', 'explore', new THREE.Vector3(0, 0.5, 2.7));
+
+        // Holographic Radar Screen
+        const radarGroup = new THREE.Group();
+        radarGroup.position.set(-9.2, 1.8, 0.6);
+        radarGroup.rotation.y = 0.45;
+        const screenMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.6, 1.6),
+            new THREE.MeshBasicMaterial({ color: 0x083344, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+        );
+        const screenBorder = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.PlaneGeometry(2.65, 1.65)),
+            new THREE.LineBasicMaterial({ color: 0x22d3ee })
+        );
+        // Radar Rings + Sweep
+        const ringGeo = new THREE.RingGeometry(0.55, 0.6, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide });
+        const radarRing = new THREE.Mesh(ringGeo, ringMat);
+        radarRing.position.z = 0.02;
+
+        const sweepGeo = new THREE.PlaneGeometry(0.6, 0.04);
+        const sweepMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, side: THREE.DoubleSide });
+        const radarSweep = new THREE.Mesh(sweepGeo, sweepMat);
+        radarSweep.position.set(0.3, 0, 0.03);
+        const sweepPivot = new THREE.Group();
+        sweepPivot.add(radarSweep);
+
+        radarGroup.add(screenMesh, screenBorder, radarRing, sweepPivot);
+        scene.add(radarGroup);
+        animatedObjects.push({ mesh: sweepPivot, type: 'spinZ', speed: 2.2 });
+
+        // Problem Mapping Nodes on Explore Platform
+        const hubNode = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.35, 0.35, 0.2, 16),
+            new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0xa855f7, emissiveIntensity: 0.7 })
+        );
+        hubNode.position.set(-8.4, 0.6, 2.0);
+        scene.add(hubNode);
+
+        // --- STAGE 2: /openspec-propose (Center-Left) ---
+        const proposePlat = createPlatform(5.4, 0.55, 5.4, -3.2, 0.5, 2.0, 0x6366f1);
+        registerLabel(proposePlat, '/openspec-propose', 'Specification Schema & Design', 'node', 'propose', new THREE.Vector3(0, 0.6, 2.8));
+
+        // Glowing Pedestal & Floating Spec Documents
+        const pedestal = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 0.35, 2.2),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85 })
+        );
+        pedestal.position.set(-3.2, 0.95, 2.0);
+        scene.add(pedestal);
+
+        const doc1 = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.4, 1.75),
+            new THREE.MeshBasicMaterial({
+                map: createDocTexture('SPEC SCHEMA', ['✓ Dependencies', '✓ Requirements', '✓ Quality Gates', '✓ Type Contracts'], '#38bdf8'),
+                transparent: true,
+                side: THREE.DoubleSide
+            })
+        );
+        doc1.position.set(-3.2, 2.35, 2.0);
+        scene.add(doc1);
+        animatedObjects.push({ mesh: doc1, type: 'hover', speed: 1.5, baseY: 2.35, amp: 0.14 });
+
+        const doc2 = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.1, 1.4),
+            new THREE.MeshBasicMaterial({
+                map: createDocTexture('PROPOSAL.MD', ['• Context Diff', '• Scope Plan', '• Risk Matrix'], '#818cf8'),
+                transparent: true,
+                side: THREE.DoubleSide
+            })
+        );
+        doc2.position.set(-4.3, 2.6, 1.3);
+        doc2.rotation.y = 0.35;
+        scene.add(doc2);
+        animatedObjects.push({ mesh: doc2, type: 'hover', speed: 1.8, baseY: 2.6, amp: 0.12, phase: 1.2 });
+
+        const doc3 = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.1, 1.4),
+            new THREE.MeshBasicMaterial({
+                map: createDocTexture('DESIGN.MD', ['• Architecture', '• API Interfaces', '• State Flow'], '#a855f7'),
+                transparent: true,
+                side: THREE.DoubleSide
+            })
+        );
+        doc3.position.set(-2.1, 2.6, 1.3);
+        doc3.rotation.y = -0.35;
+        scene.add(doc3);
+        animatedObjects.push({ mesh: doc3, type: 'hover', speed: 1.6, baseY: 2.6, amp: 0.12, phase: 2.4 });
+
+        // --- STAGE 3: /openspec-apply-change (Center-Right) ---
+        const applyPlat = createPlatform(5.4, 0.55, 5.4, 3.2, 0.5, 2.0, 0x3b82f6);
+        registerLabel(applyPlat, '/openspec-apply-change', 'Task Execution & Atomic Edits', 'node', 'apply', new THREE.Vector3(0, 0.6, 2.8));
+
+        // Holographic Code Editor Panels
+        const codeEditor = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.3, 1.55),
+            new THREE.MeshBasicMaterial({
+                map: createDocTexture('TASK EXECUTION', ['+ applySpecDiff()', '+ atomicWrite()', '✓ AST Verified', '✓ No Conflicts'], '#60a5fa'),
+                transparent: true,
+                side: THREE.DoubleSide
+            })
+        );
+        codeEditor.position.set(2.8, 2.25, 1.6);
+        codeEditor.rotation.y = -0.25;
+        scene.add(codeEditor);
+        animatedObjects.push({ mesh: codeEditor, type: 'hover', speed: 1.4, baseY: 2.25, amp: 0.1 });
+
+        // Atomic File Edit Cubes
+        for (let i = 0; i < 3; i++) {
+            const editBlock = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.65, 0.65),
+                new THREE.MeshStandardMaterial({
+                    color: i === 1 ? 0xa855f7 : 0x38bdf8,
+                    emissive: i === 1 ? 0x7e22ce : 0x0284c7,
+                    emissiveIntensity: 0.6
+                })
+            );
+            editBlock.position.set(2.2 + i * 1.1, 1.15, 2.8);
+            scene.add(editBlock);
+            animatedObjects.push({ mesh: editBlock, type: 'pulseScale', speed: 2.5, phase: i * 0.9 });
+        }
+
+        // --- STAGE 4: VERIFICATION GATES (Right) ---
+        const verifyPlat = createPlatform(4.6, 0.45, 4.6, 8.2, 0.3, 0.6, 0x10b981);
+        registerLabel(verifyPlat, 'VERIFICATION GATES', '100% Quality Gate • Test Runner', 'node', 'verify', new THREE.Vector3(0, 0.5, 2.4));
+
+        // Central Emerald Check Core
+        const checkPad = new THREE.Mesh(
+            new THREE.BoxGeometry(1.5, 0.25, 1.5),
+            new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9 })
+        );
+        checkPad.position.set(8.2, 0.68, 0.6);
+        scene.add(checkPad);
+
+        const checkCrystal = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55, 0),
+            new THREE.MeshStandardMaterial({ color: 0x6ee7b7, emissive: 0x10b981, emissiveIntensity: 0.8, wireframe: false })
+        );
+        checkCrystal.position.set(8.2, 1.55, 0.6);
+        scene.add(checkCrystal);
+        animatedObjects.push({ mesh: checkCrystal, type: 'floatRotate', speed: 1.8, phase: 0.5 });
+
+        // --- STAGE 5: /openspec-archive-change (Far Right) ---
+        const archivePlat = createPlatform(3.8, 0.45, 3.8, 12.6, 0.1, 2.4, 0xf59e0b);
+        registerLabel(archivePlat, '/openspec-archive-change', 'Spec Archive & Changelog', 'node', 'archive', new THREE.Vector3(0, 0.5, 2.1));
+
+        // Vault Cube
+        const vaultGroup = new THREE.Group();
+        vaultGroup.position.set(12.6, 1.15, 2.4);
+        const vaultBox = new THREE.Mesh(
+            new THREE.BoxGeometry(1.3, 1.3, 1.3),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 })
+        );
+        const vaultRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.42, 0.08, 12, 24),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8 })
+        );
+        vaultRing.position.z = 0.67;
+        vaultGroup.add(vaultBox, vaultRing);
+        scene.add(vaultGroup);
+        animatedObjects.push({ mesh: vaultRing, type: 'spinZ', speed: 1.5 });
+
+        // --- UPPER TIER: AI AGENT ORCHESTRATION LAYER ---
+        const upperPlat = createPlatform(8.8, 0.45, 6.4, 0, 4.6, -1.8, 0xa855f7);
+        registerLabel(upperPlat, 'AI AGENT ORCHESTRATION LAYER', 'Multi-Agent Swarm Coordination', 'node', 'orchestration', new THREE.Vector3(-3.2, 0.6, -3.2));
+
+        // Central Swarm Core (Cline / Coordinator)
+        const swarmCore = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(0.75, 1),
+            new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x6366f1,
+                emissiveIntensity: 0.85,
+                wireframe: false
+            })
+        );
+        swarmCore.position.set(0, 5.85, -1.8);
+        scene.add(swarmCore);
+        animatedObjects.push({ mesh: swarmCore, type: 'floatRotate', speed: 1.2, phase: 0 });
+        registerLabel(swarmCore, 'Cline (Core Sync)', '', 'agent', 'orchestration', new THREE.Vector3(0, 0.95, 0));
+
+        // Surrounding AI Agent Nodes
+        const agents = [
+            { name: 'Claude Code', pos: new THREE.Vector3(-2.4, 5.7, -3.3), color: 0xf97316 },
+            { name: 'Cursor', pos: new THREE.Vector3(2.4, 5.7, -3.3), color: 0xe2e8f0 },
+            { name: 'Continue', pos: new THREE.Vector3(3.1, 5.7, -1.5), color: 0xa855f7 },
+            { name: 'GitHub Copilot', pos: new THREE.Vector3(1.8, 5.7, -0.2), color: 0x38bdf8 },
+            { name: 'Devin', pos: new THREE.Vector3(-1.8, 5.7, -0.2), color: 0x2dd4bf },
+            { name: 'Agent Swarm', pos: new THREE.Vector3(-3.1, 5.7, -1.5), color: 0x818cf8 }
+        ];
+
+        agents.forEach((ag, i) => {
+            const agGroup = new THREE.Group();
+            agGroup.position.copy(ag.pos);
+
+            const poly = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.45, 0),
+                new THREE.MeshStandardMaterial({
+                    color: ag.color,
+                    emissive: ag.color,
+                    emissiveIntensity: 0.55
+                })
+            );
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.55, 0.62, 24),
+                new THREE.MeshBasicMaterial({ color: ag.color, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+            );
+            ring.rotation.x = Math.PI / 2;
+            agGroup.add(poly, ring);
+            scene.add(agGroup);
+
+            animatedObjects.push({ mesh: agGroup, type: 'floatRotate', speed: 1.1 + i * 0.1, phase: i });
+            registerLabel(agGroup, ag.name, '', 'agent', 'orchestration', new THREE.Vector3(0, 0.75, 0));
+
+            // Connect each agent to central Swarm Core
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([ag.pos, swarmCore.position]);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.45 });
+            scene.add(new THREE.Line(lineGeo, lineMat));
+        });
+
+        // ==========================================
+        // 5. ANIMATED DATA CONDUITS & PARTICLE STREAMS
+        // ==========================================
+        const dataStreams = [];
+
+        function createDataConduit(points, color = 0x38bdf8, particleCount = 14, speed = 0.35) {
+            const curve = new THREE.CatmullRomCurve3(points);
+            
+            // Glowing Tube Conduit
+            const tubeGeo = new THREE.TubeGeometry(curve, 48, 0.055, 8, false);
+            const tubeMat = new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.32
+            });
+            const tube = new THREE.Mesh(tubeGeo, tubeMat);
+            scene.add(tube);
+
+            // Flowing Data Packets
+            const particles = [];
+            const pGeo = new THREE.SphereGeometry(0.11, 8, 8);
+            const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+            for (let i = 0; i < particleCount; i++) {
+                const mesh = new THREE.Mesh(pGeo, pMat);
+                // Outer glow halo
+                const halo = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.2, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.55 })
+                );
+                mesh.add(halo);
+                scene.add(mesh);
+                particles.push({ mesh, t: i / particleCount });
+            }
+
+            dataStreams.push({ curve, particles, speed });
+        }
+
+        // Main Horizontal Pipeline Streams
+        // 1. Explore -> Propose
+        createDataConduit([
+            new THREE.Vector3(-6.2, 0.4, 1.5),
+            new THREE.Vector3(-5.2, 0.65, 1.8),
+            new THREE.Vector3(-4.5, 0.75, 2.0)
+        ], 0x22d3ee, 10, 0.4);
+
+        // 2. Propose -> Apply Change (Curved Ribbon Bridge)
+        createDataConduit([
+            new THREE.Vector3(-0.6, 0.75, 2.2),
+            new THREE.Vector3(0.0, 0.35, 3.1),
+            new THREE.Vector3(0.6, 0.75, 2.2)
+        ], 0x38bdf8, 12, 0.45);
+
+        // 3. Apply Change -> Verification Gates
+        createDataConduit([
+            new THREE.Vector3(5.8, 0.75, 1.8),
+            new THREE.Vector3(6.6, 0.6, 1.1),
+            new THREE.Vector3(7.2, 0.55, 0.6)
+        ], 0x10b981, 10, 0.42);
+
+        // 4. Verification Gates -> Archive
+        createDataConduit([
+            new THREE.Vector3(10.3, 0.5, 0.8),
+            new THREE.Vector3(11.1, 0.4, 1.6),
+            new THREE.Vector3(11.6, 0.35, 2.2)
+        ], 0xf59e0b, 8, 0.38);
+
+        // Vertical / Diagonal Orchestration Links (Upper Tier <-> Pipeline)
+        // Propose <-> Orchestration
+        createDataConduit([
+            new THREE.Vector3(-3.2, 1.1, 1.2),
+            new THREE.Vector3(-3.2, 3.2, -0.2),
+            new THREE.Vector3(-2.2, 4.8, -1.2)
+        ], 0xa855f7, 14, 0.32);
+
+        // Orchestration <-> Apply Change
+        createDataConduit([
+            new THREE.Vector3(2.2, 4.8, -1.2),
+            new THREE.Vector3(3.2, 3.2, -0.2),
+            new THREE.Vector3(3.2, 1.1, 1.2)
+        ], 0x818cf8, 14, 0.32);
+
+        // Orchestration <-> Verification
+        createDataConduit([
+            new THREE.Vector3(4.2, 4.8, -1.6),
+            new THREE.Vector3(6.8, 3.0, -0.6),
+            new THREE.Vector3(8.2, 0.9, 0.3)
+        ], 0x34d399, 12, 0.3);
+
+        // Foundation <-> Propose & Apply
+        createDataConduit([
+            new THREE.Vector3(-2.5, -1.1, 3.5),
+            new THREE.Vector3(-3.0, -0.1, 2.8),
+            new THREE.Vector3(-3.2, 0.5, 2.4)
+        ], 0x0ea5e9, 8, 0.35);
+
+        createDataConduit([
+            new THREE.Vector3(2.5, -1.1, 3.5),
+            new THREE.Vector3(3.0, -0.1, 2.8),
+            new THREE.Vector3(3.2, 0.5, 2.4)
+        ], 0x0ea5e9, 8, 0.35);
+
+        // Ambient Background Star/Data Dust
+        const dustCount = 260;
+        const dustGeo = new THREE.BufferGeometry();
+        const dustPositions = new Float32Array(dustCount * 3);
+        for (let i = 0; i < dustCount * 3; i += 3) {
+            dustPositions[i] = (Math.random() - 0.5) * 45;
+            dustPositions[i + 1] = Math.random() * 18 - 1.5;
+            dustPositions[i + 2] = (Math.random() - 0.5) * 45;
+        }
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+        const dustMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.09, transparent: true, opacity: 0.45 });
+        const dustSystem = new THREE.Points(dustGeo, dustMat);
+        scene.add(dustSystem);
+
+        // ==========================================
+        // 6. UI INTERACTIVITY & CAMERA TRANSITIONS
+        // ==========================================
+        let isPlaying = true;
+        let isAutoTour = false;
+        let currentStageKey = 'overview';
+        let targetCamPos = STAGES.overview.camPos.clone();
+        let targetLookAt = STAGES.overview.target.clone();
+        let isTransitioning = false;
+        let tourTimer = 0;
+        const stageKeys = Object.keys(STAGES);
+
+        function selectStage(key) {
+            if (!STAGES[key]) return;
+            currentStageKey = key;
+            const data = STAGES[key];
+
+            // Update active button state
+            document.querySelectorAll('.stage-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.stage === key);
+            });
+
+            // Update Inspector Panel
+            document.getElementById('inspector-badge').textContent = data.badge;
+            document.getElementById('inspector-status').textContent = data.status;
+            document.getElementById('inspector-title').textContent = data.title;
+            document.getElementById('inspector-desc').textContent = data.desc;
+            document.getElementById('inspector-cmd').textContent = data.cmd;
+
+            // Highlight matching step inside walkthrough tutorial if present
+            document.querySelectorAll('.walkthrough-card').forEach(card => {
+                card.classList.toggle('active-step', card.dataset.step === key);
+            });
+
+            // Smooth camera flight
+            targetCamPos.copy(data.camPos);
+            targetLookAt.copy(data.target);
+            isTransitioning = true;
+        }
+
+        document.querySelectorAll('.stage-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                isAutoTour = false;
+                document.getElementById('tour-text').textContent = 'Auto Tour';
+                selectStage(btn.dataset.stage);
+            });
+        });
+
+        // Stop auto-camera lerp if user manually drags OrbitControls
+        controls.addEventListener('start', () => {
+            isTransitioning = false;
+            if (isAutoTour) {
+                isAutoTour = false;
+                document.getElementById('tour-text').textContent = 'Auto Tour';
+            }
+        });
+
+        // Play / Pause Button
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            document.getElementById('play-icon').textContent = isPlaying ? '⏸' : '▶';
+            document.getElementById('play-text').textContent = isPlaying ? 'Live Flow' : 'Paused';
+        });
+
+        // Auto Tour Button
+        document.getElementById('btn-auto-tour').addEventListener('click', () => {
+            isAutoTour = !isAutoTour;
+            document.getElementById('tour-text').textContent = isAutoTour ? 'Stop Tour' : 'Auto Tour';
+            if (isAutoTour) {
+                tourTimer = 0;
+                const nextIdx = (stageKeys.indexOf(currentStageKey) + 1) % stageKeys.length;
+                selectStage(stageKeys[nextIdx]);
+            }
+        });
+
+        // Reset View Button
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            isAutoTour = false;
+            document.getElementById('tour-text').textContent = 'Auto Tour';
+            selectStage('overview');
+        });
+
+        // ==========================================
+        // 6B. TUTORIAL DRAWER, TABS & CLIPBOARD LOGIC
+        // ==========================================
+        const tutorialDrawer = document.getElementById('tutorial-drawer');
+        const copyToast = document.getElementById('copy-toast');
+        const copyToastText = document.getElementById('copy-toast-text');
+        let toastTimeout = null;
+
+        /**
+         * Safely copies text to the user's clipboard using execCommand fallback
+         * for broad compatibility inside sandboxed iframes.
+         */
+        function copyToClipboard(text, label = 'Copied to clipboard') {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+
+                copyToastText.textContent = label;
+                copyToast.classList.add('show');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => copyToast.classList.remove('show'), 2200);
+            } catch (err) {
+                console.error('Clipboard copy failed:', err);
+            }
+        }
+
+        function switchDrawerTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tabName);
+            });
+            ['setup', 'walkthrough', 'reference'].forEach(name => {
+                const pane = document.getElementById(`tab-${name}`);
+                if (pane) pane.classList.toggle('hidden', name !== tabName);
+            });
+            document.getElementById('drawer-body').scrollTop = 0;
+        }
+
+        function openTutorialDrawer(tabName = 'setup', focusStepKey = null) {
+            tutorialDrawer.classList.add('open');
+            switchDrawerTab(tabName);
+            if (focusStepKey) {
+                const targetCard = document.querySelector(`.walkthrough-card[data-step="${focusStepKey}"]`);
+                if (targetCard) {
+                    document.querySelectorAll('.walkthrough-card').forEach(c => c.classList.remove('active-step'));
+                    targetCard.classList.add('active-step');
+                    setTimeout(() => targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+                }
+            }
+        }
+
+        function closeTutorialDrawer() {
+            tutorialDrawer.classList.remove('open');
+        }
+
+        // Helper called from inline setup links to focus a 3D architectural layer
+        window.focusStageFromDrawer = function (stageKey) {
+            isAutoTour = false;
+            document.getElementById('tour-text').textContent = 'Auto Tour';
+            selectStage(stageKey);
+        };
+
+        // Header & Inspector Drawer Triggers
+        document.getElementById('btn-open-tutorials').addEventListener('click', () => {
+            if (tutorialDrawer.classList.contains('open')) {
+                closeTutorialDrawer();
+            } else {
+                openTutorialDrawer('setup');
+            }
+        });
+
+        document.getElementById('btn-close-drawer').addEventListener('click', closeTutorialDrawer);
+
+        document.getElementById('btn-inspector-copy').addEventListener('click', () => {
+            const cmd = STAGES[currentStageKey]?.cmd || '';
+            copyToClipboard(cmd, 'Command copied');
+        });
+
+        document.getElementById('btn-inspector-guide').addEventListener('click', () => {
+            const stage = STAGES[currentStageKey];
+            const tab = stage?.guideTab || 'setup';
+            openTutorialDrawer(tab, tab === 'walkthrough' ? currentStageKey : null);
+        });
+
+        // Drawer Tab Switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchDrawerTab(btn.dataset.tab));
+        });
+
+        // OS / Package Manager Installer Switcher
+        document.querySelectorAll('.os-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const os = btn.dataset.os;
+                document.querySelectorAll('.os-btn').forEach(b => b.classList.toggle('active', b.dataset.os === os));
+                document.querySelectorAll('.os-pane').forEach(pane => {
+                    pane.classList.toggle('hidden', pane.id !== `install-${os}`);
+                });
+            });
+        });
+
+        // Copy Buttons inside Code Blocks
+        document.querySelectorAll('.copy-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const text = btn.getAttribute('data-copy');
+                copyToClipboard(text, 'Snippet copied to clipboard');
+                const original = btn.textContent;
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = original; }, 1400);
+            });
+        });
+
+        // Clicking a Walkthrough Step flies the 3D camera to that stage
+        document.querySelectorAll('.walkthrough-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const stepKey = card.dataset.step;
+                isAutoTour = false;
+                document.getElementById('tour-text').textContent = 'Auto Tour';
+                selectStage(stepKey);
+            });
+        });
+
+        // Close drawer with Escape key
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && tutorialDrawer.classList.contains('open')) {
+                closeTutorialDrawer();
+            }
+        });
+
+        // Handle Window Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==========================================
+        // 7. MAIN ANIMATION LOOP
+        // ==========================================
+        const clock = new THREE.Clock();
+        const tempVec = new THREE.Vector3();
+
+        function updateLabels() {
+            const widthHalf = window.innerWidth / 2;
+            const heightHalf = window.innerHeight / 2;
+
+            labelAnchors.forEach(({ obj, el, offset }) => {
+                obj.getWorldPosition(tempVec);
+                tempVec.add(offset);
+                tempVec.project(camera);
+
+                // Hide if behind camera
+                if (tempVec.z > 1) {
+                    el.style.opacity = '0';
+                    return;
+                }
+
+                const x = (tempVec.x * widthHalf) + widthHalf;
+                const y = -(tempVec.y * heightHalf) + heightHalf;
+
+                el.style.opacity = '1';
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            if (isPlaying) {
+                // Animate floating & spinning objects
+                animatedObjects.forEach(item => {
+                    if (item.type === 'floatRotate') {
+                        item.mesh.rotation.y += delta * item.speed;
+                        item.mesh.position.y += Math.sin(elapsed * 2 + item.phase) * 0.0025;
+                    } else if (item.type === 'spinZ') {
+                        item.mesh.rotation.z -= delta * item.speed;
+                    } else if (item.type === 'hover') {
+                        item.mesh.position.y = item.baseY + Math.sin(elapsed * item.speed + (item.phase || 0)) * item.amp;
+                    } else if (item.type === 'pulseScale') {
+                        const s = 1 + Math.sin(elapsed * item.speed + item.phase) * 0.1;
+                        item.mesh.scale.set(s, s, s);
+                    }
+                });
+
+                // Animate Data Stream Particles
+                dataStreams.forEach(stream => {
+                    stream.particles.forEach(p => {
+                        p.t = (p.t + delta * stream.speed) % 1;
+                        stream.curve.getPointAt(p.t, p.mesh.position);
+                    });
+                });
+
+                // Subtle dust drift
+                dustSystem.rotation.y = elapsed * 0.025;
+            }
+
+            // Auto Tour timer
+            if (isAutoTour) {
+                tourTimer += delta;
+                if (tourTimer >= 4.5) {
+                    tourTimer = 0;
+                    const nextIdx = (stageKeys.indexOf(currentStageKey) + 1) % stageKeys.length;
+                    selectStage(stageKeys[nextIdx]);
+                }
+            }
+
+            // Smooth Camera Transition
+            if (isTransitioning) {
+                camera.position.lerp(targetCamPos, 0.05);
+                controls.target.lerp(targetLookAt, 0.05);
+                if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                    isTransitioning = false;
+                }
+            }
+
+            controls.update();
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+</html>

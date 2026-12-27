@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniScan - QR & Barcode Scanner</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- HTML5-QRCode Library -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- QRCode.js for generating codes to test with -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                    <i data-lucide="scan-line" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-none">OmniScan</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">html5-qrcode Studio</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="theme-toggle" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" aria-label="Toggle Theme">
+                    <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
+                    <i data-lucide="sun" class="w-5 h-5 block dark:hidden"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Navigation Tabs -->
+        <div class="flex p-1.5 bg-slate-200/70 dark:bg-slate-900 rounded-2xl mb-8 max-w-md mx-auto border border-slate-200 dark:border-slate-800">
+            <button onclick="switchTab('camera')" id="tab-camera" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <span>Camera</span>
+            </button>
+            <button onclick="switchTab('file')" id="tab-file" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+                <i data-lucide="image" class="w-4 h-4"></i>
+                <span>Image File</span>
+            </button>
+            <button onclick="switchTab('generate')" id="tab-generate" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+                <i data-lucide="qr-code" class="w-4 h-4"></i>
+                <span>Generate</span>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left Column: Scanner / Generator Interface -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+                
+                <!-- VIEW 1: CAMERA SCANNER -->
+                <div id="view-camera" class="p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-lg font-bold">Live Camera Scanner</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Point your camera at a QR code or barcode</p>
+                        </div>
+                        
+                        <!-- Camera Selection Dropdown -->
+                        <div class="relative">
+                            <select id="camera-select" class="w-full sm:w-48 appearance-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 py-2.5 pl-3.5 pr-9 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50" disabled>
+                                <option value="">Loading cameras...</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3 top-3 pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <!-- Scanner Viewport -->
+                    <div class="relative w-full aspect-square sm:aspect-video bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center border-2 border-dashed border-slate-300 dark:border-slate-700">
+                        <!-- html5-qrcode mounts here -->
+                        <div id="reader" class="w-full h-full object-cover"></div>
+                        
+                        <!-- Placeholder / Inactive State -->
+                        <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-100 dark:bg-slate-950/90 z-10">
+                            <div class="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4">
+                                <i data-lucide="video-off" id="placeholder-icon" class="w-8 h-8"></i>
+                            </div>
+                            <h3 id="placeholder-title" class="font-semibold text-slate-900 dark:text-white mb-1">Camera is Ready</h3>
+                            <p id="placeholder-desc" class="text-sm text-slate-500 dark:text-slate-400 max-w-xs mb-6">Click the start button below to grant permissions and begin scanning.</p>
+                            <button onclick="startScanning()" id="btn-start-scan" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 px-6 rounded-xl shadow-lg shadow-brand-500/25 transition-all active:scale-95">
+                                <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                                <span>Start Camera</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Active Camera Controls -->
+                    <div id="active-controls" class="hidden mt-6 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleTorch()" id="btn-torch" class="hidden inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium py-2.5 px-4 rounded-xl text-sm transition-colors">
+                                <i data-lucide="flashlight" class="w-4 h-4"></i>
+                                <span>Flashlight</span>
+                            </button>
+                            <div class="flex items-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 rounded-xl text-xs font-semibold">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Scanning Active
+                            </div>
+                        </div>
+
+                        <button onclick="stopScanning()" class="inline-flex items-center gap-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 font-semibold py-2.5 px-5 rounded-xl text-sm transition-colors">
+                            <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                            <span>Stop Camera</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- VIEW 2: FILE UPLOAD SCANNER -->
+                <div id="view-file" class="hidden p-6">
+                    <div class="mb-6">
+                        <h2 class="text-lg font-bold">Scan from Image</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Upload a PNG, JPG, or WEBP containing a QR code or barcode</p>
+                    </div>
+
+                    <!-- Hidden element required by Html5Qrcode for file scanning -->
+                    <div id="file-reader-hidden" class="hidden"></div>
+
+                    <!-- Dropzone -->
+                    <label for="qr-input-file" id="dropzone" class="flex flex-col items-center justify-center w-full h-72 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl cursor-pointer bg-slate-50 hover:bg-slate-100 dark:bg-slate-950/50 dark:hover:bg-slate-800/50 transition-colors p-6 text-center group">
+                        <div id="upload-prompt" class="flex flex-col items-center">
+                            <div class="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-900 dark:text-white mb-1">Click to upload or drag and drop</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Supports QR, UPC, EAN, Code 128, and more</p>
+                        </div>
+                        <img id="file-preview" class="hidden max-h-56 rounded-xl object-contain shadow-sm" alt="Uploaded QR Preview" />
+                        <input id="qr-input-file" type="file" accept="image/*" class="hidden" onchange="handleFileUpload(event)" />
+                    </label>
+                </div>
+
+                <!-- VIEW 3: QR CODE GENERATOR (FOR EASY TESTING) -->
+                <div id="view-generate" class="hidden p-6">
+                    <div class="mb-6">
+                        <h2 class="text-lg font-bold">Test QR Generator</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Create a QR code to test with your phone or download to scan</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label for="qr-text-input" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Content (URL or Text)</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="qr-text-input" value="https://github.com/mebjas/html5-qrcode" placeholder="Enter URL or text..." class="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <button onclick="generateTestQR()" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors">
+                                    Create
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-center justify-center p-8 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <div id="qrcode-canvas" class="p-4 bg-white rounded-2xl shadow-sm"></div>
+                            <button onclick="downloadGeneratedQR()" class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                <span>Download PNG</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Latest Result & Scan History -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Latest Scan Result Card -->
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            Latest Result
+                        </span>
+                        <span id="latest-format" class="hidden text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            QR_CODE
+                        </span>
+                    </div>
+
+                    <div id="latest-empty" class="py-8 text-center">
+                        <p class="text-sm text-slate-400 dark:text-slate-500">No code scanned yet. Scan a code to see decoded details here.</p>
+                    </div>
+
+                    <div id="latest-content" class="hidden space-y-4">
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 break-all font-mono text-sm text-slate-800 dark:text-slate-200 max-h-36 overflow-y-auto" id="latest-text">
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="copyLatestResult()" class="flex-1 inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors">
+                                <i data-lucide="copy" class="w-4 h-4"></i>
+                                <span>Copy Text</span>
+                            </button>
+                            <a id="latest-link-btn" href="#" target="_blank" rel="noopener noreferrer" class="hidden flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors">
+                                <i data-lucide="external-link" class="w-4 h-4"></i>
+                                <span>Open Link</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scan History Card -->
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-base flex items-center gap-2">
+                            <i data-lucide="history" class="w-4 h-4 text-slate-400"></i>
+                            Scan History
+                        </h3>
+                        <button onclick="clearHistory()" id="btn-clear-history" class="hidden text-xs font-medium text-rose-500 hover:text-rose-600 transition-colors">
+                            Clear All
+                        </button>
+                    </div>
+
+                    <div id="history-list" class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                        <!-- History items injected via JS -->
+                        <p class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">Your scanned items will appear here.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden textarea for safe clipboard copying inside iframes -->
+    <textarea id="clipboard-helper" class="fixed -top-96 left-0 opacity-0 pointer-events-none"></textarea>
+
+    <script>
+        // ==========================================
+        // STATE & INITIALIZATION
+        // ==========================================
+        let html5QrCode = null;
+        let isScanning = false;
+        let currentCameraId = null;
+        let torchEnabled = false;
+        let scanHistory = JSON.parse(localStorage.getItem('omniscan_history') || '[]');
+        let lastScannedText = '';
+        let lastScanTime = 0;
+
+        // Initialize Icons & Theme on Load
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initTheme();
+            renderHistory();
+            fetchCameras();
+            generateTestQR();
+            setupDragAndDrop();
+        });
+
+        // ==========================================
+        // THEME MANAGEMENT
+        // ==========================================
+        function initTheme() {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+
+            document.getElementById('theme-toggle').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                localStorage.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+            });
+        }
+
+        // ==========================================
+        // TAB NAVIGATION
+        // ==========================================
+        async function switchTab(tabName) {
+            // Stop camera if leaving camera tab
+            if (tabName !== 'camera' && isScanning) {
+                await stopScanning();
+            }
+
+            const tabs = ['camera', 'file', 'generate'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                
+                if (t === tabName) {
+                    btn.className = "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm";
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200";
+                    view.classList.add('hidden');
+                }
+            });
+        }
+
+        // ==========================================
+        // CAMERA DISCOVERY & HTML5-QRCODE LOGIC
+        // ==========================================
+        async function fetchCameras() {
+            const select = document.getElementById('camera-select');
+            try {
+                const devices = await Html5Qrcode.getCameras();
+                select.innerHTML = '';
+                
+                if (devices && devices.length > 0) {
+                    devices.forEach((device, index) => {
+                        const option = document.createElement('option');
+                        option.value = device.id;
+                        option.text = device.label || `Camera ${index + 1}`;
+                        select.appendChild(option);
+                    });
+
+                    // Prefer back/environment camera if available
+                    const backCam = devices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('environment'));
+                    currentCameraId = backCam ? backCam.id : devices[0].id;
+                    select.value = currentCameraId;
+                    select.disabled = false;
+
+                    // Handle camera switching
+                    select.addEventListener('change', async (e) => {
+                        currentCameraId = e.target.value;
+                        if (isScanning) {
+                            await stopScanning();
+                            await startScanning();
+                        }
+                    });
+                } else {
+                    select.innerHTML = '<option value="">No cameras found</option>';
+                }
+            } catch (err) {
+                console.warn("Camera enumeration requires permission first or failed:", err);
+                select.innerHTML = '<option value="environment">Default Back Camera</option><option value="user">Default Front Camera</option>';
+                select.disabled = false;
+                currentCameraId = { facingMode: "environment" };
+                
+                select.addEventListener('change', async (e) => {
+                    currentCameraId = { facingMode: e.target.value };
+                    if (isScanning) {
+                        await stopScanning();
+                        await startScanning();
+                    }
+                });
+            }
+        }
+
+        async function startScanning() {
+            if (isScanning) return;
+
+            const placeholder = document.getElementById('camera-placeholder');
+            const activeControls = document.getElementById('active-controls');
+
+            try {
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("reader");
+                }
+
+                // Calculate responsive qrbox size
+                const qrboxFunction = function(viewfinderWidth, viewfinderHeight) {
+                    let minEdgePercentage = 0.7; // 70%
+                    let minEdgeSize = Math.min(viewfinderWidth, viewfinderHeight);
+                    let qrboxSize = Math.floor(minEdgeSize * minEdgePercentage);
+                    return {
+                        width: Math.max(qrboxSize, 150),
+                        height: Math.max(qrboxSize, 150)
+                    };
+                };
+
+                const config = {
+                    fps: 10,
+                    qrbox: qrboxFunction,
+                    aspectRatio: 1.0
+                };
+
+                const cameraConfig = currentCameraId || { facingMode: "environment" };
+
+                await html5QrCode.start(
+                    cameraConfig,
+                    config,
+                    onScanSuccess,
+                    onScanFailure
+                );
+
+                isScanning = true;
+                placeholder.classList.add('hidden');
+                activeControls.classList.remove('hidden');
+
+                // Refresh camera list now that permission is granted (populates labels)
+                if (document.getElementById('camera-select').options[0]?.value === 'environment') {
+                    fetchCameras();
+                }
+
+                // Check torch capability
+                checkTorchSupport();
+
+            } catch (err) {
+                console.error("Error starting scanner:", err);
+                showToast("Could not access camera. Please check permissions.", "error");
+                document.getElementById('placeholder-title').textContent = "Camera Access Denied";
+                document.getElementById('placeholder-desc').textContent = "Ensure camera permissions are allowed in your browser or try scanning an image file instead.";
+            }
+        }
+
+        async function stopScanning() {
+            if (!html5QrCode || !isScanning) return;
+
+            try {
+                await html5QrCode.stop();
+                isScanning = false;
+                torchEnabled = false;
+                document.getElementById('camera-placeholder').classList.remove('hidden');
+                document.getElementById('active-controls').classList.add('hidden');
+                document.getElementById('btn-torch').classList.add('hidden');
+            } catch (err) {
+                console.error("Failed to stop scanner:", err);
+            }
+        }
+
+        function checkTorchSupport() {
+            try {
+                const capabilities = html5QrCode.getRunningTrackCameraCapabilities();
+                const torchBtn = document.getElementById('btn-torch');
+                if (capabilities && capabilities.torchFeature && capabilities.torchFeature().isSupported()) {
+                    torchBtn.classList.remove('hidden');
+                } else {
+                    torchBtn.classList.add('hidden');
+                }
+            } catch (e) {
+                // Torch not supported on this device/browser
+            }
+        }
+
+        async function toggleTorch() {
+            if (!html5QrCode || !isScanning) return;
+            try {
+                const torch = html5QrCode.getRunningTrackCameraCapabilities().torchFeature();
+                torchEnabled = !torchEnabled;
+                await torch.apply(torchEnabled);
+                const btn = document.getElementById('btn-torch');
+                if (torchEnabled) {
+                    btn.classList.add('bg-amber-100', 'text-amber-700', 'dark:bg-amber-900/50', 'dark:text-amber-300');
+                } else {
+                    btn.classList.remove('bg-amber-100', 'text-amber-700', 'dark:bg-amber-900/50', 'dark:text-amber-300');
+                }
+            } catch (err) {
+                showToast("Flashlight toggle failed", "error");
+            }
+        }
+
+        // ==========================================
+        // FILE UPLOAD SCANNING
+        // ==========================================
+        function setupDragAndDrop() {
+            const dropzone = document.getElementById('dropzone');
+            
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.add('border-brand-500', 'bg-brand-50/50', 'dark:bg-brand-900/10');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.remove('border-brand-500', 'bg-brand-50/50', 'dark:bg-brand-900/10');
+                }, false);
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files && files.length > 0) {
+                    processImageFile(files[0]);
+                }
+            }, false);
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                processImageFile(file);
+            }
+        }
+
+        async function processImageFile(file) {
+            // Show preview
+            const preview = document.getElementById('file-preview');
+            const prompt = document.getElementById('upload-prompt');
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                preview.src = e.target.result;
+                preview.classList.remove('hidden');
+                prompt.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+
+            // Scan using Html5Qrcode
+            try {
+                const fileScanner = new Html5Qrcode("file-reader-hidden");
+                const decodedResult = await fileScanner.scanFileV2(file, true);
+                onScanSuccess(decodedResult.decodedText, decodedResult);
+                fileScanner.clear();
+            } catch (err) {
+                console.error("File scan error:", err);
+                showToast("No QR code or barcode detected in this image.", "error");
+            }
+        }
+
+        // ==========================================
+        // SCAN CALLBACKS & RESULT HANDLING
+        // ==========================================
+        function onScanSuccess(decodedText, decodedResult) {
+            const now = Date.now();
+            // Prevent duplicate rapid-fire scans of the exact same code within 2.5 seconds
+            if (decodedText === lastScannedText && (now - lastScanTime) < 2500) {
+                return;
+            }
+
+            lastScannedText = decodedText;
+            lastScanTime = now;
+
+            // Play subtle confirmation beep
+            playBeep();
+
+            const formatName = decodedResult?.result?.format?.formatName || "CODE";
+            
+            // Update Latest Result UI
+            updateLatestResultUI(decodedText, formatName);
+
+            // Save to History
+            addToHistory(decodedText, formatName);
+
+            showToast("Code scanned successfully!", "success");
+        }
+
+        function onScanFailure(error) {
+            // Ignored: fires continuously when no QR code is in frame
+        }
+
+        function updateLatestResultUI(text, format) {
+            document.getElementById('latest-empty').classList.add('hidden');
+            document.getElementById('latest-content').classList.remove('hidden');
+            
+            const formatBadge = document.getElementById('latest-format');
+            formatBadge.textContent = format;
+            formatBadge.classList.remove('hidden');
+
+            document.getElementById('latest-text').textContent = text;
+
+            // Check if valid URL
+            const linkBtn = document.getElementById('latest-link-btn');
+            if (isValidUrl(text)) {
+                linkBtn.href = text.startsWith('http') ? text : `https://${text}`;
+                linkBtn.classList.remove('hidden');
+            } else {
+                linkBtn.classList.add('hidden');
+            }
+        }
+
+        function isValidUrl(string) {
+            try {
+                const url = new URL(string);
+                return url.protocol === "http:" || url.protocol === "https:";
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // ==========================================
+        // HISTORY MANAGEMENT
+        // ==========================================
+        function addToHistory(text, format) {
+            const item = {
+                id: Date.now(),
+                text: text,
+                format: format,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+
+            scanHistory.unshift(item);
+            if (scanHistory.length > 25) scanHistory.pop(); // Keep last 25
+            localStorage.setItem('omniscan_history', JSON.stringify(scanHistory));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            const clearBtn = document.getElementById('btn-clear-history');
+
+            if (scanHistory.length === 0) {
+                clearBtn.classList.add('hidden');
+                list.innerHTML = `<p class="text-sm text-slate-400 dark:text-slate-500 text-center py-6">Your scanned items will appear here.</p>`;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            list.innerHTML = scanHistory.map(item => `
+                <div class="group p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-800 transition-all flex items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="updateLatestResultUI('${escapeHtml(item.text)}', '${escapeHtml(item.format)}')">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">${escapeHtml(item.format)}</span>
+                            <span class="text-xs text-slate-400">${item.timestamp}</span>
+                        </div>
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">${escapeHtml(item.text)}</p>
+                    </div>
+                    <button onclick="copyText('${escapeHtml(item.text)}')" class="p-2 rounded-xl text-slate-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-800 transition-colors shrink-0" title="Copy">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            
+            lucide.createIcons();
+        }
+
+        function clearHistory() {
+            scanHistory = [];
+            localStorage.removeItem('omniscan_history');
+            renderHistory();
+            showToast("Scan history cleared", "info");
+        }
+
+        // ==========================================
+        // TEST QR GENERATOR
+        // ==========================================
+        function generateTestQR() {
+            const container = document.getElementById('qrcode-canvas');
+            const text = document.getElementById('qr-text-input').value.trim() || "https://example.com";
+            container.innerHTML = "";
+            new QRCode(container, {
+                text: text,
+                width: 180,
+                height: 180,
+                colorDark: "#0f172a",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        function downloadGeneratedQR() {
+            const img = document.querySelector('#qrcode-canvas img');
+            if (!img) return;
+            const link = document.createElement('a');
+            link.href = img.src;
+            link.download = 'omniscan-qrcode.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // ==========================================
+        // UTILITIES (CLIPBOARD, SOUND, TOASTS)
+        // ==========================================
+        function copyLatestResult() {
+            const text = document.getElementById('latest-text').textContent;
+            copyText(text);
+        }
+
+        function copyText(text) {
+            const helper = document.getElementById('clipboard-helper');
+            helper.value = text;
+            helper.select();
+            try {
+                document.execCommand('copy');
+                showToast("Copied to clipboard!", "success");
+            } catch (err) {
+                showToast("Failed to copy text", "error");
+            }
+        }
+
+        function playBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.12);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.12);
+            } catch (e) {
+                // Audio context blocked or unsupported
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white dark:bg-slate-700'
+            };
+
+            toast.className = `${colors[type]} px-4 py-3 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            
+            container.appendChild(toast);
+            
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(unsafe) {
+            return String(unsafe)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniScale Space-Time Framework</title>
+    <!-- Tailwind for rapid UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050510;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+        
+        #universe-canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none; /* Let clicks pass through to canvas where needed */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 1rem;
+        }
+
+        .panel {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 0.5rem;
+            pointer-events: auto; /* Re-enable clicks for UI elements */
+        }
+
+        /* Custom scrollbar for scale readouts */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.5);
+            border-radius: 3px;
+        }
+
+        .btn {
+            transition: all 0.2s ease;
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas where the universe is rendered -->
+    <canvas id="universe-canvas"></canvas>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        
+        <!-- Top HUD: Spatial Scale -->
+        <div class="flex justify-between items-start w-full gap-4">
+            <div class="panel p-4 flex-1 max-w-sm">
+                <h2 class="text-xs font-bold text-sky-400 uppercase tracking-wider mb-2">Spatial Scale (FOV Width)</h2>
+                <div class="text-2xl font-mono mb-1" id="space-val-sci">1.00e+0 m</div>
+                <div class="text-sm text-slate-400 mb-3" id="space-val-human">1 Meter (Human Scale)</div>
+                
+                <div class="flex gap-2">
+                    <button id="btn-zoom-in" class="btn flex-1 bg-sky-900 hover:bg-sky-700 text-white py-2 rounded text-sm">- Zoom In (Smaller)</button>
+                    <button id="btn-zoom-out" class="btn flex-1 bg-sky-900 hover:bg-sky-700 text-white py-2 rounded text-sm">+ Zoom Out (Larger)</button>
+                </div>
+            </div>
+
+            <!-- Framework Status -->
+            <div class="panel p-4 max-w-xs text-right hidden sm:block">
+                <h1 class="text-lg font-bold text-white tracking-tight">OmniScale Engine v1.0</h1>
+                <div class="text-xs text-slate-400 mt-1">Rendering: <span id="fps-counter" class="text-green-400">60 FPS</span></div>
+                <div class="text-xs text-slate-400">Entities: <span id="entity-counter">0</span></div>
+            </div>
+        </div>
+
+        <!-- Bottom HUD: Time Scale -->
+        <div class="flex justify-start items-end w-full">
+            <div class="panel p-4 flex-1 max-w-sm">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-bold text-fuchsia-400 uppercase tracking-wider">Time Speed (Per Sec)</h2>
+                    <button id="btn-pause" class="btn bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs font-bold">PAUSE</button>
+                </div>
+                <div class="text-2xl font-mono mb-1 text-fuchsia-300" id="time-val-sci">1.00e+0 s/s</div>
+                <div class="text-sm text-slate-400 mb-3" id="time-val-human">Realtime</div>
+                
+                <div class="flex gap-2">
+                    <button id="btn-time-slow" class="btn flex-1 bg-fuchsia-900 hover:bg-fuchsia-700 text-white py-2 rounded text-sm"><< Slower</button>
+                    <button id="btn-time-fast" class="btn flex-1 bg-fuchsia-900 hover:bg-fuchsia-700 text-white py-2 rounded text-sm">Faster >></button>
+                </div>
+            </div>
+            
+            <!-- Instructions -->
+            <div class="panel p-3 ml-4 max-w-md hidden md:block opacity-70 text-xs">
+                <p><strong>Scroll:</strong> Zoom Space | <strong>Shift+Scroll:</strong> Adjust Time | <strong>Drag:</strong> Pan</p>
+                <p class="mt-1 text-sky-200">The framework limits rendering based on current scales to prevent computational overload. Only entities relevant to the current spatial scale are simulated and drawn.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        // --- UTILITIES FOR SCALE NAMING ---
+        const SPACE_SCALES = [
+            { exp: -35, name: "Planck Length" },
+            { exp: -18, name: "Quarks" },
+            { exp: -15, name: "Protons / Neutrons (Femtometer)" },
+            { exp: -12, name: "Picometer" },
+            { exp: -10, name: "Atoms (Angstrom)" },
+            { exp: -9, name: "Molecules (Nanometer)" },
+            { exp: -6, name: "Cells / Bacteria (Micrometer)" },
+            { exp: -3, name: "Insects (Millimeter)" },
+            { exp: 0, name: "Humans (Meter)" },
+            { exp: 3, name: "Cities (Kilometer)" },
+            { exp: 6, name: "Planets (Megameter)" },
+            { exp: 9, name: "Stars (Gigameter)" },
+            { exp: 12, name: "Solar Systems (Terameter)" },
+            { exp: 16, name: "Light Year" },
+            { exp: 21, name: "Galaxies (Zeptometer)" },
+            { exp: 24, name: "Galaxy Clusters" },
+            { exp: 27, name: "Observable Universe" }
+        ];
+
+        const TIME_SCALES = [
+            { exp: -44, name: "Planck Time" },
+            { exp: -24, name: "Yoctosecond" },
+            { exp: -15, name: "Femtosecond (Molecular dynamics)" },
+            { exp: -9, name: "Nanosecond" },
+            { exp: -6, name: "Microsecond" },
+            { exp: -3, name: "Millisecond" },
+            { exp: 0, name: "Realtime (Second)" },
+            { exp: 2, name: "Minutes" },
+            { exp: 4, name: "Hours" },
+            { exp: 5, name: "Days" },
+            { exp: 7, name: "Years" },
+            { exp: 10, name: "Millennia" },
+            { exp: 14, name: "Millions of Years (Geologic)" },
+            { exp: 17, name: "Billions of Years (Cosmic)" }
+        ];
+
+        function getScaleName(exponent, definitions) {
+            let closest = definitions[0];
+            for (let i = 1; i < definitions.length; i++) {
+                if (Math.abs(definitions[i].exp - exponent) < Math.abs(closest.exp - exponent)) {
+                    if(exponent >= definitions[i].exp - 1 && exponent <= definitions[i].exp + 1.5) {
+                         closest = definitions[i];
+                    } else if (exponent >= closest.exp) {
+                        closest = definitions[i]; // bias towards lower if we are between
+                        if(exponent < definitions[i].exp) closest = definitions[i-1];
+                    }
+                }
+            }
+            return closest.name;
+        }
+
+        function formatScientific(value) {
+            if (value === 0) return "0";
+            const exp = Math.floor(Math.log10(value));
+            const mantissa = value / Math.pow(10, exp);
+            return `${mantissa.toFixed(2)}e${exp >= 0 ? '+' : ''}${exp}`;
+        }
+
+        
+        /**
+         * OmniScaleFramework
+         * Controls the viewport (spatial scale, pan) and the time delta (simulation speed).
+         * It hosts a generic 'universe' object that implements a specific interface.
+         */
+        class OmniScaleFramework {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                
+                // Spatial State: Represents the width of the canvas in METERS.
+                // Logarithmic scale base 10. (0 = 10^0 = 1m, 6 = 10^6 = 1000km)
+                this.spaceLog10 = 0; // Start at human scale (1 meter)
+                this.minSpaceLog10 = -18; // Down to quarks
+                this.maxSpaceLog10 = 27;  // Up to universe
+
+                // Camera Position (in conceptual 'universe coordinates', ranging -1 to 1 at scale 10^0)
+                this.panX = 0;
+                this.panY = 0;
+
+                // Time State: Seconds passed in simulation per 1 REAL second.
+                // Logarithmic scale base 10. (0 = 1 real sec/sec, 7 = ~1 year/sec)
+                this.timeLog10 = 0; 
+                this.minTimeLog10 = -20; // Super slow motion
+                this.maxTimeLog10 = 18;  // Super fast forward
+                this.isPaused = false;
+
+                // Timing & Loop
+                this.lastRenderTime = 0;
+                this.frameCount = 0;
+                this.lastFpsUpdate = 0;
+                this.fps = 0;
+
+                // Hosted Universe
+                this.universe = null;
+
+                // Interaction state
+                this.isDragging = false;
+                this.lastMouseX = 0;
+                this.lastMouseY = 0;
+
+                this.initEvents();
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            loadUniverse(universeInstance) {
+                this.universe = universeInstance;
+                if(this.universe.init) this.universe.init(this);
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            // Get absolute width of the view in meters
+            getViewWidth() {
+                return Math.pow(10, this.spaceLog10);
+            }
+
+            // Get absolute height of the view in meters based on aspect ratio
+            getViewHeight() {
+                return this.getViewWidth() * (this.canvas.height / this.canvas.width);
+            }
+
+            // Get how many simulation seconds pass in one real second
+            getTimeSpeed() {
+                if (this.isPaused) return 0;
+                return Math.pow(10, this.timeLog10);
+            }
+
+            
+            updateUI() {
+                const viewWidth = this.getViewWidth();
+                const timeSpeed = this.getTimeSpeed();
+                
+                document.getElementById('space-val-sci').innerText = formatScientific(viewWidth) + " m";
+                document.getElementById('space-val-human').innerText = getScaleName(this.spaceLog10, SPACE_SCALES);
+                
+                document.getElementById('time-val-sci').innerText = this.isPaused ? "PAUSED" : formatScientific(timeSpeed) + " s/sec";
+                document.getElementById('time-val-human').innerText = this.isPaused ? "-" : getScaleName(this.timeLog10, TIME_SCALES);
+                
+                document.getElementById('btn-pause').innerText = this.isPaused ? "RESUME" : "PAUSE";
+                document.getElementById('btn-pause').className = this.isPaused ? 
+                    "btn bg-green-700 hover:bg-green-600 px-3 py-1 rounded text-xs font-bold" : 
+                    "btn bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs font-bold";
+
+                document.getElementById('fps-counter').innerText = `${this.fps} FPS`;
+                if(this.universe && this.universe.getEntityCount) {
+                    document.getElementById('entity-counter').innerText = this.universe.getEntityCount();
+                }
+            }
+
+            adjustSpaceScale(deltaLog) {
+                this.spaceLog10 = Math.max(this.minSpaceLog10, Math.min(this.maxSpaceLog10, this.spaceLog10 + deltaLog));
+                this.updateUI();
+            }
+
+            adjustTimeScale(deltaLog) {
+                this.timeLog10 = Math.max(this.minTimeLog10, Math.min(this.maxTimeLog10, this.timeLog10 + deltaLog));
+                this.updateUI();
+            }
+
+            togglePause() {
+                this.isPaused = !this.isPaused;
+                this.updateUI();
+            }
+
+            initEvents() {
+                // UI Buttons
+                document.getElementById('btn-zoom-in').addEventListener('click', () => this.adjustSpaceScale(-0.5));
+                document.getElementById('btn-zoom-out').addEventListener('click', () => this.adjustSpaceScale(0.5));
+                document.getElementById('btn-time-slow').addEventListener('click', () => this.adjustTimeScale(-0.5));
+                document.getElementById('btn-time-fast').addEventListener('click', () => this.adjustTimeScale(0.5));
+                document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
+
+                // Mouse / Touch for Canvas
+                this.canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        this.adjustTimeScale(e.deltaY > 0 ? -0.2 : 0.2);
+                    } else {
+                        // Zoom space towards center (simplification for this framework)
+                        this.adjustSpaceScale(e.deltaY > 0 ? 0.2 : -0.2);
+                    }
+                }, { passive: false });
+
+                this.canvas.addEventListener('mousedown', (e) => {
+                    this.isDragging = true;
+                    this.lastMouseX = e.clientX;
+                    this.lastMouseY = e.clientY;
+                });
+                
+                window.addEventListener('mouseup', () => this.isDragging = false);
+                
+                window.addEventListener('mousemove', (e) => {
+                    if (this.isDragging) {
+                        const dx = e.clientX - this.lastMouseX;
+                        const dy = e.clientY - this.lastMouseY;
+                        
+                        // Pan proportional to current scale
+                        const viewWidthMeters = this.getViewWidth();
+                        const pixelsToMetersX = viewWidthMeters / this.canvas.width;
+                        const pixelsToMetersY = this.getViewHeight() / this.canvas.height;
+
+                        this.panX -= dx * pixelsToMetersX;
+                        this.panY -= dy * pixelsToMetersY;
+
+                        this.lastMouseX = e.clientX;
+                        this.lastMouseY = e.clientY;
+                    }
+                });
+            }
+
+            
+            start() {
+                this.lastRenderTime = performance.now();
+                this.updateUI();
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            loop(timestamp) {
+                // Calculate Real Delta Time (seconds)
+                const realDt = (timestamp - this.lastRenderTime) / 1000;
+                this.lastRenderTime = timestamp;
+
+                // FPS Calculation
+                this.frameCount++;
+                if (timestamp - this.lastFpsUpdate > 1000) {
+                    this.fps = this.frameCount;
+                    this.frameCount = 0;
+                    this.lastFpsUpdate = timestamp;
+                    this.updateUI(); // Update UI at most 1x per sec for perf
+                }
+
+                // Clear Canvas
+                this.ctx.fillStyle = '#050510'; // Deep space background
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                if (this.universe) {
+                    // Calculate Simulation Delta Time based on time scale
+                    const simDt = realDt * this.getTimeSpeed();
+
+                    // Setup Viewport Context for Universe
+                    const viewState = {
+                        ctx: this.ctx,
+                        width: this.canvas.width,
+                        height: this.canvas.height,
+                        scaleLog10: this.spaceLog10,
+                        viewWidthMeters: this.getViewWidth(),
+                        viewHeightMeters: this.getViewHeight(),
+                        panX: this.panX,
+                        panY: this.panY,
+                        // Helper to convert universe meters to screen pixels
+                        metersToPixels: (meters) => (meters / this.getViewWidth()) * this.canvas.width,
+                        // Helper to project a universe coordinate to screen space
+                        project: (uX, uY) => {
+                            const relX = uX - this.panX;
+                            const relY = uY - this.panY;
+                            // Map from [ -viewWidth/2, viewWidth/2 ] to [ 0, canvasWidth ]
+                            const px = (relX / this.getViewWidth()) * this.canvas.width + this.canvas.width / 2;
+                            const py = (relY / this.getViewHeight()) * this.canvas.height + this.canvas.height / 2;
+                            return { x: px, y: py };
+                        }
+                    };
+
+                    // Execute universe logic
+                    // The universe decides what to simulate and draw based on viewState
+                    this.universe.updateAndDraw(simDt, viewState);
+                }
+
+                requestAnimationFrame((t) => this.loop(t));
+            }
+        }
+
+        
+        /**
+         * SampleUniverse
+         * Demonstrates computational limits by only rendering layers relevant 
+         * to the current spatial and temporal scales.
+         */
+        class SampleUniverse {
+            constructor() {
+                this.entitiesDrawnLastFrame = 0;
+                this.timeElapsed = 0; // Abstract internal time
+
+                // Procedural seeded data to make panning consistent (simplified)
+                this.noiseOffset = Math.random() * 1000;
+            }
+
+            init(framework) {
+                console.log("Sample Universe initialized.");
+            }
+
+            getEntityCount() {
+                return this.entitiesDrawnLastFrame;
+            }
+
+            // Simple hash function for pseudo-random deterministic placement
+            hash(x, y, seed) {
+                const h = Math.sin(x * 12.9898 + y * 78.233 + seed) * 43758.5453123;
+                return h - Math.floor(h);
+            }
+
+            
+            updateAndDraw(dt, viewState) {
+                this.timeElapsed += dt;
+                let entitiesDrawn = 0;
+                const { ctx, scaleLog10, viewWidthMeters, metersToPixels, project, panX, panY, width, height } = viewState;
+
+                // -----------------------------------------------------------
+                // RENDER LOGIC BASED ON COMPUTATIONAL LIMITATIONS (SCALE)
+                // We only draw layers that are visible and meaningful at the current zoom.
+                // -----------------------------------------------------------
+
+                ctx.save();
+
+                // --- LAYER 1: QUARKS / SUBATOMIC (Scale 10^-18 to 10^-13) ---
+                if (scaleLog10 >= -20 && scaleLog10 <= -12) {
+                    entitiesDrawn += this.drawQuantumFoam(ctx, viewState);
+                }
+
+                // --- LAYER 2: ATOMIC / MOLECULAR (Scale 10^-13 to 10^-7) ---
+                if (scaleLog10 > -14 && scaleLog10 <= -6) {
+                    entitiesDrawn += this.drawAtoms(ctx, viewState);
+                }
+
+                // --- LAYER 3: CELLULAR (Scale 10^-7 to 10^-3) ---
+                if (scaleLog10 > -8 && scaleLog10 <= -2) {
+                    entitiesDrawn += this.drawCells(ctx, viewState);
+                }
+
+                // --- LAYER 4: HUMAN SCALE (Scale 10^-3 to 10^3) ---
+                if (scaleLog10 > -4 && scaleLog10 <= 4) {
+                    entitiesDrawn += this.drawHumanScale(ctx, viewState);
+                }
+
+                // --- LAYER 5: PLANETARY / STELLAR (Scale 10^3 to 10^12) ---
+                if (scaleLog10 > 2 && scaleLog10 <= 13) {
+                    entitiesDrawn += this.drawStarsAndPlanets(ctx, viewState);
+                }
+
+                // --- LAYER 6: GALACTIC (Scale 10^11 to 10^22) ---
+                if (scaleLog10 > 11 && scaleLog10 <= 23) {
+                    entitiesDrawn += this.drawGalaxies(ctx, viewState);
+                }
+                
+                // --- LAYER 7: COSMIC WEB (Scale 10^21+) ---
+                if (scaleLog10 > 21) {
+                    entitiesDrawn += this.drawCosmicWeb(ctx, viewState);
+                }
+
+                ctx.restore();
+
+                // Fade overlays between layers based on scale to transition smoothly
+                this.drawTransitions(ctx, scaleLog10, width, height);
+
+                this.entitiesDrawnLastFrame = entitiesDrawn;
+            }
+
+
+            drawQuantumFoam(ctx, viewState) {
+                let count = 0;
+                const gridSize = Math.pow(10, -17); // Base size of fluctuations
+                const alpha = Math.max(0, Math.min(1, 1 - (viewState.scaleLog10 + 13))); // Fade out as we zoom out
+                
+                if(alpha <= 0) return 0;
+                ctx.globalAlpha = alpha;
+
+                // Time effects on subatomic scale are extremely fast. 
+                // If view time is too slow, it's just a blur. If it's fast enough, we see motion.
+                const timeFactor = this.timeElapsed * 1e20; // Vastly speed up movement based on sim time
+
+                this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                    const noise = this.hash(uX, uY, 1);
+                    // Fluctuate based on high frequency time and spatial noise
+                    const radius = viewState.metersToPixels(gridSize * 0.4) * (0.5 + 0.5 * Math.sin(timeFactor * noise + noise*100));
+                    
+                    if (radius > 0.5) {
+                        ctx.beginPath();
+                        ctx.arc(px, py, radius, 0, Math.PI * 2);
+                        const r = Math.floor(noise * 255);
+                        const b = Math.floor((1-noise) * 255);
+                        ctx.fillStyle = `rgb(${r}, 100, ${b})`;
+                        ctx.fill();
+                        count++;
+                    }
+                });
+                ctx.globalAlpha = 1;
+                return count;
+            }
+
+            drawAtoms(ctx, viewState) {
+                let count = 0;
+                const gridSize = Math.pow(10, -9); // 1 nm spacing roughly
+                const alpha = Math.min(1, Math.max(0, viewState.scaleLog10 + 14)) * Math.min(1, Math.max(0, -5 - viewState.scaleLog10));
+                
+                if (alpha <= 0) return 0;
+                ctx.globalAlpha = alpha;
+
+                // Molecular vibration depends on time
+                const vibrate = this.timeElapsed * 1e12; 
+
+                this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                    const type = this.hash(uX, uY, 2) > 0.8 ? 'large' : 'small';
+                    const baseRadius = type === 'large' ? Math.pow(10, -10) : Math.pow(10, -10.5); // Angstroms
+                    const screenRad = viewState.metersToPixels(baseRadius);
+                    
+                    if (screenRad < 0.5 && viewState.scaleLog10 > -8) return; // Too small to see, cull
+
+                    // Add jitter based on simulated time
+                    const jx = Math.sin(vibrate * this.hash(uX, uY, 3)) * viewState.metersToPixels(baseRadius * 0.2);
+                    const jy = Math.cos(vibrate * this.hash(uX, uY, 4)) * viewState.metersToPixels(baseRadius * 0.2);
+
+                    // Nucleus
+                    ctx.beginPath();
+                    ctx.arc(px + jx, py + jy, Math.max(1, screenRad), 0, Math.PI * 2);
+                    ctx.fillStyle = type === 'large' ? '#fca5a5' : '#93c5fd';
+                    ctx.fill();
+
+                    // Electron cloud abstraction if zoomed in enough
+                    if (viewState.scaleLog10 < -9) {
+                        ctx.beginPath();
+                        ctx.arc(px + jx, py + jy, screenRad * 4, 0, Math.PI * 2);
+                        ctx.fillStyle = type === 'large' ? 'rgba(252, 165, 165, 0.2)' : 'rgba(147, 197, 253, 0.2)';
+                        ctx.fill();
+                    }
+                    count++;
+                });
+                ctx.globalAlpha = 1;
+                return count;
+            }
+
+            drawCells(ctx, viewState) {
+                let count = 0;
+                const gridSize = Math.pow(10, -4); // 0.1 mm spacing
+                const alpha = Math.min(1, Math.max(0, viewState.scaleLog10 + 8)) * Math.min(1, Math.max(0, -1 - viewState.scaleLog10));
+                if(alpha <= 0) return 0;
+                ctx.globalAlpha = alpha;
+
+                this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                    const isCell = this.hash(uX, uY, 5) > 0.4; // 60% chance of cell in grid spot
+                    if (!isCell) return;
+
+                    const radiusMeters = (5 + this.hash(uX, uY, 6) * 10) * Math.pow(10, -6); // 5-15 micrometers
+                    const screenRad = viewState.metersToPixels(radiusMeters);
+                    
+                    if (screenRad < 1) {
+                         // Draw simple point if tiny
+                         ctx.fillStyle = '#86efac';
+                         ctx.fillRect(px, py, 1, 1);
+                         count++;
+                         return;
+                    }
+
+                    // Cell shape slowly pulsing with time
+                    const pulse = Math.sin(this.timeElapsed * 10 + this.hash(uX,uY,7)*10) * 0.1;
+                    
+                    ctx.beginPath();
+                    ctx.ellipse(px, py, screenRad * (1+pulse), screenRad * (1-pulse), this.hash(uX,uY,8) * Math.PI, 0, Math.PI*2);
+                    ctx.fillStyle = 'rgba(134, 239, 172, 0.4)'; // cell body
+                    ctx.fill();
+                    ctx.strokeStyle = '#4ade80';
+                    ctx.stroke();
+
+                    // Nucleus
+                    if (screenRad > 5) {
+                        ctx.beginPath();
+                        ctx.arc(px + screenRad*0.2, py - screenRad*0.1, screenRad * 0.3, 0, Math.PI*2);
+                        ctx.fillStyle = 'rgba(147, 197, 253, 0.8)';
+                        ctx.fill();
+                    }
+                    count++;
+                });
+                ctx.globalAlpha = 1;
+                return count;
+            }
+
+            
+            drawHumanScale(ctx, viewState) {
+                let count = 0;
+                const gridSize = 10; // 10 meters
+                const alpha = Math.min(1, Math.max(0, viewState.scaleLog10 + 3)) * Math.min(1, Math.max(0, 5 - viewState.scaleLog10));
+                if(alpha <= 0) return 0;
+                ctx.globalAlpha = alpha;
+
+                // At human scale, let's draw abstracted objects moving
+                this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                    const objType = this.hash(uX, uY, 9);
+                    if (objType > 0.2) return; // Sparse
+
+                    // Object movement
+                    const speed = (this.hash(uX, uY, 10) - 0.5) * 5; // meters per second
+                    const xOffsetMeters = (this.timeElapsed * speed) % gridSize;
+                    
+                    const screenPos = viewState.project(uX + xOffsetMeters, uY);
+                    const screenRad = viewState.metersToPixels(1); // 1 meter object
+                    
+                    if (screenRad < 1) {
+                         ctx.fillStyle = '#cbd5e1';
+                         ctx.fillRect(px, py, 2, 2);
+                         count++;
+                         return;
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(screenPos.x, screenPos.y, screenRad, 0, Math.PI * 2);
+                    ctx.fillStyle = objType < 0.1 ? '#fbbf24' : '#94a3b8'; // Human vs Vehicle abstraction
+                    ctx.fill();
+                    count++;
+                });
+                ctx.globalAlpha = 1;
+                return count;
+            }
+
+            drawStarsAndPlanets(ctx, viewState) {
+                 let count = 0;
+                 const gridSize = Math.pow(10, 11); // ~ 1 AU roughly
+                 const alpha = Math.min(1, Math.max(0, viewState.scaleLog10 - 2)) * Math.min(1, Math.max(0, 14 - viewState.scaleLog10));
+                 if(alpha <= 0) return 0;
+                 ctx.globalAlpha = alpha;
+
+                 this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                     const prob = this.hash(uX, uY, 11);
+                     if (prob > 0.05) return; // Very sparse (stars are far apart)
+
+                     // Draw a Star System
+                     const starRadiusMeters = Math.pow(10, 9); // Solar radius roughly
+                     const screenStarRad = Math.max(1, viewState.metersToPixels(starRadiusMeters));
+                     
+                     // Star
+                     ctx.beginPath();
+                     ctx.arc(px, py, screenStarRad * (1 + 0.1*Math.sin(this.timeElapsed + uX)), 0, Math.PI * 2);
+                     ctx.fillStyle = '#fef08a';
+                     ctx.shadowBlur = 10;
+                     ctx.shadowColor = '#fef08a';
+                     ctx.fill();
+                     ctx.shadowBlur = 0; // reset
+                     count++;
+
+                     // If zoomed in enough, draw orbiting planets
+                     if (viewState.scaleLog10 < 13 && viewState.scaleLog10 > 7) {
+                         const numPlanets = Math.floor(this.hash(uX, uY, 12) * 5) + 1;
+                         for(let i=1; i<=numPlanets; i++) {
+                             const orbitRadiusMeters = i * 2 * Math.pow(10, 10); // 20 million km steps
+                             const orbitPeriod = Math.sqrt(Math.pow(orbitRadiusMeters, 3)) * 1e-13; // Kepler-ish
+                             
+                             const angle = (this.timeElapsed / orbitPeriod) + this.hash(uX, uY, 13+i) * Math.PI * 2;
+                             
+                             const pUx = uX + Math.cos(angle) * orbitRadiusMeters;
+                             const pUy = uY + Math.sin(angle) * orbitRadiusMeters;
+                             
+                             const pScreen = viewState.project(pUx, pUy);
+                             const pRadMeters = Math.pow(10, 7); // Earth roughly
+                             const pScreenRad = Math.max(1, viewState.metersToPixels(pRadMeters));
+
+                             // Orbit path (if visible)
+                             if(viewState.metersToPixels(orbitRadiusMeters) > 5) {
+                                ctx.beginPath();
+                                ctx.arc(px, py, viewState.metersToPixels(orbitRadiusMeters), 0, Math.PI*2);
+                                ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                                ctx.stroke();
+                             }
+
+                             ctx.beginPath();
+                             ctx.arc(pScreen.x, pScreen.y, pScreenRad, 0, Math.PI*2);
+                             ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#a3e635';
+                             ctx.fill();
+                             count++;
+                         }
+                     }
+                 });
+                 ctx.globalAlpha = 1;
+                 return count;
+            }
+
+            drawGalaxies(ctx, viewState) {
+                let count = 0;
+                const gridSize = Math.pow(10, 21); // ~100k light years (Galaxy distance)
+                const alpha = Math.min(1, Math.max(0, viewState.scaleLog10 - 10)) * Math.min(1, Math.max(0, 24 - viewState.scaleLog10));
+                if(alpha <= 0) return 0;
+                ctx.globalAlpha = alpha;
+
+                this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                    if (this.hash(uX, uY, 14) > 0.3) return;
+
+                    const galaxyRadius = Math.pow(10, 20);
+                    const screenRad = viewState.metersToPixels(galaxyRadius);
+                    
+                    if(screenRad < 2) {
+                        ctx.fillStyle = 'rgba(200, 200, 255, 0.8)';
+                        ctx.fillRect(px, py, 2, 2);
+                        count++;
+                        return;
+                    }
+
+                    // Draw spiral abstraction
+                    ctx.save();
+                    ctx.translate(px, py);
+                    // Extremely slow rotation
+                    const rot = this.timeElapsed * 1e-15 * (this.hash(uX, uY, 15) > 0.5 ? 1 : -1);
+                    ctx.rotate(rot);
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, screenRad * 0.2, 0, Math.PI*2); // Core
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowBlur = screenRad * 0.5;
+                    ctx.shadowColor = '#d8b4fe';
+                    ctx.fill();
+
+                    // Arms
+                    ctx.strokeStyle = 'rgba(192, 132, 252, 0.2)';
+                    ctx.lineWidth = screenRad * 0.1;
+                    for(let i=0; i<2; i++) {
+                        ctx.beginPath();
+                        for(let a=0; a<Math.PI*2; a+=0.5) {
+                            const r = (a / (Math.PI*2)) * screenRad;
+                            const x = Math.cos(a + i*Math.PI) * r;
+                            const y = Math.sin(a + i*Math.PI) * r;
+                            if(a===0) ctx.moveTo(x,y);
+                            else ctx.lineTo(x,y);
+                        }
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                    count++;
+                });
+                ctx.globalAlpha = 1;
+                return count;
+            }
+
+            drawCosmicWeb(ctx, viewState) {
+                 let count = 0;
+                 const gridSize = Math.pow(10, 24); // Mega parsec scales
+                 const alpha = Math.min(1, Math.max(0, viewState.scaleLog10 - 20));
+                 if(alpha <= 0) return 0;
+                 ctx.globalAlpha = alpha;
+
+                 // Draw connections between dense nodes
+                 ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+                 ctx.lineWidth = 2;
+
+                 this.renderGrid(viewState, gridSize, (px, py, uX, uY) => {
+                     const isNode = this.hash(uX, uY, 16) < 0.2;
+                     if (!isNode) return;
+
+                     // Connect to potential neighbors
+                     [[1,0], [0,1], [1,1]].forEach(([dx, dy]) => {
+                         const nX = uX + dx * gridSize;
+                         const nY = uY + dy * gridSize;
+                         if (this.hash(nX, nY, 16) < 0.2) {
+                             const nScreen = viewState.project(nX, nY);
+                             ctx.beginPath();
+                             ctx.moveTo(px, py);
+                             // Curved filaments
+                             ctx.quadraticCurveTo(
+                                 px + (nScreen.x-px)/2 + (this.hash(uX,uY,17)-0.5)*100, 
+                                 py + (nScreen.y-py)/2 + (this.hash(uX,uY,18)-0.5)*100, 
+                                 nScreen.x, nScreen.y
+                             );
+                             ctx.stroke();
+                             count++;
+                         }
+                     });
+
+                     // Node glow
+                     ctx.beginPath();
+                     ctx.arc(px, py, 4, 0, Math.PI*2);
+                     ctx.fillStyle = '#e0f2fe';
+                     ctx.fill();
+                     count++;
+                 });
+                 ctx.globalAlpha = 1;
+                 return count;
+            }
+
+
+            // Helper to iterate over an infinite grid visible in the current viewport
+            renderGrid(viewState, gridSizeMeters, renderCallback) {
+                const { panX, panY, viewWidthMeters, viewHeightMeters, project } = viewState;
+                
+                // Culling: Calculate bounding box in universe coordinates
+                const startX = Math.floor((panX - viewWidthMeters / 2) / gridSizeMeters) * gridSizeMeters;
+                const endX = Math.ceil((panX + viewWidthMeters / 2) / gridSizeMeters) * gridSizeMeters;
+                const startY = Math.floor((panY - viewHeightMeters / 2) / gridSizeMeters) * gridSizeMeters;
+                const endY = Math.ceil((panY + viewHeightMeters / 2) / gridSizeMeters) * gridSizeMeters;
+
+                // Safeguard against too many iterations if scales mismatch badly
+                const cellsX = (endX - startX) / gridSizeMeters;
+                const cellsY = (endY - startY) / gridSizeMeters;
+                
+                if (cellsX * cellsY > 10000) return; // Computational limit safeguard
+
+                for (let uX = startX; uX <= endX; uX += gridSizeMeters) {
+                    for (let uY = startY; uY <= endY; uY += gridSizeMeters) {
+                        const screenPos = project(uX, uY);
+                        // Extra bounds check for safety
+                        if(screenPos.x > -100 && screenPos.x < viewState.width + 100 &&
+                           screenPos.y > -100 && screenPos.y < viewState.height + 100) {
+                             renderCallback(screenPos.x, screenPos.y, uX, uY);
+                        }
+                    }
+                }
+            }
+
+            // Simple atmospheric/background transitions based on scale
+            drawTransitions(ctx, scaleLog10, w, h) {
+                // E.g., make it blue sky at human scale, black in space, weird quantum colors at bottom
+                let r=5, g=5, b=16; // default space
+
+                if (scaleLog10 > -4 && scaleLog10 < 5) {
+                    // "Atmosphere" mix
+                    const mix = Math.max(0, 1 - Math.abs(scaleLog10 - 0) / 4);
+                    r += 130 * mix; g += 200 * mix; b += 230 * mix;
+                } else if (scaleLog10 < -12) {
+                    // Quantum realm glow
+                    const mix = Math.min(1, Math.abs(scaleLog10 + 12) / 6);
+                    r += 50 * mix; g += 0; b += 50 * mix;
+                }
+
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.1)`;
+                ctx.globalCompositeOperation = 'screen';
+                ctx.fillRect(0, 0, w, h);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        }
+
+        
+        window.onload = () => {
+            // Initialize Framework
+            const app = new OmniScaleFramework('universe-canvas');
+            
+            // Create and load the specific simulation
+            const myUniverse = new SampleUniverse();
+            app.loadUniverse(myUniverse);
+
+            // Start the engine
+            app.start();
+        };
+
+    </script>
+</body>
+</html>

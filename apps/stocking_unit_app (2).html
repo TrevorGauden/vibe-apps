@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stocking Unit App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #0a0a0a;
+      color: #f2f2f2;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    #overlayCanvas {
+      touch-action: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col bg-[#0a0a0a] text-[#f2f2f2] select-none">
+
+  <!-- TOP 50%: Persistent Live Camera & 4-Point Crop Viewport -->
+  <section id="viewport" class="relative h-[50dvh] w-full shrink-0 bg-black overflow-hidden border-b border-[#262626]">
+    <video id="cameraVideo" class="w-full h-full object-cover" autoplay playsinline muted></video>
+    <canvas id="overlayCanvas" class="absolute inset-0 z-10"></canvas>
+
+    <!-- Minimal Monochrome Status Pill (Top-Left) -->
+    <div class="absolute top-2.5 left-2.5 z-20 pointer-events-none">
+      <span id="statusBadge" class="inline-block px-2 py-0.5 rounded bg-[#0a0a0a]/80 border border-[#262626] font-mono-code text-[10px] tracking-wider text-[#f2f2f2]">
+        LIVE
+      </span>
+    </div>
+
+    <!-- Camera Error / Retry Overlay (Hidden unless hardware/permission error occurs) -->
+    <div id="cameraErrorOverlay" class="hidden absolute inset-0 z-30 bg-[#0a0a0a]/95 flex flex-col items-center justify-center gap-3 p-4 text-center">
+      <div id="cameraErrorText" class="font-mono-code text-xs text-[#888888]">CAMERA UNAVAILABLE</div>
+      <button id="retryCameraBtn" type="button"
+        class="px-4 py-2 rounded-lg bg-[#f2f2f2] text-[#0a0a0a] font-mono-code text-xs font-bold active:scale-95 transition">
+        RETRY
+      </button>
+    </div>
+  </section>
+
+  <!-- BOTTOM 50%: Label-Free Raw SKU Data & Essential Action Controls -->
+  <section id="controlPanel" class="relative h-[50dvh] w-full shrink-0 flex flex-col justify-between bg-[#0a0a0a] p-3 overflow-hidden">
+
+    <!-- Upper Portion: Raw SKU Readout (Zero Field Labels) -->
+    <div id="skuReadout" class="flex-1 min-h-0 flex items-center gap-3 overflow-hidden">
+      <!-- Square Saved Texture Preview (Hidden until active SKU has a saved texture) -->
+      <div id="thumbWrap" class="hidden shrink-0 w-24 h-24 rounded-lg bg-[#141414] border border-[#262626] overflow-hidden flex items-center justify-center">
+        <img id="skuThumb" alt="" class="w-full h-full object-contain" />
+      </div>
+
+      <!-- Raw Values Stack -->
+      <div class="min-w-0 flex-1 flex flex-col justify-center gap-1">
+        <div id="rawUpc" class="font-mono-code text-sm text-[#888888] tracking-wide truncate">—</div>
+        <div id="rawName" class="text-lg font-bold text-[#f2f2f2] leading-tight line-clamp-2 break-words">—</div>
+        <div id="rawMeta" class="text-xs text-[#888888] truncate">—</div>
+      </div>
+    </div>
+
+    <!-- Lower Portion: Minimal Action Bar -->
+    <div class="shrink-0 pt-2 border-t border-[#262626] flex items-center gap-2">
+      <!-- Live Mode Primary Action -->
+      <button id="captureBtn" type="button"
+        class="flex-1 py-3.5 px-4 rounded-lg bg-[#f2f2f2] hover:bg-white active:scale-[0.98] text-[#0a0a0a] font-mono-code text-xs font-bold tracking-widest transition">
+        CAPTURE
+      </button>
+
+      <!-- Crop Mode Actions (Hidden during live scan) -->
+      <button id="retakeBtn" type="button"
+        class="hidden flex-1 py-3.5 px-4 rounded-lg bg-[#141414] hover:bg-[#1f1f1f] active:scale-[0.98] text-[#f2f2f2] border border-[#262626] font-mono-code text-xs font-bold tracking-widest transition">
+        RETAKE
+      </button>
+      <button id="saveBtn" type="button"
+        class="hidden flex-1 py-3.5 px-4 rounded-lg bg-[#f2f2f2] hover:bg-white active:scale-[0.98] text-[#0a0a0a] font-mono-code text-xs font-bold tracking-widest transition">
+        SAVE
+      </button>
+
+      <!-- Compact DB Drawer Toggle -->
+      <button id="dbToggleBtn" type="button"
+        class="shrink-0 py-3.5 px-3.5 rounded-lg bg-[#141414] hover:bg-[#1f1f1f] active:scale-[0.98] text-[#f2f2f2] border border-[#262626] font-mono-code text-xs font-bold tracking-wider transition">
+        DB (0)
+      </button>
+    </div>
+
+    <!-- Toggleable Shelf-Spec / DB Drawer (Contained cleanly in Bottom 50% Panel) -->
+    <div id="dbDrawer" class="hidden absolute inset-0 z-30 bg-[#0a0a0a] flex flex-col p-3">
+      <!-- Drawer Header Controls -->
+      <div class="shrink-0 pb-2 mb-2 border-b border-[#262626] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button id="exportJsonBtn" type="button"
+            class="px-3 py-1.5 rounded-lg bg-[#f2f2f2] text-[#0a0a0a] font-mono-code text-[11px] font-bold active:scale-95 transition">
+            EXPORT JSON
+          </button>
+          <button id="clearDbBtn" type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-[#141414] text-[#888888] border border-[#262626] font-mono-code text-[11px] font-bold active:scale-95 transition">
+            CLEAR
+          </button>
+        </div>
+
+        <button id="closeDbBtn" type="button" aria-label="Close"
+          class="px-3 py-1.5 rounded-lg bg-[#141414] text-[#f2f2f2] border border-[#262626] font-mono-code text-[11px] font-bold active:scale-95 transition">
+          ×
+        </button>
+      </div>
+
+      <!-- Saved SKU List -->
+      <div id="dbList" class="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"></div>
+    </div>
+
+  </section>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'stocking_unit_db';
+      const ZXING_CDN = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      const SCAN_COOLDOWN_MS = 1500;
+      const MAX_TEXTURE_EDGE = 512;
+      const JPEG_QUALITY = 0.78;
+
+      const state = {
+        mode: 'LIVE', // 'LIVE' | 'CROP'
+        records: [],
+        activeUpc: null,
+        activeRecord: null,
+
+        // Camera & Scanner
+        stream: null,
+        rafId: null,
+        detector: null,
+        zxingReader: null,
+        zxingActive: false,
+        lastScanUpc: '',
+        lastScanTime: 0,
+        lookupSeq: 0,
+
+        // Crop / Perspective Flattening
+        frozenCanvas: null,
+        corners: [
+          { x: 0.18, y: 0.16 }, // TL
+          { x: 0.82, y: 0.16 }, // TR
+          { x: 0.82, y: 0.84 }, // BR
+          { x: 0.18, y: 0.84 }  // BL
+        ],
+        dragIdx: -1,
+
+        // Inline confirm state for Clear DB
+        clearArmed: false,
+        clearTimer: null
+      };
+
+      const el = {
+        viewport: document.getElementById('viewport'),
+        video: document.getElementById('cameraVideo'),
+        canvas: document.getElementById('overlayCanvas'),
+        statusBadge: document.getElementById('statusBadge'),
+        cameraErrorOverlay: document.getElementById('cameraErrorOverlay'),
+        cameraErrorText: document.getElementById('cameraErrorText'),
+        retryCameraBtn: document.getElementById('retryCameraBtn'),
+
+        thumbWrap: document.getElementById('thumbWrap'),
+        skuThumb: document.getElementById('skuThumb'),
+        rawUpc: document.getElementById('rawUpc'),
+        rawName: document.getElementById('rawName'),
+        rawMeta: document.getElementById('rawMeta'),
+
+        captureBtn: document.getElementById('captureBtn'),
+        retakeBtn: document.getElementById('retakeBtn'),
+        saveBtn: document.getElementById('saveBtn'),
+        dbToggleBtn: document.getElementById('dbToggleBtn'),
+
+        dbDrawer: document.getElementById('dbDrawer'),
+        dbList: document.getElementById('dbList'),
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        clearDbBtn: document.getElementById('clearDbBtn'),
+        closeDbBtn: document.getElementById('closeDbBtn')
+      };
+
+      const ctx = el.canvas.getContext('2d');
+
+      // =====================================================================
+      // Storage Management
+      // =====================================================================
+
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          state.records = Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          state.records = [];
+        }
+        updateDbCounter();
+      }
+
+      function persistRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+          updateDbCounter();
+          return true;
+        } catch (err) {
+          setStatus('STORAGE FULL');
+          return false;
+        }
+      }
+
+      function findRecordByUpc(upc) {
+        return state.records.find((r) => r.upc === upc) || null;
+      }
+
+      function upsertRecord(record) {
+        const idx = state.records.findIndex((r) => r.upc === record.upc);
+        if (idx >= 0) {
+          state.records[idx] = { ...state.records[idx], ...record, updatedAt: Date.now() };
+          // Move updated record to top
+          const [updated] = state.records.splice(idx, 1);
+          state.records.unshift(updated);
+        } else {
+          state.records.unshift({ ...record, updatedAt: Date.now() });
+        }
+        persistRecords();
+        return state.records[0];
+      }
+
+      function updateDbCounter() {
+        el.dbToggleBtn.textContent = `DB (${state.records.length})`;
+      }
+
+      function setStatus(text) {
+        el.statusBadge.textContent = text;
+      }
+
+      // =====================================================================
+      // Raw SKU Readout Rendering (Label-Free)
+      // =====================================================================
+
+      function renderActiveReadout() {
+        const rec = state.activeRecord;
+        if (!rec) {
+          el.thumbWrap.classList.add('hidden');
+          el.skuThumb.removeAttribute('src');
+          el.rawUpc.textContent = '—';
+          el.rawName.textContent = '—';
+          el.rawMeta.textContent = '—';
+          return;
+        }
+
+        el.rawUpc.textContent = rec.upc || '—';
+        el.rawName.textContent = rec.name || 'UNRECOGNIZED';
+
+        const metaParts = [rec.brand, rec.quantity].filter(Boolean);
+        el.rawMeta.textContent = metaParts.length ? metaParts.join(' · ') : '—';
+
+        if (rec.texture) {
+          el.skuThumb.src = rec.texture;
+          el.thumbWrap.classList.remove('hidden');
+        } else {
+          el.thumbWrap.classList.add('hidden');
+          el.skuThumb.removeAttribute('src');
+        }
+      }
+
+      // =====================================================================
+      // Camera Initialization & Continuous Barcode Scanning
+      // =====================================================================
+
+      async function initCamera() {
+        el.cameraErrorOverlay.classList.add('hidden');
+        setStatus('INIT');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showCameraError('CAMERA API UNAVAILABLE');
+          return;
+        }
+
+        try {
+          if (state.stream) {
+            state.stream.getTracks().forEach((t) => t.stop());
+            state.stream = null;
+          }
+
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+
+          state.stream = stream;
+          el.video.srcObject = stream;
+          await el.video.play();
+
+          setStatus('LIVE');
+          await initBarcodeEngine();
+          startRenderLoop();
+        } catch (err) {
+          const msg = err && err.name === 'NotAllowedError'
+            ? 'CAMERA PERMISSION DENIED'
+            : 'CAMERA UNAVAILABLE';
+          showCameraError(msg);
+        }
+      }
+
+      function showCameraError(msg) {
+        setStatus('OFFLINE');
+        el.cameraErrorText.textContent = msg;
+        el.cameraErrorOverlay.classList.remove('hidden');
+      }
+
+      async function initBarcodeEngine() {
+        if ('BarcodeDetector' in window) {
+          try {
+            state.detector = new window.BarcodeDetector({
+              formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
+            });
+            return;
+          } catch (err) {
+            try {
+              state.detector = new window.BarcodeDetector();
+              return;
+            } catch (e) {
+              state.detector = null;
+            }
+          }
+        }
+
+        // Fallback: dynamically load Apache 2.0 @zxing/library only when native BarcodeDetector is absent
+        try {
+          await loadScriptOnce(ZXING_CDN);
+          if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+            state.zxingReader = new window.ZXing.BrowserMultiFormatReader();
+            startZxingFallback();
+          }
+        } catch (err) {
+          // Scanner unavailable; manual capture remains functional
+        }
+      }
+
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          if (document.querySelector(`script[src="${src}"]`)) {
+            resolve();
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('Script load failed'));
+          document.head.appendChild(s);
+        });
+      }
+
+      function startZxingFallback() {
+        if (!state.zxingReader || state.zxingActive) return;
+        state.zxingActive = true;
+        try {
+          state.zxingReader.decodeFromVideoElement(el.video, (result) => {
+            if (state.mode !== 'LIVE') return;
+            if (result && typeof result.getText === 'function') {
+              handleDetectedBarcode(result.getText());
+            }
+          });
+        } catch (err) {
+          state.zxingActive = false;
+        }
+      }
+
+      function handleDetectedBarcode(rawCode) {
+        const upc = String(rawCode || '').trim();
+        if (!upc) return;
+
+        const now = Date.now();
+        // Debounce consecutive identical barcode reads (1.5s cooldown)
+        if (upc === state.lastScanUpc && (now - state.lastScanTime) < SCAN_COOLDOWN_MS) {
+          return;
+        }
+        state.lastScanUpc = upc;
+        state.lastScanTime = now;
+
+        processScannedUpc(upc);
+      }
+
+      async function processScannedUpc(upc) {
+        const seq = ++state.lookupSeq;
+        state.activeUpc = upc;
+
+        // 1. Check localStorage first
+        const local = findRecordByUpc(upc);
+        if (local) {
+          state.activeRecord = { ...local };
+          renderActiveReadout();
+          setStatus('LOCAL');
+          // If already enriched with a real name, skip network call
+          if (local.name && local.name !== 'UNRECOGNIZED') {
+            return;
+          }
+        } else {
+          state.activeRecord = {
+            upc,
+            name: '...',
+            brand: '',
+            quantity: '',
+            texture: '',
+            widthMm: '',
+            heightMm: '',
+            depthMm: ''
+          };
+          renderActiveReadout();
+          setStatus('LOOKUP');
+        }
+
+        // 2. Query Open Food Facts via fetch()
+        try {
+          const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(upc)}.json`);
+          if (seq !== state.lookupSeq) return; // Superseded by a newer scan
+
+          if (res.ok) {
+            const data = await res.json();
+            if (seq !== state.lookupSeq) return;
+
+            if (data && data.status === 1 && data.product) {
+              const p = data.product;
+              const name = (p.product_name || p.product_name_en || '').trim();
+              const brand = (p.brands || '').split(',')[0].trim();
+              const quantity = (p.quantity || '').trim();
+
+              if (name) {
+                state.activeRecord = {
+                  ...(local || {}),
+                  upc,
+                  name,
+                  brand,
+                  quantity
+                };
+                renderActiveReadout();
+                setStatus('MATCH');
+                // Update existing local record if one exists
+                if (local) upsertRecord(state.activeRecord);
+                return;
+              }
+            }
+          }
+        } catch (err) {
+          if (seq !== state.lookupSeq) return;
+        }
+
+        // Unrecognized: NEVER auto-freeze camera; remain in LIVE scan mode
+        state.activeRecord = {
+          ...(local || {}),
+          upc,
+          name: (local && local.name) ? local.name : 'UNRECOGNIZED',
+          brand: (local && local.brand) ? local.brand : '',
+          quantity: (local && local.quantity) ? local.quantity : ''
+        };
+        renderActiveReadout();
+        setStatus('NEW');
+      }
+
+      // =====================================================================
+      // Render Loop & Cover-Fit Coordinate Mapping
+      // =====================================================================
+
+      function syncCanvasSize() {
+        const rect = el.viewport.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width));
+        const h = Math.max(1, Math.round(rect.height));
+        if (el.canvas.width !== w || el.canvas.height !== h) {
+          el.canvas.width = w;
+          el.canvas.height = h;
+        }
+      }
+
+      // Computes exact object-fit: cover rectangle for source (sw x sh) inside destination (dw x dh)
+      function getCoverRect(sw, sh, dw, dh) {
+        const srcAspect = sw / (sh || 1);
+        const dstAspect = dw / (dh || 1);
+        let drawW, drawH, offsetX, offsetY;
+
+        if (srcAspect > dstAspect) {
+          drawH = dh;
+          drawW = dh * srcAspect;
+          offsetX = (dw - drawW) / 2;
+          offsetY = 0;
+        } else {
+          drawW = dw;
+          drawH = dw / srcAspect;
+          offsetX = 0;
+          offsetY = (dh - drawH) / 2;
+        }
+        return { drawW, drawH, offsetX, offsetY };
+      }
+
+      function startRenderLoop() {
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        let lastDetectAt = 0;
+
+        const tick = async (now) => {
+          syncCanvasSize();
+
+          if (state.mode === 'LIVE') {
+            drawLiveReticle();
+
+            if (state.detector && el.video.readyState >= 2 && (now - lastDetectAt) > 200) {
+              lastDetectAt = now;
+              try {
+                const codes = await state.detector.detect(el.video);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                  handleDetectedBarcode(codes[0].rawValue);
+                }
+              } catch (err) {
+                // Ignore transient detection frame errors
+              }
+            }
+          } else if (state.mode === 'CROP') {
+            drawCropOverlay();
+          }
+
+          state.rafId = requestAnimationFrame(tick);
+        };
+
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      function drawLiveReticle() {
+        const w = el.canvas.width;
+        const h = el.canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Minimal corner brackets for barcode alignment
+        const bw = Math.min(w * 0.72, 300);
+        const bh = Math.min(h * 0.36, 130);
+        const x = (w - bw) / 2;
+        const y = (h - bh) / 2;
+        const corner = 18;
+
+        ctx.strokeStyle = 'rgba(242, 242, 242, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // TL
+        ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
+        // TR
+        ctx.moveTo(x + bw - corner, y); ctx.lineTo(x + bw, y); ctx.lineTo(x + bw, y + corner);
+        // BR
+        ctx.moveTo(x + bw, y + bh - corner); ctx.lineTo(x + bw, y + bh); ctx.lineTo(x + bw - corner, y + bh);
+        // BL
+        ctx.moveTo(x + corner, y + bh); ctx.lineTo(x, y + bh); ctx.lineTo(x, y + bh - corner);
+        ctx.stroke();
+
+        // Subtle center scan line
+        ctx.strokeStyle = 'rgba(242, 242, 242, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + 12, y + bh / 2);
+        ctx.lineTo(x + bw - 12, y + bh / 2);
+        ctx.stroke();
+      }
+
+      // =====================================================================
+      // Operator-Controlled Manual Capture & 4-Point Perspective Flattening
+      // =====================================================================
+
+      function enterCropMode() {
+        if (el.video.readyState < 2 || !el.video.videoWidth || !el.video.videoHeight) {
+          return;
+        }
+
+        // Freeze current video frame into an offscreen buffer
+        const buf = document.createElement('canvas');
+        buf.width = el.video.videoWidth;
+        buf.height = el.video.videoHeight;
+        const bctx = buf.getContext('2d');
+        bctx.drawImage(el.video, 0, 0, buf.width, buf.height);
+
+        state.frozenCanvas = buf;
+        state.corners = [
+          { x: 0.18, y: 0.16 },
+          { x: 0.82, y: 0.16 },
+          { x: 0.82, y: 0.84 },
+          { x: 0.18, y: 0.84 }
+        ];
+        state.dragIdx = -1;
+        state.mode = 'CROP';
+
+        setStatus('CROP');
+        el.captureBtn.classList.add('hidden');
+        el.retakeBtn.classList.remove('hidden');
+        el.saveBtn.classList.remove('hidden');
+      }
+
+      function exitCropMode() {
+        // Immediately clear and null uncompressed frame buffer to keep RAM minimal
+        if (state.frozenCanvas) {
+          state.frozenCanvas.width = 0;
+          state.frozenCanvas.height = 0;
+          state.frozenCanvas = null;
+        }
+        state.dragIdx = -1;
+        state.mode = 'LIVE';
+
+        setStatus('LIVE');
+        el.retakeBtn.classList.add('hidden');
+        el.saveBtn.classList.add('hidden');
+        el.captureBtn.classList.remove('hidden');
+      }
+
+      function drawCropOverlay() {
+        const w = el.canvas.width;
+        const h = el.canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        if (!state.frozenCanvas) return;
+
+        // Draw frozen frame using exact object-fit: cover mapping
+        const cover = getCoverRect(state.frozenCanvas.width, state.frozenCanvas.height, w, h);
+        ctx.drawImage(state.frozenCanvas, cover.offsetX, cover.offsetY, cover.drawW, cover.drawH);
+
+        const pts = state.corners.map((p) => ({ x: p.x * w, y: p.y * h }));
+
+        // Dim area outside the 4-point quad
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 10, 10, 0.58)';
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        ctx.moveTo(pts[0].x, pts[0].y);
+        ctx.lineTo(pts[3].x, pts[3].y);
+        ctx.lineTo(pts[2].x, pts[2].y);
+        ctx.lineTo(pts[1].x, pts[1].y);
+        ctx.closePath();
+        ctx.fill('evenodd');
+        ctx.restore();
+
+        // Subtle 3x3 perspective grid lines inside the quad
+        ctx.strokeStyle = 'rgba(242, 242, 242, 0.25)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i <= 2; i++) {
+          const t = i / 3;
+          const top = lerpPt(pts[0], pts[1], t);
+          const bot = lerpPt(pts[3], pts[2], t);
+          ctx.beginPath();
+          ctx.moveTo(top.x, top.y);
+          ctx.lineTo(bot.x, bot.y);
+          ctx.stroke();
+
+          const left = lerpPt(pts[0], pts[3], t);
+          const right = lerpPt(pts[1], pts[2], t);
+          ctx.beginPath();
+          ctx.moveTo(left.x, left.y);
+          ctx.lineTo(right.x, right.y);
+          ctx.stroke();
+        }
+
+        // Quad perimeter
+        ctx.strokeStyle = '#f2f2f2';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        ctx.lineTo(pts[1].x, pts[1].y);
+        ctx.lineTo(pts[2].x, pts[2].y);
+        ctx.lineTo(pts[3].x, pts[3].y);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Crisp draggable corner handles with crosshairs
+        pts.forEach((p, idx) => {
+          const active = idx === state.dragIdx;
+          const r = active ? 16 : 13;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = active ? '#ffffff' : 'rgba(10, 10, 10, 0.8)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#f2f2f2';
+          ctx.stroke();
+
+          // Inner crosshair
+          ctx.strokeStyle = active ? '#0a0a0a' : '#f2f2f2';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y);
+          ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5);
+          ctx.stroke();
+        });
+      }
+
+      function lerpPt(a, b, t) {
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+
+      function bilerp(pts, u, v) {
+        const top = lerpPt(pts[0], pts[1], u);
+        const bot = lerpPt(pts[3], pts[2], u);
+        return lerpPt(top, bot, v);
+      }
+
+      // Lightweight 2D affine triangle warp (zero OpenCV / WebGL)
+      function drawAffineTriangle(targetCtx, srcImg, s0, s1, s2, d0, d1, d2) {
+        targetCtx.save();
+
+        // Slight 0.5px outward expansion prevents sub-pixel seams between triangles
+        const cx = (d0.x + d1.x + d2.x) / 3;
+        const cy = (d0.y + d1.y + d2.y) / 3;
+        const pad = (pt) => {
+          const dx = pt.x - cx;
+          const dy = pt.y - cy;
+          const len = Math.hypot(dx, dy) || 1;
+          return { x: pt.x + (dx / len) * 0.55, y: pt.y + (dy / len) * 0.55 };
+        };
+
+        const p0 = pad(d0);
+        const p1 = pad(d1);
+        const p2 = pad(d2);
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(p0.x, p0.y);
+        targetCtx.lineTo(p1.x, p1.y);
+        targetCtx.lineTo(p2.x, p2.y);
+        targetCtx.closePath();
+        targetCtx.clip();
+
+        const denom = s0.x * (s1.y - s2.y) + s1.x * (s2.y - s0.y) + s2.x * (s0.y - s1.y);
+        if (Math.abs(denom) < 1e-6) {
+          targetCtx.restore();
+          return;
+        }
+
+        const a = (d0.x * (s1.y - s2.y) + d1.x * (s2.y - s0.y) + d2.x * (s0.y - s1.y)) / denom;
+        const b = (d0.y * (s1.y - s2.y) + d1.y * (s2.y - s0.y) + d2.y * (s0.y - s1.y)) / denom;
+        const c = (d0.x * (s2.x - s1.x) + d1.x * (s0.x - s2.x) + d2.x * (s1.x - s0.x)) / denom;
+        const d = (d0.y * (s2.x - s1.x) + d1.y * (s0.x - s2.x) + d2.y * (s1.x - s0.x)) / denom;
+        const e = (d0.x * (s1.x * s2.y - s2.x * s1.y) + d1.x * (s2.x * s0.y - s0.x * s2.y) + d2.x * (s0.x * s1.y - s1.x * s0.y)) / denom;
+        const f = (d0.y * (s1.x * s2.y - s2.x * s1.y) + d1.y * (s2.x * s0.y - s0.x * s2.y) + d2.y * (s0.x * s1.y - s1.x * s0.y)) / denom;
+
+        targetCtx.transform(a, b, c, d, e, f);
+        targetCtx.drawImage(srcImg, 0, 0);
+        targetCtx.restore();
+      }
+
+      function saveFlattenedTexture() {
+        if (!state.frozenCanvas) return;
+
+        const src = state.frozenCanvas;
+        const vw = src.width;
+        const vh = src.height;
+        const cw = el.canvas.width;
+        const ch = el.canvas.height;
+        const cover = getCoverRect(vw, vh, cw, ch);
+
+        // Map viewport-normalized corner coordinates accurately into frozen video pixel coordinates
+        const srcPts = state.corners.map((p) => {
+          const vx = p.x * cw;
+          const vy = p.y * ch;
+          return {
+            x: Math.max(0, Math.min(vw, (vx - cover.offsetX) * (vw / cover.drawW))),
+            y: Math.max(0, Math.min(vh, (vy - cover.offsetY) * (vh / cover.drawH)))
+          };
+        });
+
+        // Preserve natural aspect ratio of pinned quad, capped at 512px on longest edge
+        const topW = Math.hypot(srcPts[1].x - srcPts[0].x, srcPts[1].y - srcPts[0].y);
+        const botW = Math.hypot(srcPts[2].x - srcPts[3].x, srcPts[2].y - srcPts[3].y);
+        const leftH = Math.hypot(srcPts[3].x - srcPts[0].x, srcPts[3].y - srcPts[0].y);
+        const rightH = Math.hypot(srcPts[2].x - srcPts[1].x, srcPts[2].y - srcPts[1].y);
+
+        const avgW = (topW + botW) * 0.5;
+        const avgH = (leftH + rightH) * 0.5 || 1;
+        const aspect = Math.max(0.2, Math.min(5.0, avgW / avgH));
+
+        const outW = aspect >= 1 ? MAX_TEXTURE_EDGE : Math.max(64, Math.round(MAX_TEXTURE_EDGE * aspect));
+        const outH = aspect >= 1 ? Math.max(64, Math.round(MAX_TEXTURE_EDGE / aspect)) : MAX_TEXTURE_EDGE;
+
+        let outCanvas = document.createElement('canvas');
+        outCanvas.width = outW;
+        outCanvas.height = outH;
+        const octx = outCanvas.getContext('2d');
+
+        // 8x8 subdivided affine mesh for smooth perspective correction
+        const steps = 8;
+        for (let r = 0; r < steps; r++) {
+          const v0 = r / steps;
+          const v1 = (r + 1) / steps;
+          for (let c = 0; c < steps; c++) {
+            const u0 = c / steps;
+            const u1 = (c + 1) / steps;
+
+            const sTL = bilerp(srcPts, u0, v0);
+            const sTR = bilerp(srcPts, u1, v0);
+            const sBR = bilerp(srcPts, u1, v1);
+            const sBL = bilerp(srcPts, u0, v1);
+
+            const dTL = { x: u0 * outW, y: v0 * outH };
+            const dTR = { x: u1 * outW, y: v0 * outH };
+            const dBR = { x: u1 * outW, y: v1 * outH };
+            const dBL = { x: u0 * outW, y: v1 * outH };
+
+            drawAffineTriangle(octx, src, sTL, sTR, sBR, dTL, dTR, dBR);
+            drawAffineTriangle(octx, src, sTL, sBR, sBL, dTL, dBR, dBL);
+          }
+        }
+
+        const jpegDataUrl = outCanvas.toDataURL('image/jpeg', JPEG_QUALITY);
+
+        // Immediately clear and null temporary output canvas
+        outCanvas.width = 0;
+        outCanvas.height = 0;
+        outCanvas = null;
+
+        // Save or update record in localStorage
+        const upc = (state.activeRecord && state.activeRecord.upc)
+          ? state.activeRecord.upc
+          : `SKU-${Date.now().toString().slice(-8)}`;
+
+        const existing = findRecordByUpc(upc);
+        const saved = upsertRecord({
+          upc,
+          name: (state.activeRecord && state.activeRecord.name && state.activeRecord.name !== '...')
+            ? state.activeRecord.name
+            : (existing ? existing.name : 'UNRECOGNIZED'),
+          brand: (state.activeRecord && state.activeRecord.brand) || (existing ? existing.brand : ''),
+          quantity: (state.activeRecord && state.activeRecord.quantity) || (existing ? existing.quantity : ''),
+          texture: jpegDataUrl,
+          widthMm: existing ? (existing.widthMm || '') : '',
+          heightMm: existing ? (existing.heightMm || '') : '',
+          depthMm: existing ? (existing.depthMm || '') : ''
+        });
+
+        state.activeUpc = saved.upc;
+        state.activeRecord = { ...saved };
+        renderActiveReadout();
+
+        // Exit crop mode (nulls frozenCanvas) and return to live scanning
+        exitCropMode();
+        setStatus('SAVED');
+        setTimeout(() => {
+          if (state.mode === 'LIVE') setStatus('LIVE');
+        }, 1200);
+      }
+
+      // =====================================================================
+      // Pointer / Touch Dragging for 4 Corner Handles
+      // =====================================================================
+
+      function getNormalizedViewportPoint(clientX, clientY) {
+        const rect = el.canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0.02, Math.min(0.98, (clientX - rect.left) / (rect.width || 1))),
+          y: Math.max(0.02, Math.min(0.98, (clientY - rect.top) / (rect.height || 1)))
+        };
+      }
+
+      function handlePointerDown(clientX, clientY) {
+        if (state.mode !== 'CROP') return;
+        const p = getNormalizedViewportPoint(clientX, clientY);
+        let bestIdx = -1;
+        let minDist = 0.16; // Generous touch hit area
+
+        state.corners.forEach((c, idx) => {
+          const d = Math.hypot(c.x - p.x, c.y - p.y);
+          if (d < minDist) {
+            minDist = d;
+            bestIdx = idx;
+          }
+        });
+        state.dragIdx = bestIdx;
+      }
+
+      function handlePointerMove(clientX, clientY) {
+        if (state.mode !== 'CROP' || state.dragIdx === -1) return;
+        state.corners[state.dragIdx] = getNormalizedViewportPoint(clientX, clientY);
+      }
+
+      function handlePointerUp() {
+        state.dragIdx = -1;
+      }
+
+      // =====================================================================
+      // Shelf-Spec / DB Drawer
+      // =====================================================================
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function renderDbDrawer() {
+        if (state.records.length === 0) {
+          el.dbList.innerHTML = '<div class="py-8 text-center font-mono-code text-xs text-[#888888]">—</div>';
+          return;
+        }
+
+        el.dbList.innerHTML = state.records.map((rec) => `
+          <div class="db-row flex items-center gap-2.5 p-2 rounded-lg bg-[#141414] border border-[#262626]" data-upc="${escapeHtml(rec.upc)}">
+            <button type="button" class="select-sku shrink-0 w-12 h-12 rounded bg-[#0a0a0a] border border-[#262626] overflow-hidden flex items-center justify-center">
+              ${rec.texture
+                ? `<img src="${rec.texture}" alt="" class="w-full h-full object-contain" />`
+                : '<span class="font-mono-code text-[10px] text-[#888888]">—</span>'}
+            </button>
+
+            <div class="min-w-0 flex-1 flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" class="select-sku font-mono-code text-[11px] text-[#888888] truncate text-left">
+                  ${escapeHtml(rec.upc)}
+                </button>
+                <button type="button" class="delete-sku px-1.5 py-0.5 rounded text-[#888888] hover:text-[#f2f2f2] font-mono-code text-xs">
+                  ×
+                </button>
+              </div>
+
+              <input type="text" value="${escapeHtml(rec.name)}" placeholder="UNRECOGNIZED"
+                class="edit-name w-full bg-[#0a0a0a] border border-[#262626] focus:border-[#f2f2f2] focus:outline-none rounded px-2 py-1 text-xs font-semibold text-[#f2f2f2]" />
+
+              <div class="grid grid-cols-3 gap-1">
+                <input type="number" inputmode="decimal" value="${escapeHtml(rec.widthMm)}" placeholder="W"
+                  class="edit-w bg-[#0a0a0a] border border-[#262626] focus:border-[#f2f2f2] focus:outline-none rounded px-1.5 py-0.5 font-mono-code text-[10px] text-[#f2f2f2] placeholder-[#555555]" />
+                <input type="number" inputmode="decimal" value="${escapeHtml(rec.heightMm)}" placeholder="H"
+                  class="edit-h bg-[#0a0a0a] border border-[#262626] focus:border-[#f2f2f2] focus:outline-none rounded px-1.5 py-0.5 font-mono-code text-[10px] text-[#f2f2f2] placeholder-[#555555]" />
+                <input type="number" inputmode="decimal" value="${escapeHtml(rec.depthMm)}" placeholder="D"
+                  class="edit-d bg-[#0a0a0a] border border-[#262626] focus:border-[#f2f2f2] focus:outline-none rounded px-1.5 py-0.5 font-mono-code text-[10px] text-[#f2f2f2] placeholder-[#555555]" />
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        // Bind row interactions
+        el.dbList.querySelectorAll('.db-row').forEach((row) => {
+          const upc = row.dataset.upc;
+
+          row.querySelectorAll('.select-sku').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const rec = findRecordByUpc(upc);
+              if (rec) {
+                state.activeUpc = rec.upc;
+                state.activeRecord = { ...rec };
+                renderActiveReadout();
+                closeDbDrawer();
+              }
+            });
+          });
+
+          const bindAutoSave = (selector, field) => {
+            const input = row.querySelector(selector);
+            input.addEventListener('change', () => {
+              const rec = findRecordByUpc(upc);
+              if (!rec) return;
+              rec[field] = input.value.trim();
+              rec.updatedAt = Date.now();
+              persistRecords();
+              if (state.activeUpc === upc) {
+                state.activeRecord = { ...rec };
+                renderActiveReadout();
+              }
+            });
+          };
+
+          bindAutoSave('.edit-name', 'name');
+          bindAutoSave('.edit-w', 'widthMm');
+          bindAutoSave('.edit-h', 'heightMm');
+          bindAutoSave('.edit-d', 'depthMm');
+
+          row.querySelector('.delete-sku').addEventListener('click', () => {
+            state.records = state.records.filter((r) => r.upc !== upc);
+            persistRecords();
+            if (state.activeUpc === upc) {
+              state.activeUpc = null;
+              state.activeRecord = null;
+              renderActiveReadout();
+            }
+            renderDbDrawer();
+          });
+        });
+      }
+
+      function openDbDrawer() {
+        resetClearConfirm();
+        renderDbDrawer();
+        el.dbDrawer.classList.remove('hidden');
+      }
+
+      function closeDbDrawer() {
+        resetClearConfirm();
+        el.dbDrawer.classList.add('hidden');
+      }
+
+      function resetClearConfirm() {
+        state.clearArmed = false;
+        if (state.clearTimer) {
+          clearTimeout(state.clearTimer);
+          state.clearTimer = null;
+        }
+        el.clearDbBtn.textContent = 'CLEAR';
+        el.clearDbBtn.classList.remove('bg-[#f2f2f2]', 'text-[#0a0a0a]');
+        el.clearDbBtn.classList.add('bg-[#141414]', 'text-[#888888]');
+      }
+
+      function handleClearDbClick() {
+        if (state.records.length === 0) return;
+
+        if (!state.clearArmed) {
+          state.clearArmed = true;
+          el.clearDbBtn.textContent = 'CONFIRM';
+          el.clearDbBtn.classList.remove('bg-[#141414]', 'text-[#888888]');
+          el.clearDbBtn.classList.add('bg-[#f2f2f2]', 'text-[#0a0a0a]');
+          state.clearTimer = setTimeout(resetClearConfirm, 3000);
+          return;
+        }
+
+        state.records = [];
+        state.activeUpc = null;
+        state.activeRecord = null;
+        persistRecords();
+        renderActiveReadout();
+        renderDbDrawer();
+        resetClearConfirm();
+      }
+
+      function exportRecordsJson() {
+        const blob = new Blob([JSON.stringify(state.records, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'stocking_units.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // =====================================================================
+      // Event Listeners & Boot
+      // =====================================================================
+
+      el.captureBtn.addEventListener('click', enterCropMode);
+      el.retakeBtn.addEventListener('click', exitCropMode);
+      el.saveBtn.addEventListener('click', saveFlattenedTexture);
+      el.retryCameraBtn.addEventListener('click', initCamera);
+
+      el.dbToggleBtn.addEventListener('click', openDbDrawer);
+      el.closeDbBtn.addEventListener('click', closeDbDrawer);
+      el.exportJsonBtn.addEventListener('click', exportRecordsJson);
+      el.clearDbBtn.addEventListener('click', handleClearDbClick);
+
+      // Mouse events for 4-corner handles
+      el.canvas.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', handlePointerUp);
+
+      // Touch events for 4-corner handles
+      el.canvas.addEventListener('touchstart', (e) => {
+        if (state.mode === 'CROP' && e.touches.length > 0) {
+          e.preventDefault();
+          handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchmove', (e) => {
+        if (state.mode === 'CROP' && state.dragIdx !== -1 && e.touches.length > 0) {
+          e.preventDefault();
+          handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchend', handlePointerUp);
+      window.addEventListener('touchcancel', handlePointerUp);
+
+      window.addEventListener('resize', syncCanvasSize);
+
+      // Boot
+      loadRecords();
+      renderActiveReadout();
+      initCamera();
+    })();
+  </script>
+</body>
+</html>

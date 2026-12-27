@@ -241,5 +241,230 @@
     "color": "#d9efff",
     "path": "./apps/tiltscan-grocery-barcode-scanner/",
     "date": "12-26-2026"
+  },
+  {
+    "name": "Chaotic Attractor",
+    "description": "Explore a three-dimensional chaotic system and its attractor.",
+    "category": "Science",
+    "icon": "◎",
+    "color": "#e4dfff",
+    "path": "./apps/chaotic-attractor/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Profound Chaos",
+    "description": "Explore a dynamic, visual cosmic chaos experience.",
+    "category": "Creative",
+    "icon": "✳",
+    "color": "#e4dfff",
+    "path": "./apps/chaotic-cosmos/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Chaotic Fractal Visualizer",
+    "description": "Create and explore animated fractal patterns.",
+    "category": "Creative",
+    "icon": "✺",
+    "color": "#e4dfff",
+    "path": "./apps/chaotic-fractal-visualizer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Emergent Color-Charge Simulation",
+    "description": "Explore emergent color patterns from interacting charges.",
+    "category": "Simulation",
+    "icon": "◉",
+    "color": "#d9efff",
+    "path": "./apps/continuous-color-charge-simulation/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Cosmic Psychedelic Visualizer",
+    "description": "A colorful interactive visualization inspired by the cosmos.",
+    "category": "Creative",
+    "icon": "✧",
+    "color": "#e4dfff",
+    "path": "./apps/cosmic-visualizer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Cox Farms Market & Sugoi Sushi 3D",
+    "description": "Explore a 3D architectural model of Cox Farms Market and Sugoi Sushi.",
+    "category": "Simulation",
+    "icon": "▦",
+    "color": "#d9efff",
+    "path": "./apps/cox-farms-market-3d-architectural-model/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "EAN-13 Barcode Studio",
+    "description": "Create and inspect EAN-13 barcodes.",
+    "category": "Tools",
+    "icon": "▥",
+    "color": "#d9efff",
+    "path": "./apps/ean-13-barcode-studio/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Equilibrium",
+    "description": "Explore balance and changing forces in an interactive experience.",
+    "category": "Simulation",
+    "icon": "⚖",
+    "color": "#d9f5e5",
+    "path": "./apps/equilibrium/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Fractal Chaos",
+    "description": "Explore a full-screen interactive chaos visualization.",
+    "category": "Creative",
+    "icon": "✺",
+    "color": "#e4dfff",
+    "path": "./apps/fractal-chaos/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Your Lifetime Galactic Path",
+    "description": "Visualize the journey Earth takes through the galaxy over a lifetime.",
+    "category": "Science",
+    "icon": "✧",
+    "color": "#d9efff",
+    "path": "./apps/full-life-trajectory-visualizer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Human Lifetime Photon Emission",
+    "description": "Visualize photon emissions over a human lifetime, from birth to Earth.",
+    "category": "Science",
+    "icon": "☼",
+    "color": "#fff0c2",
+    "path": "./apps/human-lifetime-photon-emission-visualizer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "OmniScan Hybrid",
+    "description": "Scan barcodes with a native Android option and a browser fallback.",
+    "category": "Tools",
+    "icon": "▣",
+    "color": "#d9efff",
+    "path": "./apps/hybrid-android-barcode-qr-scanner/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "KeHE Label Scanner",
+    "description": "Scan and read KeHE product labels.",
+    "category": "Tools",
+    "icon": "▣",
+    "color": "#d9efff",
+    "path": "./apps/kehe-label-scanner/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Kinematics: Acceleration to Pop",
+    "description": "Explore kinematics and the relationship between acceleration and motion.",
+    "category": "Learning",
+    "icon": "↗",
+    "color": "#d9efff",
+    "path": "./apps/kinematics-explorer/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "OmniScale Space-Time Framework",
+    "description": "Explore a framework for traversing scales across space and time.",
+    "category": "Science",
+    "icon": "◎",
+    "color": "#d9efff",
+    "path": "./apps/omniscale-universe-framework/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "OpenSpec",
+    "description": "Explore an interactive 3D software architecture.",
+    "category": "Learning",
+    "icon": "⌘",
+    "color": "#d9efff",
+    "path": "./apps/openspec-3d-interactive-architecture/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "OmniScan",
+    "description": "Scan QR codes and barcodes with a grocery-focused scanner.",
+    "category": "Tools",
+    "icon": "▣",
+    "color": "#d9efff",
+    "path": "./apps/qr-barcode-scanner-app/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Quantum Singularity",
+    "description": "Explore an interactive three-dimensional quantum singularity.",
+    "category": "Science",
+    "icon": "◉",
+    "color": "#e4dfff",
+    "path": "./apps/quantum-singularity-3d/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Multi-Scale Spacetime Traversal Engine",
+    "description": "Traverse interactive views of spacetime at multiple scales.",
+    "category": "Science",
+    "icon": "✧",
+    "color": "#d9efff",
+    "path": "./apps/scale-traversal-engine/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Stocking Unit App (Alternate)",
+    "description": "Configure a stocking unit and manage its product details.",
+    "category": "Inventory",
+    "icon": "▥",
+    "color": "#d9efff",
+    "path": "./apps/stocking-unit-app-2/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Store Inventory Lifecycle Model",
+    "description": "Explore product and inventory lifecycles across a store.",
+    "category": "Simulation",
+    "icon": "↗",
+    "color": "#d9f5e5",
+    "path": "./apps/store-inventory-model/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "The Boundary Equation",
+    "description": "Explore an interactive visualization of boundary relationships.",
+    "category": "Science",
+    "icon": "⊙",
+    "color": "#e4dfff",
+    "path": "./apps/the-boundary-equation-v2/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "The Planetary Heat Engine",
+    "description": "Explore a 3D visualization of planetary heat and energy flows.",
+    "category": "Science",
+    "icon": "☼",
+    "color": "#fff0c2",
+    "path": "./apps/the-planetary-heat-engine-3d-visualization/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "The Meta Sublime",
+    "description": "Explore a visual meditation on scale and the sublime.",
+    "category": "Creative",
+    "icon": "✧",
+    "color": "#e4dfff",
+    "path": "./apps/velvety-sublime/",
+    "date": "12-26-2026"
+  },
+  {
+    "name": "Whole-Store Product Identification Architecture",
+    "description": "Explore an enterprise architecture for identifying products across a store.",
+    "category": "Learning",
+    "icon": "⌘",
+    "color": "#d9efff",
+    "path": "./apps/whole-store-enterprise-product-identification-architecture/",
+    "date": "12-26-2026"
   }
 ]

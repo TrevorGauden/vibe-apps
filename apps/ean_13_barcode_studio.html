@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EAN-13 Barcode Studio</title>
+  <style>
+    /* ==========================================================================
+       CSS Custom Properties & Theme System (Light & Dark Mode)
+       Zero external font/style dependencies for 100% offline reliability
+       ========================================================================== */
+    :root {
+      --bg-app: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-card-subtle: #f8fafc;
+      --bg-input: #ffffff;
+      --border-color: #e2e8f0;
+      --border-focus: #2563eb;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-text: #ffffff;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0b0f19;
+      --bg-card: #111827;
+      --bg-card-subtle: #1f2937;
+      --bg-input: #0f172a;
+      --border-color: #293548;
+      --border-focus: #3b82f6;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-text: #ffffff;
+      --success-bg: rgba(6, 95, 70, 0.28);
+      --success-border: rgba(16, 185, 129, 0.4);
+      --success-text: #6ee7b7;
+      --error-bg: rgba(153, 27, 27, 0.28);
+      --error-border: rgba(248, 113, 113, 0.4);
+      --error-text: #fca5a5;
+      --warn-bg: rgba(146, 64, 14, 0.28);
+      --warn-border: rgba(251, 191, 36, 0.4);
+      --warn-text: #fcd34d;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .app-container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 16px 16px 40px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .theme-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--border-focus);
+    }
+
+    .theme-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    /* Barcode Preview Stage - Always High-Contrast Pure White Card for Scanner Reliability */
+    .preview-stage {
+      background: #ffffff;
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: auto;
+      min-height: 190px;
+      position: relative;
+    }
+
+    .preview-stage canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .preview-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Status Pill */
+    .status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-size: 0.88rem;
+      font-weight: 500;
+      margin-top: 14px;
+    }
+
+    .status-banner.valid {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success-text);
+    }
+
+    .status-banner.invalid {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .status-banner.auto {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .fix-btn {
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: #dc2626;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .fix-btn:hover {
+      background: #b91c1c;
+    }
+
+    .fix-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .value-badge {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="text"],
+    input[type="tel"],
+    select {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-color);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input.code-input {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding-right: 48px;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .clear-input-btn {
+      position: absolute;
+      right: 8px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: none;
+      background: var(--bg-card-subtle);
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .clear-input-btn:hover {
+      color: var(--text-primary);
+    }
+
+    /* Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 36px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-color);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      margin-top: -9px;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Action Buttons */
+    .actions-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    @media (min-width: 560px) {
+      .actions-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .btn {
+      min-height: 48px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--border-focus);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Parity & Bit Inspector Accordion */
+    details.spec-details {
+      margin-top: 6px;
+      border-top: 1px solid var(--border-color);
+      padding-top: 14px;
+    }
+
+    details.spec-details summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      user-select: none;
+      padding: 4px 0;
+    }
+
+    .bit-breakdown {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-color);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      overflow-x: auto;
+      line-height: 1.7;
+    }
+
+    /* Toast Notification (Non-blocking replacement for alert) */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 1000;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">EAN-13 Barcode Studio</h1>
+          <p class="brand-sub">Offline ISO/IEC 15420 High-Precision Generator</p>
+        </div>
+      </div>
+
+      <button type="button" id="themeToggleBtn" class="theme-btn" aria-label="Toggle color theme">
+        <span id="themeIcon" aria-hidden="true">🌙</span>
+        <span id="themeText">Dark</span>
+      </button>
+    </header>
+
+    <!-- Primary Barcode Preview Card -->
+    <section class="card" aria-label="Barcode Preview">
+      <div class="preview-stage" id="previewStage">
+        <canvas id="barcodeCanvas"></canvas>
+      </div>
+
+      <div class="preview-meta">
+        <span id="dimensionsInfo">Modules: 113X (11X left + 95X symbol + 7X right)</span>
+        <span id="parityPatternInfo">Parity: LLLLLL</span>
+      </div>
+
+      <!-- Checksum / Validation Banner -->
+      <div id="statusBanner" class="status-banner valid" role="status" aria-live="polite">
+        <div class="status-left">
+          <span id="statusIcon" aria-hidden="true">✓</span>
+          <span id="statusMessage">Valid EAN-13 barcode (Check digit: 4)</span>
+        </div>
+        <button type="button" id="fixCheckDigitBtn" class="fix-btn" style="display: none;">
+          Fix Check Digit
+        </button>
+      </div>
+
+      <!-- Export & Copy Buttons -->
+      <div class="actions-grid">
+        <button type="button" id="downloadPngBtn" class="btn btn-primary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Download PNG
+        </button>
+
+        <button type="button" id="downloadSvgBtn" class="btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+          </svg>
+          Download SVG
+        </button>
+
+        <button type="button" id="copyPngBtn" class="btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          Copy PNG
+        </button>
+      </div>
+    </section>
+
+    <!-- Barcode Configuration Card -->
+    <section class="card" aria-label="Barcode Settings">
+      <div class="form-grid">
+        <!-- GTIN / EAN-13 Input -->
+        <div class="field-group">
+          <div class="field-label-row">
+            <label for="eanInput">EAN-13 Number (12 or 13 digits)</label>
+            <span class="value-badge" id="digitCounter">13 / 13 digits</span>
+          </div>
+          <div class="input-wrapper">
+            <input
+              type="tel"
+              id="eanInput"
+              class="code-input"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="13"
+              value="9999000181224"
+              placeholder="Enter 12 or 13 digits"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="clearInputBtn" class="clear-input-btn" title="Clear digits" aria-label="Clear digits">
+              ×
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional Caption / Product Label -->
+        <div class="form-grid form-grid-2">
+          <div class="field-group">
+            <label for="labelInput">Optional Product Label / Caption</label>
+            <input
+              type="text"
+              id="labelInput"
+              maxlength="48"
+              placeholder="e.g., SKU-9999000181224 • Retail Unit"
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="labelPosition">Label Position</label>
+            <select id="labelPosition">
+              <option value="top" selected>Above Barcode</option>
+              <option value="bottom">Below Barcode</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Module Width & Bar Height Sliders -->
+        <div class="form-grid form-grid-2">
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="moduleWidthSlider">Module Width (X-Dimension)</label>
+              <span class="value-badge" id="moduleWidthVal">3 px</span>
+            </div>
+            <input type="range" id="moduleWidthSlider" min="2" max="6" step="1" value="3" />
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="barHeightSlider">Bar Height</label>
+              <span class="value-badge" id="barHeightVal">110 px</span>
+            </div>
+            <input type="range" id="barHeightSlider" min="60" max="200" step="5" value="110" />
+          </div>
+        </div>
+
+        <!-- Technical Bitstream Breakdown -->
+        <details class="spec-details">
+          <summary>View EAN-13 Guard &amp; Bitstream Encoding Breakdown</summary>
+          <div class="bit-breakdown" id="bitBreakdown"></div>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <!-- Non-blocking Toast Message -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * EAN-13 Strict Specification Constants & Encoding Engine (ISO/IEC 15420)
+     * =========================================================================
+     */
+    const EAN13_SPEC = {
+      // Left-hand Odd Parity (L-code): starts with 0, ends with 1, odd number of 1s
+      L_CODES: [
+        "0001101", // 0
+        "0011001", // 1
+        "0010011", // 2
+        "0111101", // 3
+        "0100011", // 4
+        "0110001", // 5
+        "0101111", // 6
+        "0111011", // 7
+        "0110111", // 8
+        "0001011"  // 9
+      ],
+      // Left-hand Even Parity (G-code): bitwise reverse of R-code, even number of 1s
+      G_CODES: [
+        "0100111", // 0
+        "0110011", // 1
+        "0011011", // 2
+        "0100001", // 3
+        "0011101", // 4
+        "0111001", // 5
+        "0000101", // 6
+        "0010001", // 7
+        "0001001", // 8
+        "0010111"  // 9
+      ],
+      // Right-hand Even Parity (R-code): bitwise complement of L-code, starts with 1, ends with 0
+      R_CODES: [
+        "1110010", // 0
+        "1100110", // 1
+        "1101100", // 2
+        "1000010", // 3
+        "1011100", // 4
+        "1001110", // 5
+        "1010000", // 6
+        "1000100", // 7
+        "1001000", // 8
+        "1110100"  // 9
+      ],
+      // Parity pattern for Left Group (digits 2..7) determined by First Digit (digit 1)
+      FIRST_DIGIT_PARITY: [
+        "LLLLLL", // 0 (UPC-A compatible)
+        "LLGLGG", // 1
+        "LLGGLG", // 2
+        "LLGGGL", // 3
+        "LGLLGG", // 4
+        "LGGLLG", // 5
+        "LGGGLL", // 6
+        "LGLGLG", // 7
+        "LGLGGL", // 8
+        "LGGLGL"  // 9
+      ],
+      START_GUARD: "101",
+      CENTER_GUARD: "01010",
+      END_GUARD: "101",
+      QUIET_LEFT_MODULES: 11,
+      QUIET_RIGHT_MODULES: 7
+    };
+
+    /**
+     * Computes the official GS1 / EAN-13 check digit from the first 12 digits.
+     * Positions from right to left (excluding check digit) are weighted 3, 1, 3, 1...
+     * Equivalent from left (index 0..11): even index * 1, odd index * 3.
+     *
+     * @param {string} twelveDigits - String of exactly 12 numeric characters
+     * @returns {number} Check digit (0-9)
+     */
+    function calculateEAN13CheckDigit(twelveDigits) {
+      let sum = 0;
+      for (let i = 0; i < 12; i++) {
+        const digit = parseInt(twelveDigits[i], 10);
+        sum += (i % 2 === 0) ? digit : digit * 3;
+      }
+      const remainder = sum % 10;
+      return remainder === 0 ? 0 : 10 - remainder;
+    }
+
+    /**
+     * Validates input string and builds the complete EAN-13 encoding structure.
+     *
+     * @param {string} rawInput - Digits entered by user
+     * @returns {object} Validation result and encoded symbol metadata
+     */
+    function encodeEAN13(rawInput) {
+      const cleaned = (rawInput || "").replace(/\D/g, "").slice(0, 13);
+
+      if (cleaned.length < 12) {
+        return {
+          ok: false,
+          cleaned,
+          reason: `Enter ${12 - cleaned.length} more digit${12 - cleaned.length === 1 ? "" : "s"} (12 digits for auto check digit, or full 13 digits).`
+        };
+      }
+
+      const base12 = cleaned.slice(0, 12);
+      const expectedCheck = calculateEAN13CheckDigit(base12);
+      let full13 = "";
+      let mode = "valid"; // 'valid' | 'auto' | 'invalid'
+      let enteredCheck = null;
+
+      if (cleaned.length === 12) {
+        full13 = base12 + String(expectedCheck);
+        mode = "auto";
+      } else {
+        enteredCheck = parseInt(cleaned[12], 10);
+        full13 = cleaned;
+        mode = enteredCheck === expectedCheck ? "valid" : "invalid";
+      }
+
+      const firstDigit = parseInt(full13[0], 10);
+      const parityPattern = EAN13_SPEC.FIRST_DIGIT_PARITY[firstDigit];
+      const leftDigits = full13.slice(1, 7);
+      const rightDigits = full13.slice(7, 13);
+
+      let leftBits = "";
+      const leftDetails = [];
+      for (let i = 0; i < 6; i++) {
+        const d = parseInt(leftDigits[i], 10);
+        const encType = parityPattern[i];
+        const bits = encType === "L" ? EAN13_SPEC.L_CODES[d] : EAN13_SPEC.G_CODES[d];
+        leftBits += bits;
+        leftDetails.push({ digit: d, parity: encType, bits });
+      }
+
+      let rightBits = "";
+      const rightDetails = [];
+      for (let i = 0; i < 6; i++) {
+        const d = parseInt(rightDigits[i], 10);
+        const bits = EAN13_SPEC.R_CODES[d];
+        rightBits += bits;
+        rightDetails.push({ digit: d, parity: "R", bits });
+      }
+
+      // Full 95-module symbol bitstring:
+      // 3 (Start) + 42 (Left) + 5 (Center) + 42 (Right) + 3 (End) = 95 modules
+      const fullBits =
+        EAN13_SPEC.START_GUARD +
+        leftBits +
+        EAN13_SPEC.CENTER_GUARD +
+        rightBits +
+        EAN13_SPEC.END_GUARD;
+
+      return {
+        ok: true,
+        cleaned,
+        base12,
+        full13,
+        firstDigit,
+        leftDigits,
+        rightDigits,
+        expectedCheck,
+        enteredCheck,
+        mode,
+        parityPattern,
+        leftBits,
+        rightBits,
+        fullBits,
+        leftDetails,
+        rightDetails
+      };
+    }
+
+    /**
+     * =========================================================================
+     * Layout Geometry & Dual Renderer (High-DPI HTML5 Canvas + Vector SVG)
+     * =========================================================================
+     */
+    function computeBarcodeMetrics(encoded, options) {
+      const X = options.moduleWidth; // Integer module width in CSS px
+      const barHeight = options.barHeight;
+      const labelText = (options.labelText || "").trim();
+      const labelPosition = options.labelPosition || "top";
+
+      const quietLeftModules = EAN13_SPEC.QUIET_LEFT_MODULES; // 11X
+      const symbolModules = 95;
+      const quietRightModules = EAN13_SPEC.QUIET_RIGHT_MODULES; // 7X
+      const totalModules = quietLeftModules + symbolModules + quietRightModules; // 113X
+
+      // Guard bars extend downward past standard data bars (classic EAN-13 spec)
+      const guardExtension = Math.max(10, Math.round(X * 4.5));
+      const fontSize = Math.max(13, Math.round(X * 5.2));
+      const labelFontSize = Math.max(13, Math.round(X * 4.4));
+
+      const topPadding = Math.max(12, X * 3);
+      const bottomPadding = Math.max(12, X * 3);
+      const labelBlockHeight = labelText ? labelFontSize + Math.max(10, X * 3) : 0;
+
+      const topLabelOffset = (labelText && labelPosition === "top") ? labelBlockHeight : 0;
+      const bottomLabelOffset = (labelText && labelPosition === "bottom") ? labelBlockHeight : 0;
+
+      const barsTopY = topPadding + topLabelOffset;
+      const standardBarBottomY = barsTopY + barHeight;
+      const guardBarBottomY = standardBarBottomY + guardExtension;
+      const digitBaselineY = standardBarBottomY + Math.round(fontSize * 1.05);
+
+      const width = totalModules * X;
+      const height = Math.max(guardBarBottomY, digitBaselineY + Math.round(fontSize * 0.25)) + bottomLabelOffset + bottomPadding;
+
+      const symbolStartX = quietLeftModules * X;
+      const symbolEndX = symbolStartX + symbolModules * X;
+
+      // Zone centers for crisp human-readable OCR-style digit alignment
+      // First digit sits cleanly inside the left quiet zone before the Start Guard
+      const firstDigitX = symbolStartX - Math.round(X * 4.8);
+      // Left data zone: modules 3..45 (42X wide)
+      const leftZoneStartX = symbolStartX + 3 * X;
+      const leftZoneWidth = 42 * X;
+      // Right data zone: modules 50..92 (42X wide)
+      const rightZoneStartX = symbolStartX + 50 * X;
+      const rightZoneWidth = 42 * X;
+
+      return {
+        X,
+        barHeight,
+        labelText,
+        labelPosition,
+        totalModules,
+        width,
+        height,
+        barsTopY,
+        standardBarBottomY,
+        guardBarBottomY,
+        digitBaselineY,
+        fontSize,
+        labelFontSize,
+        topPadding,
+        bottomPadding,
+        symbolStartX,
+        symbolEndX,
+        firstDigitX,
+        leftZoneStartX,
+        leftZoneWidth,
+        rightZoneStartX,
+        rightZoneWidth
+      };
+    }
+
+    /**
+     * Checks whether a given module index (0..94) belongs to Start, Center, or End Guard.
+     */
+    function isGuardModule(moduleIndex) {
+      return (
+        (moduleIndex >= 0 && moduleIndex <= 2) ||     // Start guard (101)
+        (moduleIndex >= 45 && moduleIndex <= 49) ||   // Center guard (01010)
+        (moduleIndex >= 92 && moduleIndex <= 94)      // End guard (101)
+      );
+    }
+
+    /**
+     * Renders the EAN-13 barcode onto the HTML5 2D Canvas with crisp integer snapping.
+     */
+    function renderToCanvas(canvas, encoded, options) {
+      const ctx = canvas.getContext("2d");
+      const dpr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+
+      if (!encoded.ok) {
+        const w = 420;
+        const h = 160;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        canvas.style.width = w + "px";
+        canvas.style.height = h + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = "#64748B";
+        ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Awaiting 12 or 13 numeric digits...", w / 2, h / 2);
+        return;
+      }
+
+      const m = computeBarcodeMetrics(encoded, options);
+
+      canvas.width = m.width * dpr;
+      canvas.height = m.height * dpr;
+      canvas.style.width = m.width + "px";
+      canvas.style.height = m.height + "px";
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+
+      // 1. Pure white background (#FFFFFF) including full quiet zones
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, m.width, m.height);
+
+      // 2. Optional Product Caption / Label
+      if (m.labelText) {
+        ctx.fillStyle = "#000000";
+        ctx.font = `600 ${m.labelFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        const centerX = m.symbolStartX + (95 * m.X) / 2;
+        if (m.labelPosition === "top") {
+          ctx.fillText(m.labelText, centerX, m.topPadding + m.labelFontSize * 0.85, m.width - 16);
+        } else {
+          ctx.fillText(m.labelText, centerX, m.height - m.bottomPadding * 0.65, m.width - 16);
+        }
+      }
+
+      // 3. Draw all 95 barcode modules in pure black (#000000)
+      ctx.fillStyle = "#000000";
+      for (let i = 0; i < 95; i++) {
+        if (encoded.fullBits[i] === "1") {
+          const x = m.symbolStartX + i * m.X;
+          const bottomY = isGuardModule(i) ? m.guardBarBottomY : m.standardBarBottomY;
+          ctx.fillRect(x, m.barsTopY, m.X, bottomY - m.barsTopY);
+        }
+      }
+
+      // 4. Draw OCR-style human-readable digits
+      ctx.fillStyle = "#000000";
+      ctx.font = `700 ${m.fontSize}px "OCR-B", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+
+      // First digit (Number System prefix) to the left of Start Guard
+      ctx.fillText(String(encoded.firstDigit), m.firstDigitX, m.digitBaselineY);
+
+      // 6 Left-group digits evenly spaced under left data zone (each digit spans 7X)
+      const leftStep = m.leftZoneWidth / 6;
+      for (let i = 0; i < 6; i++) {
+        const cx = m.leftZoneStartX + leftStep * (i + 0.5);
+        ctx.fillText(encoded.leftDigits[i], cx, m.digitBaselineY);
+      }
+
+      // 6 Right-group digits evenly spaced under right data zone (each digit spans 7X)
+      const rightStep = m.rightZoneWidth / 6;
+      for (let i = 0; i < 6; i++) {
+        const cx = m.rightZoneStartX + rightStep * (i + 0.5);
+        ctx.fillText(encoded.rightDigits[i], cx, m.digitBaselineY);
+      }
+    }
+
+    /**
+     * Generates a crisp, scalable, self-contained SVG string for vector printing.
+     */
+    function generateSVGString(encoded, options) {
+      const m = computeBarcodeMetrics(encoded, options);
+      const escapeXml = (str) =>
+        str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+      // Merge contiguous '1' modules of the same height into single <rect> elements for ultra-clean vector output
+      const rects = [];
+      let i = 0;
+      while (i < 95) {
+        if (encoded.fullBits[i] === "1") {
+          const guard = isGuardModule(i);
+          let run = 1;
+          while (i + run < 95 && encoded.fullBits[i + run] === "1" && isGuardModule(i + run) === guard) {
+            run++;
+          }
+          const x = m.symbolStartX + i * m.X;
+          const w = run * m.X;
+          const h = (guard ? m.guardBarBottomY : m.standardBarBottomY) - m.barsTopY;
+          rects.push(`<rect x="${x}" y="${m.barsTopY}" width="${w}" height="${h}" />`);
+          i += run;
+        } else {
+          i++;
+        }
+      }
+
+      const texts = [];
+      const monoFamily = `'OCR-B', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace`;
+      const sansFamily = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+
+      if (m.labelText) {
+        const centerX = (m.symbolStartX + (95 * m.X) / 2).toFixed(1);
+        const labelY =
+          m.labelPosition === "top"
+            ? (m.topPadding + m.labelFontSize * 0.85).toFixed(1)
+            : (m.height - m.bottomPadding * 0.65).toFixed(1);
+        texts.push(
+          `<text x="${centerX}" y="${labelY}" font-family="${sansFamily}" font-size="${m.labelFontSize}" font-weight="600" text-anchor="middle">${escapeXml(m.labelText)}</text>`
+        );
+      }
+
+      // First digit
+      texts.push(
+        `<text x="${m.firstDigitX}" y="${m.digitBaselineY}" font-family="${monoFamily}" font-size="${m.fontSize}" font-weight="700" text-anchor="middle">${encoded.firstDigit}</text>`
+      );
+
+      // Left 6 digits
+      const leftStep = m.leftZoneWidth / 6;
+      for (let idx = 0; idx < 6; idx++) {
+        const cx = (m.leftZoneStartX + leftStep * (idx + 0.5)).toFixed(2);
+        texts.push(
+          `<text x="${cx}" y="${m.digitBaselineY}" font-family="${monoFamily}" font-size="${m.fontSize}" font-weight="700" text-anchor="middle">${encoded.leftDigits[idx]}</text>`
+        );
+      }
+
+      // Right 6 digits
+      const rightStep = m.rightZoneWidth / 6;
+      for (let idx = 0; idx < 6; idx++) {
+        const cx = (m.rightZoneStartX + rightStep * (idx + 0.5)).toFixed(2);
+        texts.push(
+          `<text x="${cx}" y="${m.digitBaselineY}" font-family="${monoFamily}" font-size="${m.fontSize}" font-weight="700" text-anchor="middle">${encoded.rightDigits[idx]}</text>`
+        );
+      }
+
+      return [
+        `<?xml version="1.0" encoding="UTF-8"?>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${m.width}" height="${m.height}" viewBox="0 0 ${m.width} ${m.height}" shape-rendering="crispEdges">`,
+        `  <title>EAN-13 Barcode ${encoded.full13}</title>`,
+        `  <rect x="0" y="0" width="${m.width}" height="${m.height}" fill="#FFFFFF" />`,
+        `  <g fill="#000000">`,
+        `    ${rects.join("\n    ")}`,
+        `  </g>`,
+        `  <g fill="#000000" shape-rendering="geometricPrecision">`,
+        `    ${texts.join("\n    ")}`,
+        `  </g>`,
+        `</svg>`
+      ].join("\n");
+    }
+
+    /**
+     * =========================================================================
+     * Application State & UI Wiring
+     * =========================================================================
+     */
+    (function initApp() {
+      const eanInput = document.getElementById("eanInput");
+      const clearInputBtn = document.getElementById("clearInputBtn");
+      const labelInput = document.getElementById("labelInput");
+      const labelPosition = document.getElementById("labelPosition");
+      const moduleWidthSlider = document.getElementById("moduleWidthSlider");
+      const moduleWidthVal = document.getElementById("moduleWidthVal");
+      const barHeightSlider = document.getElementById("barHeightSlider");
+      const barHeightVal = document.getElementById("barHeightVal");
+      const digitCounter = document.getElementById("digitCounter");
+
+      const barcodeCanvas = document.getElementById("barcodeCanvas");
+      const dimensionsInfo = document.getElementById("dimensionsInfo");
+      const parityPatternInfo = document.getElementById("parityPatternInfo");
+      const statusBanner = document.getElementById("statusBanner");
+      const statusIcon = document.getElementById("statusIcon");
+      const statusMessage = document.getElementById("statusMessage");
+      const fixCheckDigitBtn = document.getElementById("fixCheckDigitBtn");
+      const bitBreakdown = document.getElementById("bitBreakdown");
+
+      const downloadPngBtn = document.getElementById("downloadPngBtn");
+      const downloadSvgBtn = document.getElementById("downloadSvgBtn");
+      const copyPngBtn = document.getElementById("copyPngBtn");
+
+      const themeToggleBtn = document.getElementById("themeToggleBtn");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeText = document.getElementById("themeText");
+      const toastEl = document.getElementById("toast");
+
+      let currentEncoded = null;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+        }, 2600);
+      }
+
+      // Theme initialization (respects system preference, toggleable anytime)
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        if (theme === "dark") {
+          themeIcon.textContent = "☀️";
+          themeText.textContent = "Light";
+        } else {
+          themeIcon.textContent = "🌙";
+          themeText.textContent = "Dark";
+        }
+      }
+
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(prefersDark ? "dark" : "light");
+
+      themeToggleBtn.addEventListener("click", () => {
+        const current = document.documentElement.getAttribute("data-theme");
+        applyTheme(current === "dark" ? "light" : "dark");
+      });
+
+      function getRenderOptions() {
+        return {
+          moduleWidth: parseInt(moduleWidthSlider.value, 10) || 3,
+          barHeight: parseInt(barHeightSlider.value, 10) || 110,
+          labelText: labelInput.value,
+          labelPosition: labelPosition.value
+        };
+      }
+
+      function updateBitBreakdown(encoded) {
+        if (!encoded.ok) {
+          bitBreakdown.textContent = "Enter 12 or 13 numeric digits to inspect the ISO/IEC 15420 bitstream.";
+          return;
+        }
+
+        const leftSummary = encoded.leftDetails
+          .map((item) => `${item.digit}(${item.parity}):${item.bits}`)
+          .join(" ");
+        const rightSummary = encoded.rightDetails
+          .map((item) => `${item.digit}(R):${item.bits}`)
+          .join(" ");
+
+        bitBreakdown.innerHTML = [
+          `<div><strong>Full GTIN-13:</strong> ${encoded.full13} (Prefix: ${encoded.firstDigit} → Parity: ${encoded.parityPattern})</div>`,
+          `<div><strong>Start Guard:</strong> ${EAN13_SPEC.START_GUARD}</div>`,
+          `<div><strong>Left Group:</strong>  ${leftSummary}</div>`,
+          `<div><strong>Center Guard:</strong> ${EAN13_SPEC.CENTER_GUARD}</div>`,
+          `<div><strong>Right Group:</strong> ${rightSummary}</div>`,
+          `<div><strong>End Guard:</strong>   ${EAN13_SPEC.END_GUARD}</div>`
+        ].join("");
+      }
+
+      function updateApp() {
+        // Strip any non-numeric characters on the fly
+        const raw = eanInput.value;
+        const digitsOnly = raw.replace(/\D/g, "").slice(0, 13);
+        if (raw !== digitsOnly) {
+          eanInput.value = digitsOnly;
+        }
+
+        digitCounter.textContent = `${digitsOnly.length} / 13 digits`;
+        const options = getRenderOptions();
+        moduleWidthVal.textContent = `${options.moduleWidth} px`;
+        barHeightVal.textContent = `${options.barHeight} px`;
+
+        const encoded = encodeEAN13(digitsOnly);
+        currentEncoded = encoded;
+
+        renderToCanvas(barcodeCanvas, encoded, options);
+        updateBitBreakdown(encoded);
+
+        const exportEnabled = encoded.ok;
+        downloadPngBtn.disabled = !exportEnabled;
+        downloadSvgBtn.disabled = !exportEnabled;
+        copyPngBtn.disabled = !exportEnabled;
+
+        if (!encoded.ok) {
+          statusBanner.className = "status-banner auto";
+          statusIcon.textContent = "ℹ";
+          statusMessage.textContent = encoded.reason;
+          fixCheckDigitBtn.style.display = "none";
+          parityPatternInfo.textContent = "Parity: —";
+          dimensionsInfo.textContent = `Modules: 113X (${113 * options.moduleWidth}px wide)`;
+          return;
+        }
+
+        const totalPxW = 113 * options.moduleWidth;
+        dimensionsInfo.textContent = `Modules: 113X (${totalPxW}px wide)`;
+        parityPatternInfo.textContent = `Lead "${encoded.firstDigit}" → ${encoded.parityPattern}`;
+
+        if (encoded.mode === "valid") {
+          statusBanner.className = "status-banner valid";
+          statusIcon.textContent = "✓";
+          statusMessage.textContent = `Valid EAN-13 barcode (Check digit: ${encoded.expectedCheck})`;
+          fixCheckDigitBtn.style.display = "none";
+        } else if (encoded.mode === "auto") {
+          statusBanner.className = "status-banner auto";
+          statusIcon.textContent = "⚡";
+          statusMessage.textContent = `Auto-calculated 13th check digit: ${encoded.expectedCheck} → ${encoded.full13}`;
+          fixCheckDigitBtn.style.display = "none";
+        } else {
+          statusBanner.className = "status-banner invalid";
+          statusIcon.textContent = "⚠";
+          statusMessage.textContent = `Invalid check digit "${encoded.enteredCheck}" — expected "${encoded.expectedCheck}"`;
+          fixCheckDigitBtn.style.display = "inline-block";
+        }
+      }
+
+      // Fix Check Digit button handler
+      fixCheckDigitBtn.addEventListener("click", () => {
+        if (currentEncoded && currentEncoded.base12) {
+          eanInput.value = currentEncoded.base12 + String(currentEncoded.expectedCheck);
+          updateApp();
+          showToast(`Fixed check digit to ${currentEncoded.expectedCheck}`);
+        }
+      });
+
+      // Clear button handler
+      clearInputBtn.addEventListener("click", () => {
+        eanInput.value = "";
+        eanInput.focus();
+        updateApp();
+      });
+
+      // Live input & slider listeners
+      eanInput.addEventListener("input", updateApp);
+      labelInput.addEventListener("input", updateApp);
+      labelPosition.addEventListener("change", updateApp);
+      moduleWidthSlider.addEventListener("input", updateApp);
+      barHeightSlider.addEventListener("input", updateApp);
+
+      // Download high-DPI PNG
+      downloadPngBtn.addEventListener("click", () => {
+        if (!currentEncoded || !currentEncoded.ok) return;
+        try {
+          barcodeCanvas.toBlob((blob) => {
+            if (!blob) {
+              showToast("Unable to generate PNG image.");
+              return;
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `EAN13-${currentEncoded.full13}.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`Downloaded EAN13-${currentEncoded.full13}.png`);
+          }, "image/png");
+        } catch (err) {
+          showToast("PNG download failed on this browser.");
+        }
+      });
+
+      // Download scalable SVG
+      downloadSvgBtn.addEventListener("click", () => {
+        if (!currentEncoded || !currentEncoded.ok) return;
+        try {
+          const svgStr = generateSVGString(currentEncoded, getRenderOptions());
+          const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `EAN13-${currentEncoded.full13}.svg`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(`Downloaded EAN13-${currentEncoded.full13}.svg`);
+        } catch (err) {
+          showToast("SVG download failed.");
+        }
+      });
+
+      // Copy PNG to Clipboard
+      copyPngBtn.addEventListener("click", async () => {
+        if (!currentEncoded || !currentEncoded.ok) return;
+        try {
+          if (navigator.clipboard && window.ClipboardItem) {
+            const blob = await new Promise((resolve) => barcodeCanvas.toBlob(resolve, "image/png"));
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            showToast("Copied crisp PNG barcode to clipboard!");
+          } else {
+            // Fallback: copy EAN-13 numeric string via execCommand if binary image clipboard is restricted
+            const tempInput = document.createElement("input");
+            tempInput.value = currentEncoded.full13;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+            showToast("Image clipboard blocked by browser; copied EAN-13 digits instead.");
+          }
+        } catch (err) {
+          showToast("Clipboard permission denied. Use Download PNG instead.");
+        }
+      });
+
+      // Render immediately on load with default '9999000181224'
+      updateApp();
+    })();
+  </script>
+</body>
+</html>

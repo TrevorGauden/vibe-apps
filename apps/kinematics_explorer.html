@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kinematics: Acceleration to Pop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* slate-900 */
+            color: #f8fafc; /* slate-50 */
+            overflow-x: hidden;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            cursor: pointer;
+            margin-top: -6px;
+            border: 2px solid white;
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            border-radius: 2px;
+        }
+
+        /* Derivative Specific Colors for Tracks & Thumbs */
+        .slider-p::-webkit-slider-thumb { background: #a855f7; }
+        .slider-p::-webkit-slider-runnable-track { background: #581c87; }
+        
+        .slider-c::-webkit-slider-thumb { background: #3b82f6; }
+        .slider-c::-webkit-slider-runnable-track { background: #1e3a8a; }
+        
+        .slider-s::-webkit-slider-thumb { background: #22c55e; }
+        .slider-s::-webkit-slider-runnable-track { background: #14532d; }
+        
+        .slider-j::-webkit-slider-thumb { background: #eab308; }
+        .slider-j::-webkit-slider-runnable-track { background: #713f12; }
+        
+        .slider-a::-webkit-slider-thumb { background: #f97316; }
+        .slider-a::-webkit-slider-runnable-track { background: #7c2d12; }
+        
+        .slider-v::-webkit-slider-thumb { background: #ef4444; }
+        .slider-v::-webkit-slider-runnable-track { background: #7f1d1d; }
+        
+        .slider-x::-webkit-slider-thumb { background: #ffffff; }
+        .slider-x::-webkit-slider-runnable-track { background: #475569; }
+
+        .slider-time::-webkit-slider-thumb { background: #06b6d4; border-color: #0891b2; }
+        .slider-time::-webkit-slider-runnable-track { background: #164e63; }
+
+        canvas {
+            display: block;
+            width: 100%;
+        }
+
+        /* Glassmorphism panels */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-800 p-4 shrink-0 shadow-lg z-10 relative">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500">
+                    Kinematics Explorer
+                </h1>
+                <p class="text-xs text-slate-400 mt-1">Demonstrating Acceleration, Jerk, Snap, Crackle, and Pop</p>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-preset-jerk" class="text-xs px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 transition border border-yellow-900 text-yellow-400">Constant Jerk</button>
+                <button id="btn-preset-pop" class="text-xs px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 transition border border-purple-900 text-purple-400">Constant Pop</button>
+                <button id="btn-reset" class="text-xs px-3 py-1 rounded bg-slate-800 hover:bg-red-900/50 transition border border-red-900 text-red-400">Reset All</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-hidden flex flex-col md:flex-row max-w-7xl mx-auto w-full relative">
+        
+        <!-- Left: Controls -->
+        <aside class="w-full md:w-80 shrink-0 overflow-y-auto p-4 flex flex-col gap-4 border-r border-slate-800 scrollbar-hide bg-slate-900/50">
+            <div class="text-sm text-slate-300 mb-2">
+                Set initial values at <span class="mono font-bold text-cyan-400">t = 0</span>. Watch how higher derivatives drastically bend the trajectory over time.
+            </div>
+
+            <!-- Generate Sliders via JS mostly, but structure here -->
+            <div id="controls-container" class="flex flex-col gap-4">
+                <!-- Dynamically populated -->
+            </div>
+            
+            <div class="mt-4 p-4 glass-panel rounded-lg text-xs text-slate-400 leading-relaxed">
+                <strong>Definitions:</strong><br>
+                <span class="text-white">Position (x)</span>: Location.<br>
+                <span class="text-red-400">Velocity (v)</span>: Rate of change of position.<br>
+                <span class="text-orange-400">Acceleration (a)</span>: Change of velocity.<br>
+                <span class="text-yellow-400">Jerk (j)</span>: Change of acceleration.<br>
+                <span class="text-green-400">Snap (s)</span>: Change of jerk (Jounce).<br>
+                <span class="text-blue-400">Crackle (c)</span>: Change of snap.<br>
+                <span class="text-purple-400">Pop (p)</span>: Change of crackle.<br>
+            </div>
+        </aside>
+
+        <!-- Right: Visualization -->
+        <section class="flex-1 flex flex-col min-w-0 bg-slate-950 relative">
+            
+            <!-- 1D Particle Track -->
+            <div class="h-32 shrink-0 border-b border-slate-800 relative shadow-[0_10px_30px_rgba(0,0,0,0.5)] z-10 flex flex-col justify-center bg-slate-900">
+                <div class="absolute top-2 left-4 text-xs font-semibold text-slate-500 uppercase tracking-widest">1D Spatial Simulation</div>
+                <div class="absolute top-2 right-4 text-sm mono text-cyan-400" id="live-time">t = 0.00s</div>
+                <canvas id="trackCanvas" class="w-full h-full"></canvas>
+            </div>
+
+            <!-- Graphs Area -->
+            <div class="flex-1 relative overflow-hidden">
+                <canvas id="graphCanvas" class="w-full h-full"></canvas>
+            </div>
+
+            <!-- Time Controls -->
+            <div class="shrink-0 p-4 bg-slate-900 border-t border-slate-800 flex items-center gap-4">
+                <button id="btn-play" class="flex items-center justify-center w-12 h-12 bg-cyan-600 hover:bg-cyan-500 text-white rounded-full transition shadow-lg shadow-cyan-900/50">
+                    <!-- Play Icon -->
+                    <svg id="icon-play" class="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <!-- Pause Icon (hidden by default) -->
+                    <svg id="icon-pause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                
+                <div class="flex-1 flex flex-col gap-1">
+                    <div class="flex justify-between text-xs text-slate-500 mono">
+                        <span>t = -5</span>
+                        <span>Time Scrubber</span>
+                        <span>t = +5</span>
+                    </div>
+                    <input type="range" id="time-slider" class="slider-time" min="-5" max="5" step="0.01" value="0">
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- Core Kinematics Math ---
+        // Calculates state based on constants at t=0 and the exact integrals for each step
+        function getKinematics(t, constants) {
+            const { x:x0, v:v0, a:a0, j:j0, s:s0, c:c0, p:p0 } = constants;
+            
+            // p = p0
+            // c = integral of p
+            // s = integral of c
+            // ... etc
+            
+            const p = p0;
+            const c = p0 * t + c0;
+            const s = p0 * Math.pow(t, 2)/2 + c0 * t + s0;
+            const j = p0 * Math.pow(t, 3)/6 + c0 * Math.pow(t, 2)/2 + s0 * t + j0;
+            const a = p0 * Math.pow(t, 4)/24 + c0 * Math.pow(t, 3)/6 + s0 * Math.pow(t, 2)/2 + j0 * t + a0;
+            const v = p0 * Math.pow(t, 5)/120 + c0 * Math.pow(t, 4)/24 + s0 * Math.pow(t, 3)/6 + j0 * Math.pow(t, 2)/2 + a0 * t + v0;
+            const x = p0 * Math.pow(t, 6)/720 + c0 * Math.pow(t, 5)/120 + s0 * Math.pow(t, 4)/24 + j0 * Math.pow(t, 3)/6 + a0 * Math.pow(t, 2)/2 + v0 * t + x0;
+            
+            return { x, v, a, j, s, c, p };
+        }
+
+        // --- Config & State ---
+        const config = {
+            tMin: -5,
+            tMax: 5,
+            playSpeed: 1.0, // multiplier
+            vars: [
+                { id: 'p', name: 'Pop', color: '#a855f7', max: 5 },
+                { id: 'c', name: 'Crackle', color: '#3b82f6', max: 5 },
+                { id: 's', name: 'Snap', color: '#22c55e', max: 5 },
+                { id: 'j', name: 'Jerk', color: '#eab308', max: 5 },
+                { id: 'a', name: 'Acceleration', color: '#f97316', max: 10 },
+                { id: 'v', name: 'Velocity', color: '#ef4444', max: 20 },
+                { id: 'x', name: 'Position', color: '#ffffff', max: 50 },
+            ]
+        };
+
+        const state = {
+            isPlaying: false,
+            time: 0,
+            lastFrameTime: 0,
+            constants: { x: 0, v: 0, a: 0, j: 0, s: 0, c: 0, p: 0 }
+        };
+
+        // --- DOM Elements ---
+        const controlsContainer = document.getElementById('controls-container');
+        const timeSlider = document.getElementById('time-slider');
+        const btnPlay = document.getElementById('btn-play');
+        const iconPlay = document.getElementById('icon-play');
+        const iconPause = document.getElementById('icon-pause');
+        const trackCanvas = document.getElementById('trackCanvas');
+        const graphCanvas = document.getElementById('graphCanvas');
+        const liveTimeText = document.getElementById('live-time');
+        
+        // --- Setup UI ---
+        function buildControls() {
+            controlsContainer.innerHTML = '';
+            config.vars.forEach(v => {
+                const step = v.max >= 20 ? '1' : '0.1';
+                
+                const html = `
+                    <div class="glass-panel p-3 rounded-xl">
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-semibold" style="color: ${v.color}">${v.name} (${v.id}₀)</label>
+                            <span class="mono text-xs bg-slate-800 px-2 py-1 rounded" id="val-${v.id}">0.0</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] text-slate-500 mono">-${v.max}</span>
+                            <input type="range" class="slider-${v.id}" id="slider-${v.id}" min="-${v.max}" max="${v.max}" step="${step}" value="0">
+                            <span class="text-[10px] text-slate-500 mono">+${v.max}</span>
+                        </div>
+                    </div>
+                `;
+                controlsContainer.insertAdjacentHTML('beforeend', html);
+            });
+
+            // Bind Events
+            config.vars.forEach(v => {
+                const slider = document.getElementById(`slider-${v.id}`);
+                const valDisplay = document.getElementById(`val-${v.id}`);
+                
+                slider.addEventListener('input', (e) => {
+                    const val = parseFloat(e.target.value);
+                    state.constants[v.id] = val;
+                    valDisplay.innerText = val.toFixed(1);
+                    draw(); // Force redraw on change
+                });
+            });
+        }
+
+        function setConstants(vals) {
+            Object.keys(vals).forEach(k => {
+                state.constants[k] = vals[k];
+                const slider = document.getElementById(`slider-${k}`);
+                if (slider) {
+                    slider.value = vals[k];
+                    document.getElementById(`val-${k}`).innerText = vals[k].toFixed(1);
+                }
+            });
+            draw();
+        }
+
+        // Setup Button Listeners
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            setConstants({ x: 0, v: 0, a: 0, j: 0, s: 0, c: 0, p: 0 });
+            state.time = 0;
+            timeSlider.value = 0;
+            draw();
+        });
+
+        document.getElementById('btn-preset-jerk').addEventListener('click', () => {
+            setConstants({ x: 0, v: -10, a: 0, j: 2, s: 0, c: 0, p: 0 });
+            state.time = config.tMin;
+            timeSlider.value = config.tMin;
+            if(!state.isPlaying) togglePlay();
+        });
+
+        document.getElementById('btn-preset-pop').addEventListener('click', () => {
+            setConstants({ x: 0, v: 0, a: 0, j: 0, s: 0, c: 0, p: 0.5 });
+            state.time = config.tMin;
+            timeSlider.value = config.tMin;
+            if(!state.isPlaying) togglePlay();
+        });
+
+        btnPlay.addEventListener('click', togglePlay);
+
+        timeSlider.addEventListener('input', (e) => {
+            state.time = parseFloat(e.target.value);
+            if (state.isPlaying) togglePlay(); // Pause when scrubbing
+            draw();
+        });
+
+        function togglePlay() {
+            state.isPlaying = !state.isPlaying;
+            if (state.isPlaying) {
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+                state.lastFrameTime = performance.now();
+                requestAnimationFrame(loop);
+            } else {
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+            }
+        }
+
+        // --- Canvas Rendering logic ---
+        
+        // Handle Resize
+        let dpr = window.devicePixelRatio || 1;
+        let trackCtx, graphCtx;
+        let trackW, trackH, graphW, graphH;
+
+        function resizeCanvases() {
+            const trackRect = trackCanvas.parentElement.getBoundingClientRect();
+            trackW = trackRect.width;
+            trackH = trackRect.height;
+            trackCanvas.width = trackW * dpr;
+            trackCanvas.height = trackH * dpr;
+            trackCtx = trackCanvas.getContext('2d');
+            trackCtx.scale(dpr, dpr);
+
+            const graphRect = graphCanvas.parentElement.getBoundingClientRect();
+            graphW = graphRect.width;
+            graphH = graphRect.height;
+            graphCanvas.width = graphW * dpr;
+            graphCanvas.height = graphH * dpr;
+            graphCtx = graphCanvas.getContext('2d');
+            graphCtx.scale(dpr, dpr);
+            
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // Precompute values for rendering the curves so we autoscale
+        function computeData() {
+            const data = {};
+            config.vars.forEach(v => { data[v.id] = { points: [], min: Infinity, max: -Infinity }; });
+            
+            const steps = 200;
+            const tRange = config.tMax - config.tMin;
+            
+            for (let i = 0; i <= steps; i++) {
+                const t = config.tMin + (i / steps) * tRange;
+                const k = getKinematics(t, state.constants);
+                
+                config.vars.forEach(v => {
+                    const val = k[v.id];
+                    data[v.id].points.push({ t, val });
+                    if (val < data[v.id].min) data[v.id].min = val;
+                    if (val > data[v.id].max) data[v.id].max = val;
+                });
+            }
+            
+            // Adjust limits to ensure the zero line is always visible and scale is symmetric-ish or reasonable
+            config.vars.forEach(v => {
+                let maxAbs = Math.max(Math.abs(data[v.id].min), Math.abs(data[v.id].max));
+                if (maxAbs < 0.1) maxAbs = 1; // Prevent zoom into noise
+                
+                // Add a little padding
+                maxAbs *= 1.2;
+                data[v.id].renderMin = -maxAbs;
+                data[v.id].renderMax = maxAbs;
+            });
+
+            return data;
+        }
+
+        // Draw the 1D simulation (top track)
+        function drawTrack(currentK) {
+            trackCtx.clearRect(0, 0, trackW, trackH);
+            
+            // Draw axis
+            trackCtx.beginPath();
+            trackCtx.moveTo(0, trackH / 2);
+            trackCtx.lineTo(trackW, trackH / 2);
+            trackCtx.strokeStyle = '#334155'; // slate-700
+            trackCtx.lineWidth = 2;
+            trackCtx.stroke();
+            
+            // Scale definition (x=100 is half width)
+            const xOffset = trackW / 2;
+            const scaleX = (trackW / 2) / 100; // Screen edges are roughly at x = -100 and +100
+            
+            // Draw tick marks
+            trackCtx.fillStyle = '#64748b'; // slate-500
+            trackCtx.font = '10px JetBrains Mono';
+            trackCtx.textAlign = 'center';
+            for(let i = -500; i <= 500; i += 50) {
+                const px = xOffset + i * scaleX;
+                if (px > 0 && px < trackW) {
+                    trackCtx.beginPath();
+                    trackCtx.moveTo(px, trackH/2 - 5);
+                    trackCtx.lineTo(px, trackH/2 + 5);
+                    trackCtx.stroke();
+                    if(i !== 0) trackCtx.fillText(i, px, trackH/2 + 18);
+                }
+            }
+            // Center origin tick
+            trackCtx.fillStyle = '#ffffff';
+            trackCtx.fillText("0", xOffset, trackH/2 + 18);
+            trackCtx.beginPath();
+            trackCtx.moveTo(xOffset, trackH/2 - 10);
+            trackCtx.lineTo(xOffset, trackH/2 + 10);
+            trackCtx.strokeStyle = '#94a3b8';
+            trackCtx.stroke();
+
+            // Draw current Particle
+            const posPx = xOffset + currentK.x * scaleX;
+            
+            // Draw an arrow if off-screen
+            if (posPx < 0 || posPx > trackW) {
+                const isLeft = posPx < 0;
+                trackCtx.fillStyle = 'rgba(255,255,255,0.8)';
+                trackCtx.beginPath();
+                if (isLeft) {
+                    trackCtx.moveTo(20, trackH/2);
+                    trackCtx.lineTo(30, trackH/2 - 5);
+                    trackCtx.lineTo(30, trackH/2 + 5);
+                } else {
+                    trackCtx.moveTo(trackW - 20, trackH/2);
+                    trackCtx.lineTo(trackW - 30, trackH/2 - 5);
+                    trackCtx.lineTo(trackW - 30, trackH/2 + 5);
+                }
+                trackCtx.fill();
+                
+                trackCtx.textAlign = isLeft ? 'left' : 'right';
+                trackCtx.font = '12px JetBrains Mono';
+                trackCtx.fillText(`x = ${currentK.x.toFixed(0)}`, isLeft ? 35 : trackW - 35, trackH/2 + 4);
+            }
+
+            // Draw Glow
+            trackCtx.shadowBlur = 15;
+            trackCtx.shadowColor = '#ffffff';
+            
+            // Draw particle
+            trackCtx.beginPath();
+            trackCtx.arc(Math.max(0, Math.min(trackW, posPx)), trackH / 2, 8, 0, Math.PI * 2);
+            trackCtx.fillStyle = '#ffffff';
+            trackCtx.fill();
+            trackCtx.shadowBlur = 0; // reset
+        }
+
+        // Draw the stacked graphs
+        function drawGraphs(data, currentK) {
+            graphCtx.clearRect(0, 0, graphW, graphH);
+            
+            const numGraphs = config.vars.length;
+            const graphHeight = graphH / numGraphs;
+            
+            // We want to draw position at bottom, pop at top (or vice versa).
+            // Let's render in reverse order of config (Pop top, Pos bottom)
+            const renderVars = [...config.vars].reverse();
+
+            renderVars.forEach((v, index) => {
+                const startY = index * graphHeight;
+                const endY = startY + graphHeight;
+                const midY = startY + graphHeight / 2;
+                
+                const varData = data[v.id];
+                
+                // Helper to map t and val to px
+                const getX = (t) => ((t - config.tMin) / (config.tMax - config.tMin)) * graphW;
+                const getY = (val) => {
+                    const range = varData.renderMax - varData.renderMin;
+                    const normalized = (val - varData.renderMin) / range;
+                    // Y axis is inverted on canvas (0 at top)
+                    return endY - normalized * graphHeight;
+                };
+
+                // Draw background banding
+                if (index % 2 === 0) {
+                    graphCtx.fillStyle = 'rgba(255,255,255,0.02)';
+                    graphCtx.fillRect(0, startY, graphW, graphHeight);
+                }
+
+                // Zero line
+                const zeroY = getY(0);
+                if (zeroY > startY && zeroY < endY) {
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(0, zeroY);
+                    graphCtx.lineTo(graphW, zeroY);
+                    graphCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                    graphCtx.lineWidth = 1;
+                    graphCtx.stroke();
+                }
+
+                // Draw Current Time Line across all graphs (draw once in background)
+                if (index === 0) {
+                    const ctX = getX(state.time);
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(ctX, 0);
+                    graphCtx.lineTo(ctX, graphH);
+                    graphCtx.strokeStyle = 'rgba(6, 182, 212, 0.4)'; // cyan
+                    graphCtx.lineWidth = 2;
+                    graphCtx.stroke();
+                }
+
+                // Draw curve
+                graphCtx.beginPath();
+                varData.points.forEach((p, i) => {
+                    if (i === 0) graphCtx.moveTo(getX(p.t), getY(p.val));
+                    else graphCtx.lineTo(getX(p.t), getY(p.val));
+                });
+                
+                graphCtx.strokeStyle = v.color;
+                graphCtx.lineWidth = 2;
+                
+                // Neon glow effect
+                graphCtx.shadowBlur = 8;
+                graphCtx.shadowColor = v.color;
+                graphCtx.stroke();
+                graphCtx.shadowBlur = 0; // reset
+
+                // Fill under curve slightly
+                graphCtx.lineTo(graphW, zeroY);
+                graphCtx.lineTo(0, zeroY);
+                graphCtx.fillStyle = v.color;
+                graphCtx.globalAlpha = 0.1;
+                graphCtx.fill();
+                graphCtx.globalAlpha = 1.0;
+
+                // Draw Indicator Dot for current time
+                const currX = getX(state.time);
+                const currY = getY(currentK[v.id]);
+                
+                graphCtx.beginPath();
+                graphCtx.arc(currX, currY, 4, 0, Math.PI*2);
+                graphCtx.fillStyle = '#fff';
+                graphCtx.fill();
+                graphCtx.strokeStyle = v.color;
+                graphCtx.lineWidth = 2;
+                graphCtx.stroke();
+
+                // Labels
+                graphCtx.fillStyle = 'rgba(255,255,255,0.9)';
+                graphCtx.font = '12px Inter';
+                graphCtx.textAlign = 'left';
+                graphCtx.fillText(v.name, 10, startY + 20);
+                
+                // Current Value Text
+                graphCtx.fillStyle = v.color;
+                graphCtx.font = 'bold 12px JetBrains Mono';
+                graphCtx.textAlign = 'right';
+                graphCtx.fillText(currentK[v.id].toFixed(2), graphW - 10, startY + 20);
+            });
+            
+            // Draw T=0 vertical line faintly
+            const tZeroX = ((0 - config.tMin) / (config.tMax - config.tMin)) * graphW;
+            graphCtx.beginPath();
+            graphCtx.moveTo(tZeroX, 0);
+            graphCtx.lineTo(tZeroX, graphH);
+            graphCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            graphCtx.setLineDash([5, 5]);
+            graphCtx.stroke();
+            graphCtx.setLineDash([]);
+        }
+
+        function draw() {
+            if (!trackCtx || !graphCtx) return;
+            
+            // Safety bounds on time
+            state.time = Math.max(config.tMin, Math.min(config.tMax, state.time));
+            
+            // Update UI elements
+            timeSlider.value = state.time;
+            liveTimeText.innerText = `t = ${state.time.toFixed(2)}s`;
+            
+            const currentK = getKinematics(state.time, state.constants);
+            const data = computeData();
+            
+            drawTrack(currentK);
+            drawGraphs(data, currentK);
+        }
+
+        // Animation Loop
+        function loop(timestamp) {
+            if (!state.isPlaying) return;
+            
+            const dt = (timestamp - state.lastFrameTime) / 1000;
+            state.lastFrameTime = timestamp;
+            
+            state.time += dt * config.playSpeed;
+            
+            if (state.time > config.tMax) {
+                state.time = config.tMin; // Loop around
+            }
+            
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // --- Init ---
+        buildControls();
+        setTimeout(() => {
+            resizeCanvases(); // Setup initial canvases
+        }, 0);
+
+    </script>
+</body>
+</html>

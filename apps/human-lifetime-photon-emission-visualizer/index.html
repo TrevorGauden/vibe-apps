@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Human Lifetime Photon Emission — Birth to Earth</title>
+    <!-- Tailwind CSS for responsive, modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- D3.js v7 for interactive scientific visualization -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- Google Font: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#09090b',
+                        surface: '#111115',
+                        borderSubtle: '#23232c',
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow-x: hidden;
+        }
+        /* Custom range slider styling for smooth scrubbing on desktop and mobile */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, #f59e0b 0%, #ef4444 45%, #ec4899 72%, #6366f1 84%, #10b981 100%);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 9999px;
+            background: #ffffff;
+            border: 3px solid #f59e0b;
+            margin-top: -7px;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.7);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].param-slider::-webkit-slider-runnable-track {
+            height: 6px;
+            background: #27272a;
+        }
+        input[type="range"].param-slider::-webkit-slider-thumb {
+            height: 18px;
+            width: 18px;
+            margin-top: -6px;
+            border: 2px solid #f59e0b;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+        }
+        /* Subtle glowing border utility */
+        .glow-card {
+            background: linear-gradient(180deg, rgba(24, 24, 30, 0.92) 0%, rgba(14, 14, 18, 0.96) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+        }
+        .tooltip-box {
+            pointer-events: none;
+            transition: opacity 0.12s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-800/80 pb-6">
+            <div class="space-y-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-300 text-xs font-medium tracking-wide uppercase" id="header-badge">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse" id="header-badge-dot"></span>
+                    <span id="header-badge-text">Internal Volumetric Free-Photon Model</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-white">
+                    A Human Lifetime in Photons
+                </h1>
+                <p id="header-subtitle" class="text-sm sm:text-base text-zinc-400 max-w-2xl">
+                    Tracking free thermal photons inside body tissue across growth, maturity, post-mortem cooling (<em class="text-zinc-300">algor mortis</em>), and dissolution into thermal equilibrium with the Earth.
+                </p>
+                <!-- View Mode Switch: Internal Free Thermal Photons vs Surface Radiated -->
+                <div class="pt-2">
+                    <div class="inline-flex flex-wrap items-center gap-1 rounded-2xl bg-zinc-900/95 p-1.5 border border-zinc-800 shadow-inner" role="group" aria-label="Photon view mode switch">
+                        <button id="btn-view-free" data-view="free" class="view-switch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm">
+                            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                            Free Thermal Photons (Internal)
+                        </button>
+                        <button id="btn-view-surface" data-view="surface" class="view-switch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            Surface Radiated (Skin)
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- Headline Lifetime Totals Pill -->
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 w-full md:w-auto">
+                <div class="glow-card rounded-2xl px-3.5 sm:px-4 py-3 sm:min-w-[175px]">
+                    <div id="headline-label-1" class="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Lifetime Free Photons</div>
+                    <div id="headline-gross" class="text-lg sm:text-2xl font-mono font-semibold text-sky-400 mt-0.5">3.52 × 10³⁰</div>
+                    <div id="headline-sub-1" class="text-[11px] text-zinc-500">internal turnover over life</div>
+                </div>
+                <div class="glow-card rounded-2xl px-3.5 sm:px-4 py-3 sm:min-w-[175px]">
+                    <div id="headline-label-2" class="text-[11px] uppercase tracking-wider text-zinc-400 font-medium">Peak Instantaneous</div>
+                    <div id="headline-net" class="text-lg sm:text-2xl font-mono font-semibold text-violet-400 mt-0.5">1.67 × 10⁸</div>
+                    <div id="headline-sub-2" class="text-[11px] text-zinc-500">free photons at once</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Error Banner (Hidden unless needed) -->
+        <div id="error-banner" class="hidden rounded-xl bg-red-950/60 border border-red-500/40 px-4 py-3 text-sm text-red-200"></div>
+
+        <!-- Primary Interactive Stage: Thermal Silhouette + D3 Chart -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column: Live Thermal Silhouette & Particle Emission Canvas -->
+            <div class="lg:col-span-4 glow-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-center justify-between mb-2 z-10">
+                    <div>
+                        <span id="stage-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            Early Growth
+                        </span>
+                        <h2 id="stage-time-label" class="text-lg font-semibold text-white mt-1 font-mono">Age 0.0 yrs</h2>
+                    </div>
+                    <div class="text-right">
+                        <div id="canvas-temp-title" class="text-[11px] text-zinc-400 uppercase tracking-wider">Core / Tissue</div>
+                        <div id="canvas-temp-label" class="text-base font-mono font-semibold text-amber-300">310.2 K (37.0°C)</div>
+                    </div>
+                </div>
+
+                <!-- Responsive Canvas Wrapper -->
+                <div id="silhouette-container" class="relative w-full h-[300px] sm:h-[340px] rounded-2xl bg-zinc-950/80 border border-zinc-800/70 overflow-hidden my-2">
+                    <canvas id="thermal-canvas" class="block w-full h-full"></canvas>
+                    <!-- Thermal scale legend overlay -->
+                    <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-zinc-400 pointer-events-none">
+                        <span>Earth (<span id="legend-earth-t">288</span>K)</span>
+                        <div class="h-1.5 flex-1 mx-2 rounded-full bg-gradient-to-r from-emerald-500 via-indigo-500 via-rose-500 to-amber-300 opacity-85"></div>
+                        <span id="legend-living-t">Core (310K)</span>
+                    </div>
+                </div>
+
+                <!-- Stage Narrative Caption -->
+                <p id="stage-caption" class="text-xs sm:text-sm text-zinc-400 leading-relaxed min-h-[3.2rem] mt-2">
+                    Rapid infant and childhood growth expands body surface area nearly eightfold, driving a steep rise in emitted infrared photons per second.
+                </p>
+            </div>
+
+            <!-- Right Column: D3 Interactive Chart & Metric Controls -->
+            <div class="lg:col-span-8 glow-card rounded-3xl p-4 sm:p-6 flex flex-col justify-between">
+                <!-- Chart Header & Metric Mode Switcher -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 id="chart-title" class="text-base sm:text-lg font-semibold text-white">Internal Free Thermal Photons Timeline</h2>
+                        <p id="chart-subtitle" class="text-xs text-zinc-400">Timeline expands post-mortem phases so core cooling and volume dissolution remain visible.</p>
+                    </div>
+                    <!-- Metric Toggle Buttons -->
+                    <div class="inline-flex rounded-xl bg-zinc-900/90 p-1 border border-zinc-800 self-start sm:self-auto" role="group" aria-label="Chart metric selector">
+                        <button id="btn-metric-gross" data-metric="gross" class="metric-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                            Instantaneous
+                        </button>
+                        <button id="btn-metric-net" data-metric="net" class="metric-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">
+                            Turnover /s
+                        </button>
+                        <button id="btn-metric-cum" data-metric="cumulative" class="metric-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent">
+                            Cumulative
+                        </button>
+                    </div>
+                </div>
+
+                <!-- D3 SVG Container -->
+                <div id="chart-container" class="relative w-full h-[270px] sm:h-[310px] select-none touch-none">
+                    <!-- D3 renders SVG here -->
+                    <div id="chart-tooltip" class="tooltip-box opacity-0 absolute z-20 rounded-xl bg-zinc-900/95 border border-zinc-700/80 px-3 py-2 text-xs shadow-xl backdrop-blur-md"></div>
+                </div>
+
+                <!-- Phase Legend Strip -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 pt-3 border-t border-zinc-800/80 text-xs">
+                    <button data-jump="0.06" class="jump-btn flex items-center gap-2 p-2 rounded-xl hover:bg-zinc-800/60 transition text-left">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                        <div>
+                            <div class="font-medium text-zinc-200">1. Growth</div>
+                            <div class="text-[11px] text-zinc-500">Birth → 20 yrs</div>
+                        </div>
+                    </button>
+                    <button data-jump="0.45" class="jump-btn flex items-center gap-2 p-2 rounded-xl hover:bg-zinc-800/60 transition text-left">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
+                        <div>
+                            <div class="font-medium text-zinc-200">2. Adulthood</div>
+                            <div class="text-[11px] text-zinc-500">20 yrs → Death</div>
+                        </div>
+                    </button>
+                    <button data-jump="0.77" class="jump-btn flex items-center gap-2 p-2 rounded-xl hover:bg-zinc-800/60 transition text-left">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 shrink-0"></span>
+                        <div>
+                            <div class="font-medium text-zinc-200">3. Algor Mortis</div>
+                            <div class="text-[11px] text-zinc-500">0 → 48 hrs cooling</div>
+                        </div>
+                    </button>
+                    <button data-jump="0.94" class="jump-btn flex items-center gap-2 p-2 rounded-xl hover:bg-zinc-800/60 transition text-left">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                        <div>
+                            <div class="font-medium text-zinc-200">4. One with Earth</div>
+                            <div class="text-[11px] text-zinc-500">Dissolution → Soil</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Timeline Scrubber & Playback Bar -->
+        <section class="glow-card rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button id="btn-play" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition shadow-lg shadow-amber-500/20 active:scale-95">
+                        <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="icon-pause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                        <span id="play-label">Play Life</span>
+                    </button>
+                    <button id="btn-reset" class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition">
+                        Reset
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-zinc-400">
+                    <span>Speed:</span>
+                    <button data-speed="0.5" class="speed-btn px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-zinc-300">0.5×</button>
+                    <button data-speed="1" class="speed-btn px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-medium">1×</button>
+                    <button data-speed="2.5" class="speed-btn px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-zinc-300">2.5×</button>
+                </div>
+            </div>
+
+            <!-- Scrubber Input -->
+            <div class="space-y-1.5">
+                <input id="time-scrubber" type="range" min="0" max="1000" value="350" class="w-full" aria-label="Life timeline scrubber">
+                <div class="flex justify-between text-[11px] font-mono text-zinc-500 px-0.5">
+                    <span>Birth (0y)</span>
+                    <span class="hidden sm:inline">Peak Adult</span>
+                    <span>Death (<span id="scrub-death-age">80</span>y)</span>
+                    <span>Cooled (+48h)</span>
+                    <span>Earth (+20y)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Real-Time Telemetry Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="glow-card rounded-2xl p-4">
+                <div id="stat-title-1" class="text-xs text-zinc-400">Coherent Body Volume</div>
+                <div id="stat-bsa" class="text-xl sm:text-2xl font-mono font-semibold text-white mt-1">71.3 L</div>
+                <div id="stat-bsa-sub" class="text-[11px] text-zinc-500 mt-0.5">Height ~174 cm · 72 kg</div>
+            </div>
+            <div class="glow-card rounded-2xl p-4">
+                <div id="stat-title-2" class="text-xs text-zinc-400">Instantaneous Free Photons</div>
+                <div id="stat-gross-rate" class="text-xl sm:text-2xl font-mono font-semibold text-sky-400 mt-1">1.53 × 10⁸</div>
+                <div id="stat-power" class="text-[11px] text-zinc-500 mt-0.5">Mean free lifetime τ = 100 fs</div>
+            </div>
+            <div class="glow-card rounded-2xl p-4">
+                <div id="stat-title-3" class="text-xs text-zinc-400">Internal Turnover Rate</div>
+                <div id="stat-net-rate" class="text-xl sm:text-2xl font-mono font-semibold text-violet-400 mt-1">1.53 × 10²¹/s</div>
+                <div id="stat-net-power" class="text-[11px] text-zinc-500 mt-0.5">Net excess above Earth: 3.1 × 10²⁰/s</div>
+            </div>
+            <div class="glow-card rounded-2xl p-4">
+                <div id="stat-title-4" class="text-xs text-zinc-400">Cumulative Free Photons</div>
+                <div id="stat-cumulative" class="text-xl sm:text-2xl font-mono font-semibold text-emerald-400 mt-1">1.20 × 10³⁰</div>
+                <div id="stat-cum-sub" class="text-[11px] text-zinc-500 mt-0.5">internal lifetimes so far</div>
+            </div>
+        </section>
+
+        <!-- Model Customization Parameters + Physics Summary -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Parameter Controls -->
+            <div class="lg:col-span-5 glow-card rounded-3xl p-5 space-y-5">
+                <div>
+                    <h3 class="text-base font-semibold text-white">Customize Biological & Earth Parameters</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Adjust lifespan, adult build, and surrounding Earth temperature to recalculate the full integral.</p>
+                </div>
+
+                <!-- Lifespan Slider -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="param-lifespan" class="text-zinc-300 font-medium">Lifespan</label>
+                        <span id="val-lifespan" class="font-mono text-amber-300">80 years</span>
+                    </div>
+                    <input id="param-lifespan" type="range" min="40" max="105" step="1" value="80" class="param-slider w-full">
+                </div>
+
+                <!-- Adult Size Multiplier -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="param-size" class="text-zinc-300 font-medium">Adult Body Size Scale</label>
+                        <span id="val-size" class="font-mono text-amber-300">1.00× (Peak ~1.93 m²)</span>
+                    </div>
+                    <input id="param-size" type="range" min="0.75" max="1.30" step="0.05" value="1.00" class="param-slider w-full">
+                </div>
+
+                <!-- Earth / Ambient Temperature -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <label for="param-earth-temp" class="text-zinc-300 font-medium">Earth / Soil Ambient Temp</label>
+                        <span id="val-earth-temp" class="font-mono text-emerald-300">15°C (288.2 K)</span>
+                    </div>
+                    <input id="param-earth-temp" type="range" min="0" max="28" step="1" value="15" class="param-slider w-full">
+                </div>
+
+                <!-- Tissue Mean Free Lifetime Slider (Shown in Free Thermal Photons View) -->
+                <div id="param-tau-group" class="space-y-1.5 pt-1 border-t border-zinc-800/70">
+                    <div class="flex justify-between text-xs">
+                        <label for="param-tau" class="text-zinc-300 font-medium">Tissue Mean Free Lifetime (τ)</label>
+                        <span id="val-tau" class="font-mono text-sky-300">100 fs (1.0 × 10⁻¹³ s)</span>
+                    </div>
+                    <input id="param-tau" type="range" min="0" max="100" step="1" value="50" class="param-slider w-full">
+                    <div class="flex justify-between text-[10px] font-mono text-zinc-500">
+                        <span>10 fs (stronger IR absorption)</span>
+                        <span>1000 fs / 1 ps</span>
+                    </div>
+                </div>
+
+                <!-- Scale Perspective Box -->
+                <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-3.5 text-xs text-zinc-400 space-y-1.5">
+                    <div class="font-semibold text-zinc-200 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        Scale Perspective
+                    </div>
+                    <p id="perspective-text" class="leading-relaxed">
+                        Over 80 years, a human radiates ~1.8 × 10³² thermal photons—roughly 20 trillion times more photons than there are grains of sand on Earth (~7.5 × 10¹⁸), while emitting only ~4 × 10¹⁵ visible ultraweak biophotons from cellular metabolism.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Physics & Thermodynamic Breakdown -->
+            <div class="lg:col-span-7 glow-card rounded-3xl p-5 space-y-4">
+                <h3 id="physics-heading" class="text-base font-semibold text-white">The Physics of Internal Free Thermal Photons</h3>
+
+                <div id="physics-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed">
+                    <!-- Populated dynamically for Free vs Surface view -->
+                </div>
+
+                <!-- Summary Comparison Table -->
+                <div class="overflow-x-auto rounded-2xl border border-zinc-800/80">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-zinc-900/90 text-zinc-400 uppercase text-[10px] tracking-wider">
+                            <tr>
+                                <th class="px-3.5 py-2.5">Epoch / Category</th>
+                                <th class="px-3.5 py-2.5">Duration</th>
+                                <th id="table-col-3" class="px-3.5 py-2.5">Cumulative Free Photons</th>
+                                <th id="table-col-4" class="px-3.5 py-2.5">Net Above Earth</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body" class="divide-y divide-zinc-800/70 font-mono text-zinc-300 bg-zinc-950/50">
+                            <!-- Populated dynamically by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        /**
+         * Human Lifetime Photon Emission Physics & Visualization Engine
+         * -------------------------------------------------------------
+         * Models:
+         * 1. Exact integrated Planck photon flux: j_N = epsilon * b_N * T^3
+         *    where b_N = 4 * pi * zeta(3) * k_B^3 / (h^3 * c^2) = 1.52046e15 photons / (m^2 s K^3)
+         * 2. Stefan-Boltzmann power flux: j_E = epsilon * sigma * T^4
+         * 3. Realistic human anthropometric growth & aging curves (height, weight -> Mosteller BSA)
+         * 4. Post-mortem exponential cooling (algor mortis) & coherent boundary dissolution into Earth
+         */
+        (function () {
+            'use strict';
+
+            // --- Physical Constants ---
+            const B_N = 1.52046e15;           // Photons m^-2 s^-1 K^-3
+            const SIGMA = 5.670374e-8;        // W m^-2 K^-4
+            const EMISSIVITY = 0.98;          // Human skin IR emissivity
+            const SEC_PER_YEAR = 365.25 * 86400;
+            const SEC_PER_HOUR = 3600;
+            const BIOPHOTON_FLUX_M2 = 1.0e6;  // ~100 photons cm^-2 s^-1 = 10^6 m^-2 s^-1 (ultraweak visible/NIR)
+            const TISSUE_DENSITY = 1010;      // Average human body density in kg / m^3
+            // Effective volumetric free-photon creation coefficient inside water-rich tissue:
+            // Yields ~1.5e8 instantaneous free photons in a 70 kg adult at 310 K with tau = 100 fs (10^-13 s)
+            const FREE_VOL_RATE_COEFF = 7.2e14; // photons m^-3 s^-1 K^-3
+
+            // --- Piece-wise Timeline Breakpoints in normalized u in [0, 1] ---
+            // [0.00, 0.72] -> Living life (0 to lifespan years)
+            // (0.72, 0.84] -> Algor mortis cooling (0 to 48 hours post-mortem)
+            // (0.84, 1.00] -> Dissolution / Return to Earth (48 hours to 20 years post-mortem)
+            const U_DEATH = 0.72;
+            const U_COOLED = 0.84;
+            const COOLING_HOURS = 48;
+            const DISSOLVE_YEARS = 20;
+
+            // --- Application State ---
+            const state = {
+                u: 0.35,                 // Current timeline position [0, 1]
+                lifespan: 80,            // Years
+                sizeScale: 1.0,          // Adult BSA scaling factor
+                earthTempC: 15,          // Earth ambient temperature in Celsius
+                viewMode: 'free',        // 'free' (internal volumetric) | 'surface' (skin radiated)
+                tauFs: 100,              // Mean free photon lifetime in tissue (femtoseconds, 10–1000 fs)
+                metric: 'gross',         // Surface: gross/net/cumulative | Free: instantaneous/turnover/cumulative
+                isPlaying: false,
+                speed: 1.0,
+                dataset: [],             // Pre-computed physics samples along u
+                totals: null,            // Integrated epoch totals
+                particles: [],           // Animated IR photon & soil dissolution particles
+                lastFrameTime: null,
+            };
+
+            // --- Helper: Scientific Notation Formatter ---
+            function formatSci(val, decimals = 2) {
+                if (!isFinite(val) || Math.abs(val) < 1e-12) return '0';
+                const exp = Math.floor(Math.log10(Math.abs(val)));
+                const mantissa = val / Math.pow(10, exp);
+                const superDigits = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+                const expStr = String(exp).split('').map(ch => superDigits[ch] || ch).join('');
+                return `${mantissa.toFixed(decimals)} × 10${expStr}`;
+            }
+
+            // --- Anthropometric Curve (Height in cm, Weight in kg, BSA in m^2) ---
+            function getBodyDimensions(ageYears, lifespan, sizeScale) {
+                // Smooth piecewise interpolation based on WHO/CDC median human growth data
+                // Anchor points: [age, height_cm, weight_kg]
+                const anchors = [
+                    [0, 50, 3.4],
+                    [1, 75, 9.6],
+                    [2, 87, 12.4],
+                    [5, 110, 18.5],
+                    [10, 138, 32.0],
+                    [14, 162, 51.0],
+                    [18, 173, 66.0],
+                    [25, 174, 72.0],
+                    [45, 173.5, 78.5],
+                    [65, 171, 76.0],
+                    [80, 168, 70.0],
+                    [105, 164, 62.0]
+                ];
+
+                // Scale aging gently if lifespan differs from 80
+                const clampedAge = Math.max(0, Math.min(105, ageYears));
+                let h = 170, w = 70;
+                for (let i = 0; i < anchors.length - 1; i++) {
+                    const [a0, h0, w0] = anchors[i];
+                    const [a1, h1, w1] = anchors[i + 1];
+                    if (clampedAge >= a0 && clampedAge <= a1) {
+                        const t = (clampedAge - a0) / (a1 - a0);
+                        // Smoothstep easing for natural biological transitions
+                        const st = t * t * (3 - 2 * t);
+                        h = h0 + (h1 - h0) * st;
+                        w = w0 + (w1 - w0) * st;
+                        break;
+                    }
+                }
+
+                // Apply user size scale progressively from infant (minimal diff) to adult (full scale)
+                const maturityFactor = Math.min(1, clampedAge / 18);
+                const effScale = 1 + (sizeScale - 1) * (0.25 + 0.75 * maturityFactor);
+                const scaledH = h * Math.sqrt(effScale);
+                const scaledW = w * Math.pow(effScale, 1.5);
+
+                // Mosteller Body Surface Area formula: sqrt(H_cm * W_kg / 3600)
+                const bsa = Math.sqrt((scaledH * scaledW) / 3600);
+                return { heightCm: scaledH, weightKg: scaledW, bsa };
+            }
+
+            // --- Living Skin Surface Temperature (Kelvin) ---
+            function getLivingSkinTempK(ageYears, lifespan) {
+                // Infants have slightly higher peripheral metabolic temp (~33.6°C / 306.75 K)
+                // Adults average ~33.2°C (306.35 K), gently declining to ~32.2°C (305.35 K) in old age
+                if (ageYears < 18) {
+                    return 306.75 - 0.4 * (ageYears / 18);
+                }
+                const oldFrac = Math.max(0, (ageYears - 45) / Math.max(20, lifespan - 45));
+                return 306.35 - 1.0 * Math.min(1.2, oldFrac);
+            }
+
+            // --- Living Core Body Temperature (Kelvin) ---
+            function getLivingCoreTempK(ageYears, lifespan) {
+                // Core temperature stays tightly regulated near 37.0°C (310.15 K), dipping ~0.35 K in advanced age
+                const oldFrac = Math.max(0, (ageYears - 55) / Math.max(20, lifespan - 55));
+                return 310.15 - 0.35 * Math.min(1, oldFrac);
+            }
+
+            // --- Evaluate Physics at Any Normalized Timeline Point u in [0, 1] ---
+            function evaluateAtU(u) {
+                const T_earth = state.earthTempC + 273.15;
+                const lifeEndDims = getBodyDimensions(state.lifespan, state.lifespan, state.sizeScale);
+                const lifeEndTemp = getLivingSkinTempK(state.lifespan, state.lifespan);
+                const lifeEndCoreTemp = getLivingCoreTempK(state.lifespan, state.lifespan);
+
+                let phase = 'growth';
+                let phaseLabel = 'Early Growth';
+                let timeLabel = '';
+                let timeSeconds = 0; // Total physical seconds since birth
+                let bsa = 0;
+                let tempK = T_earth;
+                let coreTempK = T_earth;
+                let coherence = 1.0; // 1 = intact living body, 0 = fully dissolved into Earth
+                let heightCm = lifeEndDims.heightCm;
+                let weightKg = lifeEndDims.weightKg;
+                let ageForPose = 0;
+
+                if (u <= U_DEATH) {
+                    const frac = u / U_DEATH;
+                    const age = frac * state.lifespan;
+                    ageForPose = age;
+                    timeSeconds = age * SEC_PER_YEAR;
+                    const dims = getBodyDimensions(age, state.lifespan, state.sizeScale);
+                    bsa = dims.bsa;
+                    heightCm = dims.heightCm;
+                    weightKg = dims.weightKg;
+                    tempK = getLivingSkinTempK(age, state.lifespan);
+                    coreTempK = getLivingCoreTempK(age, state.lifespan);
+                    coherence = 1.0;
+
+                    if (age < 20) {
+                        phase = 'growth';
+                        phaseLabel = age < 2 ? 'Infancy' : (age < 12 ? 'Childhood' : 'Adolescence');
+                    } else if (age < state.lifespan * 0.78) {
+                        phase = 'adult';
+                        phaseLabel = 'Adulthood';
+                    } else {
+                        phase = 'elder';
+                        phaseLabel = 'Later Years';
+                    }
+                    timeLabel = `Age ${age.toFixed(1)} yrs`;
+                } else if (u <= U_COOLED) {
+                    // Algor mortis: 0 to 48 hours post-mortem
+                    const frac = (u - U_DEATH) / (U_COOLED - U_DEATH);
+                    const hours = frac * COOLING_HOURS;
+                    timeSeconds = state.lifespan * SEC_PER_YEAR + hours * SEC_PER_HOUR;
+                    bsa = lifeEndDims.bsa;
+                    ageForPose = state.lifespan;
+                    // Exponential Newton cooling: skin cools slightly faster (11.5h) than deep core (13.5h)
+                    tempK = T_earth + (lifeEndTemp - T_earth) * Math.exp(-hours / 11.5);
+                    coreTempK = T_earth + (lifeEndCoreTemp - T_earth) * Math.exp(-hours / 13.5);
+                    coherence = 1.0;
+                    phase = 'cooling';
+                    phaseLabel = 'Algor Mortis (Cooling)';
+                    timeLabel = `Death + ${hours.toFixed(1)} hrs`;
+                } else {
+                    // Return to Earth: 48 hours to 20 years post-mortem
+                    const frac = (u - U_COOLED) / (1 - U_COOLED);
+                    // Power curve so weeks/months are visible early and years stretch smoothly
+                    const yearsPost = (COOLING_HOURS / 8766) + Math.pow(frac, 2.2) * DISSOLVE_YEARS;
+                    timeSeconds = (state.lifespan + yearsPost) * SEC_PER_YEAR;
+                    ageForPose = state.lifespan;
+                    // Body is at Earth's thermal equilibrium (with tiny transient microbial warmth around 0.05–0.3 yrs)
+                    const microbialBump = 0.6 * Math.exp(-Math.pow((yearsPost - 0.12) / 0.12, 2));
+                    tempK = T_earth + microbialBump;
+                    coreTempK = T_earth + microbialBump * 1.15;
+                    // Coherent human surface area & volume dissolve smoothly toward 0 as matter merges into soil/biosphere
+                    coherence = Math.exp(-yearsPost / 2.8) * (1 - Math.pow(frac, 3));
+                    coherence = Math.max(0, coherence);
+                    bsa = lifeEndDims.bsa * coherence;
+                    phase = 'earth';
+                    phaseLabel = coherence > 0.12 ? 'Returning to Earth' : 'One with the Earth';
+                    if (yearsPost < 0.1) {
+                        timeLabel = `Death + ${Math.round(yearsPost * 365.25)} days`;
+                    } else if (yearsPost < 1.5) {
+                        timeLabel = `Death + ${(yearsPost * 12).toFixed(1)} mos`;
+                    } else {
+                        timeLabel = `Death + ${yearsPost.toFixed(1)} yrs`;
+                    }
+                }
+
+                // Coherent body volume (m^3)
+                const volumeM3 = (weightKg / TISSUE_DENSITY) * coherence;
+
+                // Surface thermal IR photon emission rates
+                const grossRate = EMISSIVITY * B_N * bsa * Math.pow(tempK, 3);
+                const ambientRate = EMISSIVITY * B_N * bsa * Math.pow(T_earth, 3);
+                const netRate = Math.max(0, grossRate - ambientRate);
+
+                // Radiated thermal power (Watts)
+                const grossPowerW = EMISSIVITY * SIGMA * bsa * Math.pow(tempK, 4);
+                const netPowerW = Math.max(0, grossPowerW - EMISSIVITY * SIGMA * bsa * Math.pow(T_earth, 4));
+
+                // Internal volumetric free thermal photons:
+                // Creation/turnover rate scales with V(t) * T_core(t)^3; instantaneous count = turnover * tau
+                const tauSec = state.tauFs * 1e-15;
+                const freeTurnoverRate = FREE_VOL_RATE_COEFF * volumeM3 * Math.pow(coreTempK, 3);
+                const freeAmbientTurnover = FREE_VOL_RATE_COEFF * volumeM3 * Math.pow(T_earth, 3);
+                const freeNetTurnoverRate = Math.max(0, freeTurnoverRate - freeAmbientTurnover);
+                const freeInstant = freeTurnoverRate * tauSec;
+                const freeNetInstant = freeNetTurnoverRate * tauSec;
+
+                return {
+                    u,
+                    phase,
+                    phaseLabel,
+                    timeLabel,
+                    timeSeconds,
+                    bsa,
+                    volumeM3,
+                    heightCm,
+                    weightKg,
+                    tempK,
+                    tempC: tempK - 273.15,
+                    coreTempK,
+                    coreTempC: coreTempK - 273.15,
+                    coherence,
+                    ageForPose,
+                    grossRate,
+                    netRate,
+                    grossPowerW,
+                    netPowerW,
+                    freeInstant,
+                    freeNetInstant,
+                    freeTurnoverRate,
+                    freeNetTurnoverRate,
+                    cumGross: 0,
+                    cumNet: 0,
+                    cumFreeGross: 0,
+                    cumFreeNet: 0,
+                };
+            }
+
+            // --- Build Precomputed Timeline Dataset & Integrate True Physical Time ---
+            function buildDataset() {
+                const steps = 420;
+                const data = [];
+                let cumGross = 0;
+                let cumNet = 0;
+                let cumFreeGross = 0;
+                let cumFreeNet = 0;
+                let peakFreeInstant = 0;
+
+                // Epoch accumulators
+                const epochs = {
+                    growthGross: 0, growthNet: 0,
+                    adultGross: 0, adultNet: 0,
+                    coolGross: 0, coolNet: 0,
+                    earthGross: 0, earthNet: 0,
+                    growthFreeGross: 0, growthFreeNet: 0,
+                    adultFreeGross: 0, adultFreeNet: 0,
+                    coolFreeGross: 0, coolFreeNet: 0,
+                    earthFreeGross: 0, earthFreeNet: 0,
+                    lifeBiophotons: 0
+                };
+
+                for (let i = 0; i <= steps; i++) {
+                    const u = i / steps;
+                    const pt = evaluateAtU(u);
+                    if (pt.freeInstant > peakFreeInstant) peakFreeInstant = pt.freeInstant;
+
+                    if (i > 0) {
+                        const prev = data[i - 1];
+                        const dt = Math.max(0, pt.timeSeconds - prev.timeSeconds);
+                        // Trapezoidal integration over true physical seconds
+                        const dGross = 0.5 * (prev.grossRate + pt.grossRate) * dt;
+                        const dNet = 0.5 * (prev.netRate + pt.netRate) * dt;
+                        const dFreeGross = 0.5 * (prev.freeTurnoverRate + pt.freeTurnoverRate) * dt;
+                        const dFreeNet = 0.5 * (prev.freeNetTurnoverRate + pt.freeNetTurnoverRate) * dt;
+
+                        cumGross += dGross;
+                        cumNet += dNet;
+                        cumFreeGross += dFreeGross;
+                        cumFreeNet += dFreeNet;
+
+                        if (pt.u <= U_DEATH) {
+                            const avgAge = 0.5 * (prev.ageForPose + pt.ageForPose);
+                            if (avgAge < 20) {
+                                epochs.growthGross += dGross;
+                                epochs.growthNet += dNet;
+                                epochs.growthFreeGross += dFreeGross;
+                                epochs.growthFreeNet += dFreeNet;
+                            } else {
+                                epochs.adultGross += dGross;
+                                epochs.adultNet += dNet;
+                                epochs.adultFreeGross += dFreeGross;
+                                epochs.adultFreeNet += dFreeNet;
+                            }
+                            epochs.lifeBiophotons += 0.5 * (prev.bsa + pt.bsa) * BIOPHOTON_FLUX_M2 * dt;
+                        } else if (pt.u <= U_COOLED) {
+                            epochs.coolGross += dGross;
+                            epochs.coolNet += dNet;
+                            epochs.coolFreeGross += dFreeGross;
+                            epochs.coolFreeNet += dFreeNet;
+                        } else {
+                            epochs.earthGross += dGross;
+                            epochs.earthNet += dNet;
+                            epochs.earthFreeGross += dFreeGross;
+                            epochs.earthFreeNet += dFreeNet;
+                        }
+                    }
+                    pt.cumGross = cumGross;
+                    pt.cumNet = cumNet;
+                    pt.cumFreeGross = cumFreeGross;
+                    pt.cumFreeNet = cumFreeNet;
+                    data.push(pt);
+                }
+
+                state.dataset = data;
+                state.totals = {
+                    lifeGross: epochs.growthGross + epochs.adultGross,
+                    lifeNet: epochs.growthNet + epochs.adultNet,
+                    lifeFreeGross: epochs.growthFreeGross + epochs.adultFreeGross,
+                    lifeFreeNet: epochs.growthFreeNet + epochs.adultFreeNet,
+                    peakFreeInstant,
+                    allGross: cumGross,
+                    allNet: cumNet,
+                    allFreeGross: cumFreeGross,
+                    allFreeNet: cumFreeNet,
+                    epochs
+                };
+            }
+
+            // --- Sample Interpolated Point from Precomputed Dataset ---
+            function getSampleAtU(u) {
+                const clamped = Math.max(0, Math.min(1, u));
+                const idxFloat = clamped * (state.dataset.length - 1);
+                const i0 = Math.floor(idxFloat);
+                const i1 = Math.min(state.dataset.length - 1, i0 + 1);
+                const frac = idxFloat - i0;
+                const p0 = state.dataset[i0];
+                const p1 = state.dataset[i1];
+                if (!p0) return evaluateAtU(clamped);
+
+                // Smoothly interpolate numeric values, take exact evaluation for labels
+                const exact = evaluateAtU(clamped);
+                exact.cumGross = p0.cumGross + (p1.cumGross - p0.cumGross) * frac;
+                exact.cumNet = p0.cumNet + (p1.cumNet - p0.cumNet) * frac;
+                exact.cumFreeGross = p0.cumFreeGross + (p1.cumFreeGross - p0.cumFreeGross) * frac;
+                exact.cumFreeNet = p0.cumFreeNet + (p1.cumFreeNet - p0.cumFreeNet) * frac;
+                return exact;
+            }
+
+            // --- Thermal Color Palette Helper (Earth -> Cooling -> Warm Living) ---
+            function getThermalRGB(tempK, coherence) {
+                const T_earth = state.earthTempC + 273.15;
+                const T_max = 306.8;
+                const norm = Math.max(0, Math.min(1, (tempK - T_earth) / Math.max(1, T_max - T_earth)));
+
+                if (coherence < 0.99) {
+                    // Blend from indigo (cooled) into earthy emerald/teal as body merges with soil
+                    const t = Math.max(0, Math.min(1, coherence));
+                    const r = Math.round(16 + (99 - 16) * t);
+                    const g = Math.round(185 + (102 - 185) * t);
+                    const b = Math.round(129 + (241 - 129) * t);
+                    return { r, g, b, css: `rgb(${r},${g},${b})` };
+                }
+
+                // Multi-stop thermal camera gradient: Indigo -> Rose -> Amber-Gold
+                let r, g, b;
+                if (norm < 0.5) {
+                    const k = norm * 2;
+                    r = Math.round(99 + (236 - 99) * k);
+                    g = Math.round(102 + (72 - 102) * k);
+                    b = Math.round(241 + (153 - 241) * k);
+                } else {
+                    const k = (norm - 0.5) * 2;
+                    r = Math.round(236 + (251 - 236) * k);
+                    g = Math.round(72 + (191 - 72) * k);
+                    b = Math.round(153 + (36 - 153) * k);
+                }
+                return { r, g, b, css: `rgb(${r},${g},${b})` };
+            }
+
+            // --- D3 Chart Renderer ---
+            let d3Chart = null;
+
+            function renderD3Chart() {
+                try {
+                    const container = document.getElementById('chart-container');
+                    const rect = container.getBoundingClientRect();
+                    const width = Math.max(280, rect.width);
+                    const height = Math.max(240, rect.height);
+
+                    const margin = { top: 22, right: 20, bottom: 34, left: 62 };
+                    const innerW = width - margin.left - margin.right;
+                    const innerH = height - margin.top - margin.bottom;
+
+                    // Preserve tooltip element while clearing previous SVG
+                    d3.select(container).selectAll('svg').remove();
+
+                    const svg = d3.select(container)
+                        .append('svg')
+                        .attr('width', width)
+                        .attr('height', height)
+                        .attr('viewBox', `0 0 ${width} ${height}`)
+                        .attr('class', 'block w-full h-full overflow-visible');
+
+                    const defs = svg.append('defs');
+
+                    // Area gradient matching current view mode & metric
+                    const areaGrad = defs.append('linearGradient')
+                        .attr('id', 'photon-area-grad')
+                        .attr('x1', '0%').attr('y1', '0%')
+                        .attr('x2', '0%').attr('y2', '100%');
+
+                    const isFree = state.viewMode === 'free';
+                    const lineColor = isFree
+                        ? (state.metric === 'gross' ? '#38bdf8' : (state.metric === 'net' ? '#a78bfa' : '#34d399'))
+                        : (state.metric === 'gross' ? '#f59e0b' : (state.metric === 'net' ? '#fb7185' : '#34d399'));
+
+                    areaGrad.append('stop').attr('offset', '0%').attr('stop-color', lineColor).attr('stop-opacity', 0.35);
+                    areaGrad.append('stop').attr('offset', '100%').attr('stop-color', lineColor).attr('stop-opacity', 0.02);
+
+                    const g = svg.append('g')
+                        .attr('transform', `translate(${margin.left},${margin.top})`);
+
+                    const x = d3.scaleLinear().domain([0, 1]).range([0, innerW]);
+
+                    const getValue = (d) => {
+                        if (isFree) {
+                            if (state.metric === 'gross') return d.freeInstant;
+                            if (state.metric === 'net') return d.freeTurnoverRate;
+                            return d.cumFreeGross;
+                        }
+                        if (state.metric === 'gross') return d.grossRate;
+                        if (state.metric === 'net') return d.netRate;
+                        return d.cumGross;
+                    };
+
+                    const maxY = d3.max(state.dataset, getValue) || 1;
+                    const y = d3.scaleLinear().domain([0, maxY * 1.12]).range([innerH, 0]);
+
+                    // Background Epoch Shading
+                    const regions = [
+                        { x0: 0, x1: (20 / state.lifespan) * U_DEATH, fill: 'rgba(245, 158, 11, 0.04)', label: 'Growth' },
+                        { x0: (20 / state.lifespan) * U_DEATH, x1: U_DEATH, fill: 'rgba(244, 63, 94, 0.035)', label: 'Adulthood' },
+                        { x0: U_DEATH, x1: U_COOLED, fill: 'rgba(99, 102, 241, 0.09)', label: 'Cooling' },
+                        { x0: U_COOLED, x1: 1, fill: 'rgba(16, 185, 129, 0.07)', label: 'Earth' }
+                    ];
+
+                    regions.forEach(reg => {
+                        g.append('rect')
+                            .attr('x', x(reg.x0))
+                            .attr('y', 0)
+                            .attr('width', Math.max(0, x(reg.x1) - x(reg.x0)))
+                            .attr('height', innerH)
+                            .attr('fill', reg.fill);
+                    });
+
+                    // Epoch Divider Lines (Death & Cooled)
+                    [
+                        { u: U_DEATH, text: 'Death', color: '#818cf8' },
+                        { u: U_COOLED, text: '+48h', color: '#34d399' }
+                    ].forEach(mark => {
+                        g.append('line')
+                            .attr('x1', x(mark.u)).attr('x2', x(mark.u))
+                            .attr('y1', 0).attr('y2', innerH)
+                            .attr('stroke', mark.color)
+                            .attr('stroke-opacity', 0.4)
+                            .attr('stroke-dasharray', '4,4');
+
+                        g.append('text')
+                            .attr('x', x(mark.u) + 4)
+                            .attr('y', 11)
+                            .attr('fill', mark.color)
+                            .attr('font-size', '10px')
+                            .attr('font-family', 'JetBrains Mono, monospace')
+                            .text(mark.text);
+                    });
+
+                    // Horizontal Gridlines
+                    const yTicks = y.ticks(4);
+                    g.selectAll('.grid-line')
+                        .data(yTicks)
+                        .enter()
+                        .append('line')
+                        .attr('x1', 0).attr('x2', innerW)
+                        .attr('y1', d => y(d)).attr('y2', d => y(d))
+                        .attr('stroke', '#27272a')
+                        .attr('stroke-opacity', 0.65);
+
+                    // Y-Axis Labels
+                    const yAxis = d3.axisLeft(y)
+                        .ticks(4)
+                        .tickFormat(d => {
+                            if (d === 0) return '0';
+                            const exp = Math.floor(Math.log10(d));
+                            const m = (d / Math.pow(10, exp)).toFixed(1);
+                            return `${m}e${exp}`;
+                        });
+
+                    g.append('g')
+                        .call(yAxis)
+                        .call(ax => ax.select('.domain').remove())
+                        .call(ax => ax.selectAll('line').remove())
+                        .selectAll('text')
+                        .attr('fill', '#71717a')
+                        .attr('font-size', '10px')
+                        .attr('font-family', 'JetBrains Mono, monospace');
+
+                    // Y-Axis Unit Title
+                    const yUnit = isFree
+                        ? (state.metric === 'gross' ? 'Instantaneous Free Photons' : (state.metric === 'net' ? 'Internal Turnover / sec' : 'Cumulative Free Photons'))
+                        : (state.metric === 'cumulative' ? 'Total Photons' : 'Photons / sec');
+                    g.append('text')
+                        .attr('x', -margin.left + 4)
+                        .attr('y', -8)
+                        .attr('fill', '#a1a1aa')
+                        .attr('font-size', '10px')
+                        .attr('font-weight', '600')
+                        .text(yUnit);
+
+                    // Custom X-Axis Ticks
+                    const xTickValues = [0, U_DEATH * 0.25, U_DEATH * 0.5, U_DEATH, U_COOLED, 1];
+                    const xTickLabels = (uVal) => {
+                        if (uVal === 0) return '0y';
+                        if (Math.abs(uVal - U_DEATH) < 0.001) return `${state.lifespan}y`;
+                        if (Math.abs(uVal - U_COOLED) < 0.001) return '+48h';
+                        if (uVal === 1) return '+20y';
+                        return `${Math.round((uVal / U_DEATH) * state.lifespan)}y`;
+                    };
+
+                    const xAxis = d3.axisBottom(x)
+                        .tickValues(xTickValues)
+                        .tickFormat(xTickLabels);
+
+                    g.append('g')
+                        .attr('transform', `translate(0,${innerH})`)
+                        .call(xAxis)
+                        .call(ax => ax.select('.domain').attr('stroke', '#3f3f46'))
+                        .call(ax => ax.selectAll('line').attr('stroke', '#3f3f46'))
+                        .selectAll('text')
+                        .attr('fill', '#a1a1aa')
+                        .attr('font-size', '10px')
+                        .attr('font-family', 'JetBrains Mono, monospace');
+
+                    // Area & Main Line Paths
+                    const area = d3.area()
+                        .x(d => x(d.u))
+                        .y0(innerH)
+                        .y1(d => y(getValue(d)))
+                        .curve(d3.curveMonotoneX);
+
+                    const line = d3.line()
+                        .x(d => x(d.u))
+                        .y(d => y(getValue(d)))
+                        .curve(d3.curveMonotoneX);
+
+                    g.append('path')
+                        .datum(state.dataset)
+                        .attr('fill', 'url(#photon-area-grad)')
+                        .attr('d', area);
+
+                    g.append('path')
+                        .datum(state.dataset)
+                        .attr('fill', 'none')
+                        .attr('stroke', lineColor)
+                        .attr('stroke-width', 2.5)
+                        .attr('d', line);
+
+                    // Interactive Playhead Line + Glowing Dot
+                    const cursorLine = g.append('line')
+                        .attr('y1', 0)
+                        .attr('y2', innerH)
+                        .attr('stroke', '#ffffff')
+                        .attr('stroke-width', 1.5)
+                        .attr('stroke-opacity', 0.75);
+
+                    const cursorDot = g.append('circle')
+                        .attr('r', 6)
+                        .attr('fill', '#ffffff')
+                        .attr('stroke', lineColor)
+                        .attr('stroke-width', 3);
+
+                    // Transparent Interaction Overlay for Click/Drag/Touch Scrubbing
+                    const tooltip = document.getElementById('chart-tooltip');
+                    let isDraggingChart = false;
+
+                    function handlePointer(event) {
+                        const [mx] = d3.pointer(event, g.node());
+                        const uNew = Math.max(0, Math.min(1, x.invert(mx)));
+                        if (isDraggingChart) {
+                            state.isPlaying = false;
+                            updatePlayButtonUI();
+                            setTimelineU(uNew);
+                        }
+                        // Update floating tooltip
+                        const sample = getSampleAtU(uNew);
+                        const metricVal = isFree
+                            ? (state.metric === 'gross'
+                                ? `${formatSci(sample.freeInstant)} in-flight`
+                                : (state.metric === 'net'
+                                    ? `${formatSci(sample.freeTurnoverRate)} /s`
+                                    : `${formatSci(sample.cumFreeGross)} total`))
+                            : (state.metric === 'gross'
+                                ? `${formatSci(sample.grossRate)} /s`
+                                : (state.metric === 'net'
+                                    ? `${formatSci(sample.netRate)} /s`
+                                    : `${formatSci(sample.cumGross)} total`));
+                        const metricAccent = isFree ? 'text-sky-300' : 'text-amber-300';
+                        const dimSub = isFree
+                            ? `Vol: ${(sample.volumeM3 * 1000).toFixed(1)} L · Core ${sample.coreTempK.toFixed(1)} K`
+                            : `BSA: ${sample.bsa.toFixed(2)} m² · Skin ${sample.tempK.toFixed(1)} K`;
+                        tooltip.innerHTML = `
+                            <div class="font-mono font-semibold text-white">${sample.timeLabel}</div>
+                            <div class="text-zinc-400">${sample.phaseLabel}</div>
+                            <div class="mt-1 font-mono ${metricAccent}">${metricVal}</div>
+                            <div class="text-[10px] text-zinc-400 font-mono">${dimSub}</div>
+                        `;
+                        const tipX = Math.min(width - 170, Math.max(12, mx + margin.left + 12));
+                        const tipY = Math.max(10, Math.min(height - 90, y(getValue(sample)) + margin.top - 40));
+                        tooltip.style.left = `${tipX}px`;
+                        tooltip.style.top = `${tipY}px`;
+                        tooltip.style.opacity = '1';
+                    }
+
+                    g.append('rect')
+                        .attr('width', innerW)
+                        .attr('height', innerH)
+                        .attr('fill', 'transparent')
+                        .style('cursor', 'ew-resize')
+                        .on('pointerdown', (event) => {
+                            isDraggingChart = true;
+                            handlePointer(event);
+                        })
+                        .on('pointermove', (event) => {
+                            handlePointer(event);
+                        })
+                        .on('pointerup pointercancel', () => {
+                            isDraggingChart = false;
+                        })
+                        .on('pointerleave', () => {
+                            isDraggingChart = false;
+                            tooltip.style.opacity = '0';
+                        });
+
+                    d3Chart = { x, y, getValue, cursorLine, cursorDot };
+                    updateChartCursor();
+                } catch (err) {
+                    showError('Chart rendering issue: ' + err.message);
+                }
+            }
+
+            function updateChartCursor() {
+                if (!d3Chart) return;
+                const pt = getSampleAtU(state.u);
+                const cx = d3Chart.x(pt.u);
+                const cy = d3Chart.y(d3Chart.getValue(pt));
+                d3Chart.cursorLine.attr('x1', cx).attr('x2', cx);
+                d3Chart.cursorDot.attr('cx', cx).attr('cy', cy);
+            }
+
+            // --- Thermal Silhouette & Photon Particle Canvas ---
+            const canvas = document.getElementById('thermal-canvas');
+            const ctx = canvas.getContext('2d');
+            let canvasW = 300;
+            let canvasH = 300;
+
+            function resizeCanvas() {
+                try {
+                    const parent = document.getElementById('silhouette-container');
+                    const rect = parent.getBoundingClientRect();
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    canvasW = Math.max(200, rect.width);
+                    canvasH = Math.max(200, rect.height);
+                    canvas.width = Math.floor(canvasW * dpr);
+                    canvas.height = Math.floor(canvasH * dpr);
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                } catch (err) {
+                    showError('Canvas resize error: ' + err.message);
+                }
+            }
+
+            /**
+             * Draws a smooth, age-proportioned human silhouette path centered horizontally
+             * with feet resting on groundY.
+             */
+            function traceHumanSilhouette(context, cx, groundY, figureH, ageYears) {
+                // Infant has larger head-to-body ratio; smoothly transitions to adult proportions
+                const maturity = Math.min(1, ageYears / 18);
+                const headRatio = 0.23 - 0.105 * maturity; // 0.23 infant -> 0.125 adult
+                const headR = (figureH * headRatio) * 0.5;
+                const topY = groundY - figureH;
+                const headCy = topY + headR;
+
+                const shoulderW = figureH * (0.165 + 0.03 * maturity);
+                const waistW = figureH * (0.125 - 0.015 * maturity);
+                const hipW = figureH * (0.145 - 0.01 * maturity);
+                const neckY = headCy + headR + figureH * 0.025;
+                const shoulderY = neckY + figureH * 0.045;
+                const waistY = topY + figureH * 0.44;
+                const hipY = topY + figureH * 0.54;
+                const handY = topY + figureH * 0.56;
+
+                context.beginPath();
+                // Head
+                context.arc(cx, headCy, headR, 0, Math.PI * 2);
+
+                // Torso + Arms + Legs as one smooth organic silhouette
+                const bodyPath = new Path2D();
+                // Start at left neck
+                const neckW = headR * 0.46;
+                bodyPath.moveTo(cx - neckW, neckY);
+                // Left shoulder & outer arm
+                bodyPath.quadraticCurveTo(cx - shoulderW * 0.9, shoulderY - 3, cx - shoulderW, shoulderY + figureH * 0.06);
+                bodyPath.lineTo(cx - shoulderW * 1.08, handY);
+                bodyPath.quadraticCurveTo(cx - shoulderW * 0.92, handY + 10, cx - shoulderW * 0.78, handY - 2);
+                // Inner arm up to armpit
+                bodyPath.lineTo(cx - waistW * 1.08, shoulderY + figureH * 0.14);
+                // Left torso down to hip & left leg
+                bodyPath.quadraticCurveTo(cx - waistW * 0.92, waistY, cx - hipW, hipY);
+                bodyPath.lineTo(cx - hipW * 0.72, groundY - 4);
+                bodyPath.quadraticCurveTo(cx - hipW * 0.45, groundY + 2, cx - hipW * 0.26, groundY - 4);
+                // Inner left leg to crotch
+                bodyPath.lineTo(cx - hipW * 0.12, hipY + figureH * 0.06);
+                bodyPath.quadraticCurveTo(cx, hipY + figureH * 0.04, cx + hipW * 0.12, hipY + figureH * 0.06);
+                // Right leg down
+                bodyPath.lineTo(cx + hipW * 0.26, groundY - 4);
+                bodyPath.quadraticCurveTo(cx + hipW * 0.45, groundY + 2, cx + hipW * 0.72, groundY - 4);
+                bodyPath.lineTo(cx + hipW, hipY);
+                // Right torso up to armpit
+                bodyPath.quadraticCurveTo(cx + waistW * 0.92, waistY, cx + waistW * 1.08, shoulderY + figureH * 0.14);
+                // Right arm
+                bodyPath.lineTo(cx + shoulderW * 0.78, handY - 2);
+                bodyPath.quadraticCurveTo(cx + shoulderW * 0.92, handY + 10, cx + shoulderW * 1.08, handY);
+                bodyPath.lineTo(cx + shoulderW, shoulderY + figureH * 0.06);
+                bodyPath.quadraticCurveTo(cx + shoulderW * 0.9, shoulderY - 3, cx + neckW, neckY);
+                bodyPath.closePath();
+
+                return { headCy, headR, bodyPath, topY, shoulderW };
+            }
+
+            // Spawn animated infrared photon or earth-return particles
+            function updateAndDrawCanvas(dtSec) {
+                const pt = getSampleAtU(state.u);
+                const isFree = state.viewMode === 'free';
+                const activeTempK = isFree ? pt.coreTempK : pt.tempK;
+                const rgb = getThermalRGB(activeTempK, pt.coherence);
+
+                // Clear background
+                ctx.clearRect(0, 0, canvasW, canvasH);
+
+                // Subtle Earth Horizon at bottom
+                const groundY = canvasH - 42;
+                const earthGrad = ctx.createLinearGradient(0, groundY - 12, 0, canvasH);
+                earthGrad.addColorStop(0, 'rgba(16, 185, 129, 0.0)');
+                earthGrad.addColorStop(0.35, `rgba(16, 185, 129, ${0.12 + 0.16 * (1 - pt.coherence)})`);
+                earthGrad.addColorStop(1, 'rgba(6, 78, 59, 0.38)');
+                ctx.fillStyle = earthGrad;
+                ctx.fillRect(0, groundY - 12, canvasW, canvasH - groundY + 12);
+
+                // Horizon curve line
+                ctx.beginPath();
+                ctx.moveTo(0, groundY);
+                ctx.quadraticCurveTo(canvasW * 0.5, groundY - 8, canvasW, groundY);
+                ctx.strokeStyle = `rgba(52, 211, 153, ${0.22 + 0.35 * (1 - pt.coherence)})`;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Compute visual figure height scaled by real human height (50 cm -> ~195 cm)
+                const minFigH = canvasH * 0.24;
+                const maxFigH = canvasH * 0.68;
+                const hFrac = Math.max(0, Math.min(1, (pt.heightCm - 48) / 145));
+                const figureH = minFigH + (maxFigH - minFigH) * hFrac;
+                const cx = canvasW * 0.5;
+
+                // Ambient thermal halo behind silhouette
+                const haloR = figureH * 0.72;
+                const haloGrad = ctx.createRadialGradient(cx, groundY - figureH * 0.5, 4, cx, groundY - figureH * 0.5, haloR);
+                const haloAlpha = (isFree ? 0.2 : 0.28) * pt.coherence + 0.08 * (1 - pt.coherence);
+                haloGrad.addColorStop(0, isFree ? `rgba(56, 189, 248, ${haloAlpha})` : `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${haloAlpha})`);
+                haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = haloGrad;
+                ctx.beginPath();
+                ctx.arc(cx, groundY - figureH * 0.5, haloR, 0, Math.PI * 2);
+                ctx.fill();
+
+                let shape = null;
+                // Draw Human Silhouette (translucent volumetric vessel in Free mode; opaque thermal skin in Surface mode)
+                if (pt.coherence > 0.015) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.min(1, Math.pow(pt.coherence, 0.75));
+                    shape = traceHumanSilhouette(ctx, cx, groundY, figureH, pt.ageForPose);
+
+                    if (isFree) {
+                        // Translucent tissue volume interior so internal free-photon sparks shine through
+                        const volGrad = ctx.createRadialGradient(
+                            cx, groundY - figureH * 0.56, figureH * 0.04,
+                            cx, groundY - figureH * 0.5, figureH * 0.55
+                        );
+                        volGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.42)`);
+                        volGrad.addColorStop(0.65, `rgba(56, 189, 248, 0.16)`);
+                        volGrad.addColorStop(1, `rgba(15, 23, 42, 0.35)`);
+                        ctx.fillStyle = volGrad;
+                        ctx.beginPath();
+                        ctx.arc(cx, shape.headCy, shape.headR, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fill(shape.bodyPath);
+
+                        // Crisp cyan/thermal vessel outline showing coherent volume boundary
+                        ctx.strokeStyle = pt.phase === 'earth'
+                            ? `rgba(52, 211, 153, ${0.55 * pt.coherence})`
+                            : `rgba(125, 211, 252, ${0.6 * pt.coherence})`;
+                        ctx.lineWidth = 1.4;
+                        ctx.setLineDash([4, 3]);
+                        ctx.beginPath();
+                        ctx.arc(cx, shape.headCy, shape.headR, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.stroke(shape.bodyPath);
+                        ctx.setLineDash([]);
+                    } else {
+                        // Thermal core-to-skin radial gradient inside silhouette
+                        const bodyGrad = ctx.createRadialGradient(
+                            cx, groundY - figureH * 0.56, figureH * 0.05,
+                            cx, groundY - figureH * 0.5, figureH * 0.6
+                        );
+                        if (pt.phase === 'growth' || pt.phase === 'adult' || pt.phase === 'elder') {
+                            bodyGrad.addColorStop(0, '#fef08a');
+                            bodyGrad.addColorStop(0.45, `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`);
+                            bodyGrad.addColorStop(1, 'rgba(225, 29, 72, 0.85)');
+                        } else {
+                            bodyGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.95)`);
+                            bodyGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
+                        }
+
+                        ctx.fillStyle = bodyGrad;
+                        ctx.shadowColor = rgb.css;
+                        ctx.shadowBlur = 18 * pt.coherence;
+
+                        // Fill head and torso
+                        ctx.beginPath();
+                        ctx.arc(cx, shape.headCy, shape.headR, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fill(shape.bodyPath);
+
+                        // Crisp outline
+                        ctx.shadowBlur = 0;
+                        ctx.strokeStyle = `rgba(255, 255, 255, ${0.22 * pt.coherence})`;
+                        ctx.lineWidth = 1;
+                        ctx.stroke(shape.bodyPath);
+                    }
+                    ctx.restore();
+                }
+
+                // Spawn new particles proportional to emission / internal turnover rate + Earth ambient photons
+                const intensityNorm = isFree
+                    ? Math.min(1, pt.freeInstant / 1.8e8)
+                    : Math.min(1, pt.grossRate / 8.5e22);
+                const targetSpawnRate = pt.coherence > 0.05
+                    ? (isFree ? 22 + 95 * intensityNorm : 10 + 48 * intensityNorm)
+                    : 18;
+
+                const spawnCount = Math.floor(targetSpawnRate * dtSec + Math.random());
+                for (let i = 0; i < Math.min(spawnCount, isFree ? 10 : 6); i++) {
+                    if (state.particles.length > 200) break;
+
+                    if (pt.coherence > 0.08 && Math.random() < pt.coherence) {
+                        if (isFree && shape) {
+                            // Internal short-lived free photon darting microscopic distance inside tissue before absorption
+                            const py = groundY - figureH * (0.08 + Math.random() * 0.86);
+                            const widthSpread = (py < shape.topY + figureH * 0.22) ? (shape.headR * 0.8) : (shape.shoulderW * 0.65);
+                            const px = cx + (Math.random() - 0.5) * widthSpread * 2;
+                            const angle = Math.random() * Math.PI * 2;
+                            const speed = 14 + Math.random() * 24;
+                            const isHot = pt.phase === 'growth' || pt.phase === 'adult' || pt.phase === 'elder';
+                            const sparkColor = isHot
+                                ? (Math.random() < 0.45 ? '#7dd3fc' : '#fde047')
+                                : (pt.phase === 'cooling' ? '#a5b4fc' : '#34d399');
+                            state.particles.push({
+                                x: px,
+                                y: py,
+                                vx: Math.cos(angle) * speed,
+                                vy: pt.phase === 'earth' ? (12 + Math.random() * 14) : Math.sin(angle) * speed,
+                                life: 0,
+                                maxLife: 0.22 + Math.random() * 0.24, // Very brief flash representing femtosecond-scale survival
+                                size: 1.3 + Math.random() * 1.5,
+                                color: sparkColor,
+                                kind: 'internal'
+                            });
+                        } else {
+                            // Outward IR photon emitted from silhouette surface
+                            const angle = Math.random() * Math.PI * 2;
+                            const py = groundY - Math.random() * figureH * 0.95;
+                            const px = cx + (Math.random() - 0.5) * (figureH * 0.32);
+                            const speed = pt.phase === 'earth' ? (10 + Math.random() * 14) : (26 + Math.random() * 38);
+                            state.particles.push({
+                                x: px,
+                                y: py,
+                                vx: Math.cos(angle) * speed,
+                                vy: pt.phase === 'earth' ? (10 + Math.random() * 18) : (Math.sin(angle) * speed - 6),
+                                life: 0,
+                                maxLife: 0.9 + Math.random() * 0.9,
+                                size: 1.4 + Math.random() * 1.8,
+                                color: rgb.css,
+                                kind: pt.phase === 'earth' ? 'dissolve' : 'photon'
+                            });
+                        }
+                    } else {
+                        // Ambient Earth-temperature photons softly flickering / rising in soil
+                        state.particles.push({
+                            x: Math.random() * canvasW,
+                            y: groundY + Math.random() * 18,
+                            vx: (Math.random() - 0.5) * 10,
+                            vy: isFree ? (Math.random() - 0.5) * 8 : -(12 + Math.random() * 20),
+                            life: 0,
+                            maxLife: isFree ? (0.5 + Math.random() * 0.6) : (1.4 + Math.random() * 1.2),
+                            size: 1.3 + Math.random() * 1.6,
+                            color: 'rgb(52, 211, 153)',
+                            kind: 'earth'
+                        });
+                    }
+                }
+
+                // Update & draw particles
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const p = state.particles[i];
+                    p.life += dtSec;
+                    if (p.life >= p.maxLife) {
+                        state.particles.splice(i, 1);
+                        continue;
+                    }
+                    const prevX = p.x;
+                    const prevY = p.y;
+                    p.x += p.vx * dtSec;
+                    p.y += p.vy * dtSec;
+                    if (p.kind === 'dissolve' && p.y > groundY + 6) {
+                        p.y = groundY + 6;
+                        p.vx *= 0.92;
+                        p.vy = 0;
+                    }
+                    const alpha = Math.sin((p.life / p.maxLife) * Math.PI);
+                    ctx.globalAlpha = Math.max(0, alpha * 0.9);
+
+                    if (p.kind === 'internal') {
+                        // Tiny bright flash with microscopic flight streak before absorption
+                        ctx.strokeStyle = p.color;
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.moveTo(prevX, prevY);
+                        ctx.lineTo(p.x, p.y);
+                        ctx.stroke();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                // Subtle label when fully one with the Earth
+                if (pt.coherence < 0.06) {
+                    ctx.fillStyle = 'rgba(167, 243, 208, 0.72)';
+                    ctx.font = '500 12px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Thermal Equilibrium · One with Earth', cx, groundY - 24);
+                }
+            }
+
+            // --- Synchronize View-Mode Specific Labels, Physics Cards & Controls ---
+            function updateViewModeUI() {
+                const isFree = state.viewMode === 'free';
+
+                // Header Switch Buttons
+                const btnFree = document.getElementById('btn-view-free');
+                const btnSurf = document.getElementById('btn-view-surface');
+                btnFree.className = isFree
+                    ? 'view-switch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm'
+                    : 'view-switch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent';
+                btnSurf.className = !isFree
+                    ? 'view-switch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                    : 'view-switch-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent';
+
+                // Header Badge & Subtitle
+                const badge = document.getElementById('header-badge');
+                const dot = document.getElementById('header-badge-dot');
+                badge.className = isFree
+                    ? 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-300 text-xs font-medium tracking-wide uppercase'
+                    : 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-medium tracking-wide uppercase';
+                dot.className = isFree ? 'w-2 h-2 rounded-full bg-sky-400 animate-pulse' : 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                document.getElementById('header-badge-text').textContent = isFree
+                    ? 'Internal Volumetric Free-Photon Model'
+                    : 'Blackbody Surface Radiance Model';
+                document.getElementById('header-subtitle').innerHTML = isFree
+                    ? 'Tracking free thermal photons continuously created and reabsorbed inside body tissue across growth, maturity, <em class="text-zinc-300">algor mortis</em>, and dissolution into Earth.'
+                    : 'Tracking thermal infrared photon emission from the skin across growth, maturity, post-mortem cooling (<em class="text-zinc-300">algor mortis</em>), and dissolution until becoming one with Earth.';
+
+                // Headline Pills Labels & Accent Colors
+                document.getElementById('headline-label-1').textContent = isFree ? 'Lifetime Free Photons' : 'Gross Life Total';
+                document.getElementById('headline-sub-1').textContent = isFree ? 'internal turnover over life' : 'thermal IR photons';
+                document.getElementById('headline-gross').className = `text-xl sm:text-2xl font-mono font-semibold mt-0.5 ${isFree ? 'text-sky-400' : 'text-amber-400'}`;
+
+                document.getElementById('headline-label-2').textContent = isFree ? 'Peak Instantaneous' : 'Net Excess Over Earth';
+                document.getElementById('headline-sub-2').textContent = isFree ? 'free photons at once' : 'metabolic thermal glow';
+                document.getElementById('headline-net').className = `text-xl sm:text-2xl font-mono font-semibold mt-0.5 ${isFree ? 'text-violet-400' : 'text-rose-400'}`;
+
+                // Canvas Labels
+                document.getElementById('canvas-temp-title').textContent = isFree ? 'Core / Tissue' : 'Skin / Surface';
+                document.getElementById('legend-living-t').textContent = isFree ? 'Core (310K)' : 'Living (307K)';
+
+                // Chart Titles & Metric Buttons
+                document.getElementById('chart-title').textContent = isFree
+                    ? 'Internal Free Thermal Photons Timeline'
+                    : 'Surface Photon Flux & Cumulative Timeline';
+                document.getElementById('chart-subtitle').textContent = isFree
+                    ? 'Toggle between instantaneous standing count, internal turnover rate (/s), and lifetime cumulative turnover.'
+                    : 'Timeline expands post-mortem phases so cooling and return-to-Earth remain visible.';
+
+                document.getElementById('btn-metric-gross').textContent = isFree ? 'Instantaneous' : 'Gross Rate';
+                document.getElementById('btn-metric-net').textContent = isFree ? 'Turnover /s' : 'Net Excess';
+                document.getElementById('btn-metric-cum').textContent = 'Cumulative';
+                updateMetricButtonStyles();
+
+                // Telemetry Card Titles & Colors
+                document.getElementById('stat-title-1').textContent = isFree ? 'Coherent Body Volume' : 'Coherent Surface Area';
+                document.getElementById('stat-title-2').textContent = isFree ? 'Instantaneous Free Photons' : 'Gross Emission Rate';
+                document.getElementById('stat-title-3').textContent = isFree ? 'Internal Turnover Rate' : 'Net Excess Over Earth';
+                document.getElementById('stat-title-4').textContent = isFree ? 'Cumulative Free Photons' : 'Cumulative So Far';
+                document.getElementById('stat-gross-rate').className = `text-xl sm:text-2xl font-mono font-semibold mt-1 ${isFree ? 'text-sky-400' : 'text-amber-400'}`;
+                document.getElementById('stat-net-rate').className = `text-xl sm:text-2xl font-mono font-semibold mt-1 ${isFree ? 'text-violet-400' : 'text-rose-400'}`;
+
+                // Show/Hide Tau Slider
+                document.getElementById('param-tau-group').classList.toggle('hidden', !isFree);
+
+                // Table Columns
+                document.getElementById('table-col-3').textContent = isFree ? 'Cumulative Free Photons' : 'Gross Thermal IR';
+                document.getElementById('table-col-4').textContent = isFree ? 'Net Excess Above Earth' : 'Net Above Earth';
+
+                // Physics Breakdown Cards
+                document.getElementById('physics-heading').textContent = isFree
+                    ? 'The Physics of Internal Free Thermal Photons'
+                    : 'The Physics Behind Surface Thermal Radiance';
+
+                const grid = document.getElementById('physics-cards-grid');
+                if (isFree) {
+                    grid.innerHTML = `
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-sky-300">1. Instantaneous Free Population</div>
+                            <p class="text-zinc-400">
+                                At any instant, unabsorbed free photons inside tissue scale with body volume <span class="font-mono text-zinc-300">V(t)</span>, core temperature <span class="font-mono text-zinc-300">T³</span>, and survival time <span class="font-mono text-zinc-300">τ</span>:
+                            </p>
+                            <div class="font-mono text-[11px] bg-zinc-900 rounded-lg px-2.5 py-1.5 text-zinc-200 border border-zinc-800">
+                                N_free(t) = r_V · V(t) · T(t)³ · τ
+                            </div>
+                            <p class="text-zinc-500">
+                                Because water strongly absorbs mid-IR over microns, <span class="font-mono text-zinc-300">τ ~ 10⁻¹⁴–10⁻¹² s</span>, keeping only ~<span class="font-mono text-zinc-300">10⁷–10⁹</span> free photons in flight at once.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-violet-300">2. Rapid Volumetric Turnover</div>
+                            <p class="text-zinc-400">
+                                Even though only ~<span class="font-mono text-zinc-300">10⁸</span> free photons exist inside you right now, each survives just ~<span class="font-mono text-zinc-300">${state.tauFs} fs</span> before absorption—yielding a turnover rate of <span class="font-mono text-zinc-300">N_free / τ ~ 10²¹ /s</span>.
+                            </p>
+                            <p class="text-zinc-500">
+                                Integrating that continuous internal birth-and-absorption across growth and adulthood gives ~<span class="font-mono text-zinc-300">10³⁰</span> free photon lifetimes over a human life.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-indigo-300">3. Core Algor Mortis</div>
+                            <p class="text-zinc-400">
+                                After death, deep core tissue cools slightly more slowly (<span class="font-mono text-zinc-300">τ_cool ≈ 13.5 hrs</span>) than skin, reducing internal <span class="font-mono text-zinc-300">T³</span> photon density by ~20% down to Earth’s ambient level.
+                            </p>
+                            <p class="text-zinc-500">
+                                During those 48 hours of cooling, ~<span id="breakdown-cooling" class="font-mono text-zinc-300">2.3 × 10²⁶</span> free photons turn over inside the body (~<span id="breakdown-cooling-net" class="font-mono text-zinc-300">1.5 × 10²⁵</span> net excess).
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-emerald-300">4. Volume Dissolving Into Earth</div>
+                            <p class="text-zinc-400">
+                                As soft tissue decomposes and disperses into soil, microbes, and plants, the coherent human volume <span class="font-mono text-zinc-300">V(t) → 0</span>.
+                            </p>
+                            <p class="text-zinc-500">
+                                The atoms continue exchanging free thermal photons at ~288 K, now seamlessly woven into Earth’s shared internal infrared bath.
+                            </p>
+                        </div>
+                    `;
+                } else {
+                    grid.innerHTML = `
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-amber-300">1. Exact Blackbody Photon Flux</div>
+                            <p class="text-zinc-400">
+                                Integrating Planck's law over all frequencies yields the photon-number analog of the Stefan–Boltzmann law:
+                            </p>
+                            <div class="font-mono text-[11px] bg-zinc-900 rounded-lg px-2.5 py-1.5 text-zinc-200 border border-zinc-800">
+                                Φ(t) = ε · bₙ · A(t) · T(t)³
+                            </div>
+                            <p class="text-zinc-500">
+                                Where <span class="font-mono text-zinc-300">bₙ ≈ 1.5205 × 10¹⁵ m⁻²s⁻¹K⁻³</span> and skin emissivity <span class="font-mono text-zinc-300">ε ≈ 0.98</span>. Body surface growth is the dominant driver during life.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-rose-300">2. Gross vs. Net Metabolic Glow</div>
+                            <p class="text-zinc-400">
+                                While alive, metabolism holds skin ~18 K warmer than Earth's average surface, creating a <strong class="text-zinc-200">net radiative excess</strong> proportional to <span class="font-mono text-zinc-300">A(t)[T(t)³ − T_earth³]</span>.
+                            </p>
+                            <p class="text-zinc-500">
+                                This net excess is your unique thermodynamic signature—and it vanishes to zero within ~48 hours of death.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-indigo-300">3. Algor Mortis (Post-Mortem Cooling)</div>
+                            <p class="text-zinc-400">
+                                Once the electron transport chain stops pumping heat, body temperature decays exponentially toward ambient Earth temperature (<span class="font-mono text-zinc-300">τ ≈ 11.5 hrs</span>).
+                            </p>
+                            <p class="text-zinc-500">
+                                During those ~48 hours, the skin emits a final ~<span id="breakdown-cooling" class="font-mono text-zinc-300">1.1 × 10²⁸</span> gross photons (~<span id="breakdown-cooling-net" class="font-mono text-zinc-300">5.6 × 10²⁶</span> final excess metabolic photons).
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800/80 p-4 space-y-1.5">
+                            <div class="font-semibold text-emerald-300">4. Becoming "One with the Earth"</div>
+                            <p class="text-zinc-400">
+                                Over months to years of decomposition, the coherent boundary <span class="font-mono text-zinc-300">A(t) → 0</span> as soft tissue and minerals disperse into soil, water, microbes, and plants.
+                            </p>
+                            <p class="text-zinc-500">
+                                Your atoms never stop emitting thermal photons—they simply rejoin Earth's shared ~288 K infrared equilibrium, indistinguishable from the planet itself.
+                            </p>
+                        </div>
+                    `;
+                }
+            }
+
+            function updateMetricButtonStyles() {
+                const isFree = state.viewMode === 'free';
+                document.querySelectorAll('.metric-btn').forEach(b => {
+                    const isActive = b.dataset.metric === state.metric;
+                    if (!isActive) {
+                        b.className = 'metric-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200 border border-transparent';
+                    } else {
+                        const activeStyle = isFree
+                            ? (state.metric === 'gross'
+                                ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                                : (state.metric === 'net'
+                                    ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
+                                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'))
+                            : (state.metric === 'gross'
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                : (state.metric === 'net'
+                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'));
+                        b.className = `metric-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${activeStyle}`;
+                    }
+                });
+            }
+
+            // --- Update All Text Readouts & Summary Table ---
+            function updateTelemetryUI() {
+                const pt = getSampleAtU(state.u);
+                const isFree = state.viewMode === 'free';
+
+                // Stage badge & labels
+                const badge = document.getElementById('stage-badge');
+                badge.textContent = pt.phaseLabel;
+                const badgeStyles = {
+                    growth: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+                    adult: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+                    elder: 'bg-pink-500/20 text-pink-300 border-pink-500/30',
+                    cooling: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+                    earth: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                };
+                badge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeStyles[pt.phase]}`;
+
+                document.getElementById('stage-time-label').textContent = pt.timeLabel;
+                const dispTempK = isFree ? pt.coreTempK : pt.tempK;
+                const dispTempC = isFree ? pt.coreTempC : pt.tempC;
+                document.getElementById('canvas-temp-label').textContent = `${dispTempK.toFixed(1)} K (${dispTempC.toFixed(1)}°C)`;
+                document.getElementById('legend-earth-t').textContent = Math.round(state.earthTempC + 273.15);
+
+                // Contextual caption
+                const captions = isFree ? {
+                    growth: 'As infant tissue volume expands over 20× into adulthood, the standing population of internal free thermal photons climbs from ~7 million to over 150 million at any instant.',
+                    adult: 'At a steady 310 K core, ~10⁸ free IR photons flash into existence and are reabsorbed within femtoseconds—turning over more than 10²¹ times every second.',
+                    elder: 'In later decades, slight reductions in lean body mass and core temperature gently taper the body’s internal free-photon population.',
+                    cooling: 'With metabolism halted, deep core heat decays toward Earth’s ambient temperature over ~48 hours, dropping internal free-photon density by ~20%.',
+                    earth: 'Now at Earth’s temperature, the coherent tissue volume gradually dissolves into soil and biosphere—its internal thermal photons merging into the planet’s shared equilibrium.'
+                } : {
+                    growth: 'Rapid infant and childhood growth expands body surface area nearly eightfold, driving a steep climb in emitted infrared photons per second.',
+                    adult: 'At full stature, a warm ~306 K skin surface radiates roughly 8 × 10²² infrared photons every second—sustaining a steady metabolic glow above Earth.',
+                    elder: 'In later decades, slight reductions in stature and peripheral skin temperature gently taper the body’s radiative photon flux.',
+                    cooling: 'Metabolism ceases at death. Over ~48 hours of algor mortis, body heat dissipates exponentially until net excess photon emission drops to zero.',
+                    earth: 'Now at Earth’s temperature, the coherent body boundary gradually dissolves into soil and biosphere—its atoms continuing to glow softly as part of the planet.'
+                };
+                document.getElementById('stage-caption').textContent = captions[pt.phase];
+
+                // Telemetry cards
+                if (isFree) {
+                    const volL = pt.volumeM3 * 1000;
+                    document.getElementById('stat-bsa').textContent = volL < 0.1 ? '< 0.1 L' : `${volL.toFixed(1)} L`;
+                    document.getElementById('stat-bsa-sub').textContent = pt.phase === 'earth'
+                        ? `Coherence remaining: ${(pt.coherence * 100).toFixed(1)}%`
+                        : `${pt.volumeM3.toFixed(4)} m³ · ${pt.weightKg.toFixed(1)} kg`;
+
+                    document.getElementById('stat-gross-rate').textContent = pt.freeInstant < 1e4 ? '< 10⁴' : formatSci(pt.freeInstant);
+                    document.getElementById('stat-power').textContent = `Mean free lifetime τ = ${Math.round(state.tauFs)} fs`;
+
+                    document.getElementById('stat-net-rate').textContent = pt.freeTurnoverRate < 1e16 ? '< 10¹⁶/s' : `${formatSci(pt.freeTurnoverRate)}/s`;
+                    document.getElementById('stat-net-power').textContent = pt.freeNetTurnoverRate < 1e16
+                        ? 'At Earth thermal equilibrium'
+                        : `Net excess above Earth: ${formatSci(pt.freeNetTurnoverRate, 1)}/s`;
+
+                    document.getElementById('stat-cumulative').textContent = formatSci(pt.cumFreeGross);
+                    document.getElementById('stat-cum-sub').textContent = `Net excess turnover: ${formatSci(pt.cumFreeNet)}`;
+                } else {
+                    document.getElementById('stat-bsa').textContent = pt.bsa < 0.01 ? '< 0.01 m²' : `${pt.bsa.toFixed(2)} m²`;
+                    document.getElementById('stat-bsa-sub').textContent = pt.phase === 'earth'
+                        ? `Coherence remaining: ${(pt.coherence * 100).toFixed(1)}%`
+                        : `Height ~${Math.round(pt.heightCm)} cm · ${pt.weightKg.toFixed(1)} kg`;
+
+                    document.getElementById('stat-gross-rate').textContent = `${formatSci(pt.grossRate)}/s`;
+                    document.getElementById('stat-power').textContent = `Radiated power: ${pt.grossPowerW.toFixed(0)} W`;
+
+                    document.getElementById('stat-net-rate').textContent = pt.netRate < 1e18 ? '0 /s' : `${formatSci(pt.netRate)}/s`;
+                    document.getElementById('stat-net-power').textContent = pt.netPowerW < 0.5
+                        ? 'In thermal equilibrium with Earth'
+                        : `Net heat excess: ${pt.netPowerW.toFixed(0)} W`;
+
+                    document.getElementById('stat-cumulative').textContent = formatSci(pt.cumGross);
+                    document.getElementById('stat-cum-sub').textContent = `Net excess so far: ${formatSci(pt.cumNet)}`;
+                }
+
+                // Keep scrubber synced
+                document.getElementById('time-scrubber').value = Math.round(state.u * 1000);
+            }
+
+            function updateSummaryTotalsUI() {
+                const t = state.totals;
+                if (!t) return;
+                const isFree = state.viewMode === 'free';
+
+                document.getElementById('headline-gross').textContent = isFree ? formatSci(t.lifeFreeGross) : formatSci(t.lifeGross);
+                document.getElementById('headline-net').textContent = isFree ? formatSci(t.peakFreeInstant) : formatSci(t.lifeNet);
+                document.getElementById('scrub-death-age').textContent = state.lifespan;
+
+                const coolEl = document.getElementById('breakdown-cooling');
+                const coolNetEl = document.getElementById('breakdown-cooling-net');
+                if (coolEl && coolNetEl) {
+                    coolEl.textContent = formatSci(isFree ? t.epochs.coolFreeGross : t.epochs.coolGross, 1);
+                    coolNetEl.textContent = formatSci(isFree ? t.epochs.coolFreeNet : t.epochs.coolNet, 1);
+                }
+
+                if (isFree) {
+                    const turnoverPerAtom = t.lifeFreeGross / 7e27; // ~7e27 atoms in adult body
+                    document.getElementById('perspective-text').textContent =
+                        `At peak adulthood (τ = ${Math.round(state.tauFs)} fs), roughly ${formatSci(t.peakFreeInstant, 1)} free thermal photons exist inside your body at any single instant. Across ${state.lifespan} years, rapid femtosecond turnover creates ~${formatSci(t.lifeFreeGross, 1)} internal free photons (~${Math.round(turnoverPerAtom)} per atom in your body).`;
+                } else {
+                    const sandRatio = (t.lifeGross / 7.5e18);
+                    document.getElementById('perspective-text').textContent =
+                        `Over ${state.lifespan} years, a human radiates ~${formatSci(t.lifeGross, 1)} gross thermal photons (${formatSci(sandRatio, 1)}× the grains of sand on Earth), ~${formatSci(t.lifeNet, 1)} net metabolic-excess photons above a ${state.earthTempC}°C Earth, and only ~${formatSci(t.epochs.lifeBiophotons, 1)} visible ultraweak biophotons.`;
+                }
+
+                // Populate summary table
+                const tbody = document.getElementById('summary-table-body');
+                const gGrowth = isFree ? t.epochs.growthFreeGross : t.epochs.growthGross;
+                const nGrowth = isFree ? t.epochs.growthFreeNet : t.epochs.growthNet;
+                const gAdult = isFree ? t.epochs.adultFreeGross : t.epochs.adultGross;
+                const nAdult = isFree ? t.epochs.adultFreeNet : t.epochs.adultNet;
+                const gCool = isFree ? t.epochs.coolFreeGross : t.epochs.coolGross;
+                const nCool = isFree ? t.epochs.coolFreeNet : t.epochs.coolNet;
+                const gEarth = isFree ? t.epochs.earthFreeGross : t.epochs.earthGross;
+
+                tbody.innerHTML = `
+                    <tr>
+                        <td class="px-3.5 py-2.5 text-amber-300 font-sans font-medium">Growth (Birth → 20y)</td>
+                        <td class="px-3.5 py-2.5 text-zinc-400">20 yrs</td>
+                        <td class="px-3.5 py-2.5">${formatSci(gGrowth)}</td>
+                        <td class="px-3.5 py-2.5">${formatSci(nGrowth)}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-3.5 py-2.5 text-rose-300 font-sans font-medium">Adulthood (20y → Death)</td>
+                        <td class="px-3.5 py-2.5 text-zinc-400">${Math.max(0, state.lifespan - 20)} yrs</td>
+                        <td class="px-3.5 py-2.5">${formatSci(gAdult)}</td>
+                        <td class="px-3.5 py-2.5">${formatSci(nAdult)}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-3.5 py-2.5 text-indigo-300 font-sans font-medium">Algor Mortis (Cooling)</td>
+                        <td class="px-3.5 py-2.5 text-zinc-400">48 hrs</td>
+                        <td class="px-3.5 py-2.5">${formatSci(gCool)}</td>
+                        <td class="px-3.5 py-2.5">${formatSci(nCool)}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-3.5 py-2.5 text-emerald-300 font-sans font-medium">Dissolution into Earth</td>
+                        <td class="px-3.5 py-2.5 text-zinc-400">~20 yrs → ∞</td>
+                        <td class="px-3.5 py-2.5">${formatSci(gEarth)}*</td>
+                        <td class="px-3.5 py-2.5">~0 (Equilibrium)</td>
+                    </tr>
+                    <tr class="bg-zinc-900/60 font-semibold text-white">
+                        <td class="px-3.5 py-2.5 font-sans">Ultraweak Biophotons (Visible)</td>
+                        <td class="px-3.5 py-2.5 text-zinc-400">${state.lifespan} yrs</td>
+                        <td class="px-3.5 py-2.5 text-sky-300">${formatSci(t.epochs.lifeBiophotons)}</td>
+                        <td class="px-3.5 py-2.5 text-zinc-500">Metabolic side-emission</td>
+                    </tr>
+                `;
+            }
+
+            function setTimelineU(newU) {
+                state.u = Math.max(0, Math.min(1, newU));
+                updateTelemetryUI();
+                updateChartCursor();
+            }
+
+            function updatePlayButtonUI() {
+                document.getElementById('icon-play').classList.toggle('hidden', state.isPlaying);
+                document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
+                document.getElementById('play-label').textContent = state.isPlaying ? 'Pause' : 'Play Life';
+            }
+
+            function showError(msg) {
+                const banner = document.getElementById('error-banner');
+                banner.textContent = msg;
+                banner.classList.remove('hidden');
+            }
+
+            // --- Bind All Interactive Event Listeners ---
+            function bindEvents() {
+                // View Mode Switch (Free Thermal Photons vs Surface Radiated)
+                document.querySelectorAll('.view-switch-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const nextMode = btn.dataset.view;
+                        if (nextMode === state.viewMode) return;
+                        state.viewMode = nextMode;
+                        state.particles = []; // Clear particles for clean visual transition
+                        updateViewModeUI();
+                        updateSummaryTotalsUI();
+                        updateTelemetryUI();
+                        renderD3Chart();
+                    });
+                });
+
+                // Timeline Scrubber
+                const scrubber = document.getElementById('time-scrubber');
+                scrubber.addEventListener('input', (e) => {
+                    state.isPlaying = false;
+                    updatePlayButtonUI();
+                    setTimelineU(Number(e.target.value) / 1000);
+                });
+
+                // Play / Pause
+                document.getElementById('btn-play').addEventListener('click', () => {
+                    if (state.u >= 0.999) state.u = 0;
+                    state.isPlaying = !state.isPlaying;
+                    updatePlayButtonUI();
+                });
+
+                // Reset
+                document.getElementById('btn-reset').addEventListener('click', () => {
+                    state.isPlaying = false;
+                    updatePlayButtonUI();
+                    setTimelineU(0);
+                });
+
+                // Speed Buttons
+                document.querySelectorAll('.speed-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.speed = parseFloat(btn.dataset.speed);
+                        document.querySelectorAll('.speed-btn').forEach(b => {
+                            b.className = 'speed-btn px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-zinc-300';
+                        });
+                        btn.className = 'speed-btn px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-medium';
+                    });
+                });
+
+                // Metric Switcher
+                document.querySelectorAll('.metric-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.metric = btn.dataset.metric;
+                        updateMetricButtonStyles();
+                        renderD3Chart();
+                    });
+                });
+
+                // Quick-Jump Epoch Buttons
+                document.querySelectorAll('.jump-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.isPlaying = false;
+                        updatePlayButtonUI();
+                        setTimelineU(parseFloat(btn.dataset.jump));
+                    });
+                });
+
+                // Parameter Sliders
+                document.getElementById('param-lifespan').addEventListener('input', (e) => {
+                    state.lifespan = parseInt(e.target.value, 10);
+                    document.getElementById('val-lifespan').textContent = `${state.lifespan} years`;
+                    recomputeAll();
+                });
+
+                document.getElementById('param-size').addEventListener('input', (e) => {
+                    state.sizeScale = parseFloat(e.target.value);
+                    const peakBsa = getBodyDimensions(45, state.lifespan, state.sizeScale).bsa;
+                    document.getElementById('val-size').textContent = `${state.sizeScale.toFixed(2)}× (Peak ~${peakBsa.toFixed(2)} m²)`;
+                    recomputeAll();
+                });
+
+                document.getElementById('param-earth-temp').addEventListener('input', (e) => {
+                    state.earthTempC = parseInt(e.target.value, 10);
+                    document.getElementById('val-earth-temp').textContent = `${state.earthTempC}°C (${(state.earthTempC + 273.15).toFixed(1)} K)`;
+                    recomputeAll();
+                });
+
+                // Tissue Mean Free Lifetime Slider (Logarithmic: 0 -> 10 fs, 50 -> 100 fs, 100 -> 1000 fs)
+                document.getElementById('param-tau').addEventListener('input', (e) => {
+                    const sliderVal = parseFloat(e.target.value);
+                    state.tauFs = Math.pow(10, 1 + (sliderVal / 50)); // 10^1 = 10 fs to 10^3 = 1000 fs
+                    const tauSec = state.tauFs * 1e-15;
+                    document.getElementById('val-tau').textContent = `${Math.round(state.tauFs)} fs (${formatSci(tauSec, 1)} s)`;
+                    updateViewModeUI();
+                    recomputeAll();
+                });
+
+                // Responsive Resize Handler
+                let resizeTimer;
+                window.addEventListener('resize', () => {
+                    clearTimeout(resizeTimer);
+                    resizeTimer = setTimeout(() => {
+                        resizeCanvas();
+                        renderD3Chart();
+                    }, 100);
+                });
+            }
+
+            function recomputeAll() {
+                buildDataset();
+                updateSummaryTotalsUI();
+                updateTelemetryUI();
+                renderD3Chart();
+            }
+
+            // --- Main Animation Loop ---
+            function animate(timestamp) {
+                if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+                const dtSec = Math.min(0.05, (timestamp - state.lastFrameTime) / 1000);
+                state.lastFrameTime = timestamp;
+
+                if (state.isPlaying) {
+                    // Full journey takes ~18 seconds at 1x speed
+                    const nextU = state.u + (dtSec / 18) * state.speed;
+                    if (nextU >= 1) {
+                        setTimelineU(1);
+                        state.isPlaying = false;
+                        updatePlayButtonUI();
+                    } else {
+                        setTimelineU(nextU);
+                    }
+                }
+
+                updateAndDrawCanvas(dtSec);
+                requestAnimationFrame(animate);
+            }
+
+            // --- Initialize on Window Load ---
+            window.onload = function () {
+                try {
+                    bindEvents();
+                    resizeCanvas();
+                    updateViewModeUI();
+                    recomputeAll();
+                    requestAnimationFrame(animate);
+                } catch (err) {
+                    showError('Initialization failed: ' + err.message);
+                }
+            };
+        })();
+    </script>
+</body>
+</html>

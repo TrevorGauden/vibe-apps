@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whole-Store Enterprise & Product Identification Architecture</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .node-card {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+    }
+    .node-selected {
+      ring-width: 2px;
+      box-shadow: 0 0 25px -5px rgba(56, 189, 248, 0.45);
+    }
+    .edge-path {
+      transition: stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- Top Header & View Switcher -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-bold mono text-sm">
+          ERD
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Whole-Store Enterprise & Product Architecture</h1>
+          <p class="text-xs text-slate-400">Macro Domain Map (People • Products • Locations • Finance • Meta/AI) & Ordering MVP</p>
+        </div>
+      </div>
+
+      <!-- Mode Tabs -->
+      <div class="flex flex-wrap items-center gap-1.5 bg-slate-800/90 p-1 rounded-lg border border-slate-700">
+        <button id="tabBtnMacro" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow transition">
+          Whole-Store Macro Map
+        </button>
+        <button id="tabBtnErd" class="px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition">
+          ERD Schema Graph
+        </button>
+        <button id="tabBtnHierarchy" class="px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition">
+          Packaging & 3D Hierarchy
+        </button>
+        <button id="tabBtnExceptions" class="px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition">
+          Receiving Exceptions Flow
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-4 flex flex-col gap-4">
+
+    <!-- VIEW 0: WHOLE-STORE MACRO ARCHITECTURE & PHASED ROLLOUT MAP -->
+    <section id="viewMacro" class="space-y-4">
+      <!-- Scope & Rollout Strategy Banner -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+          <div class="max-w-3xl">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 mono">Architectural Strategy</span>
+              <span class="text-xs text-slate-400">Packaged / CPG Goods Focus (Excluding Variable-Weight Green Grocer)</span>
+            </div>
+            <h2 class="text-base sm:text-lg font-bold text-white mt-1.5">Gross Enterprise Map vs. Immediate Ordering Scope</h2>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+              To prevent haphazard database growth when you start ordering now, lock in the <strong class="text-white">3-Tier Domain Boundaries & UUID Foreign Key Anchors</strong> across all 5 pillars today, while only building full tables for the <strong class="text-emerald-300">Phase 1 Ordering Core</strong>. Click any store/table below to jump to its detailed schema or toggle rollout phases.
+            </p>
+          </div>
+
+          <!-- Rollout Scope Filter Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 shrink-0">
+            <button data-phase="all" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
+              Full Gross Potential (18)
+            </button>
+            <button data-phase="mvp" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 hover:bg-slate-800 transition">
+              Phase 1: Start Ordering Now (8)
+            </button>
+            <button data-phase="phase2" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:bg-slate-800 transition">
+              Phase 2: Dock, 3D & Reconciliation (6)
+            </button>
+            <button data-phase="phase3" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-fuchsia-300 hover:bg-slate-800 transition">
+              Phase 3: Automation & Scale (4)
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Layer Horizontal Hierarchy Matrix across 5 Vertical Pillars -->
+        <div class="mt-4 space-y-4" id="macroMatrixContainer">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Bottom Architectural Guardrails Card -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-slate-900/90 border border-emerald-500/30 rounded-xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-300 mono">1. PREVENTING HAPHAZARD GROWTH</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          </div>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+            Every operational transaction (<span class="mono text-sky-300">purchase_orders</span>, <span class="mono text-sky-300">inventory_lots</span>, <span class="mono text-sky-300">supplier_invoices</span>) references immutable Tier-1 Master IDs (<span class="mono">party_id</span>, <span class="mono">product_id</span>, <span class="mono">packaging_id</span>, <span class="mono">location_id</span>). You never hardcode vendor names or case sizes into order rows.
+          </p>
+        </div>
+
+        <div class="bg-slate-900/90 border border-sky-500/30 rounded-xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-300 mono">2. ORDERING DAY-1 FOOTPRINT</span>
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          </div>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+            To place your first real distributor order tomorrow, you only need <strong class="text-white">8 core tables</strong> active: <span class="mono text-emerald-300">parties</span>, <span class="mono text-emerald-300">products</span>, <span class="mono text-emerald-300">packaging_hierarchies</span>, <span class="mono text-emerald-300">supplier_catalog_items</span>, <span class="mono text-emerald-300">locations</span>, <span class="mono text-emerald-300">purchase_orders</span>, <span class="mono text-emerald-300">gl_accounts</span>, and <span class="mono text-emerald-300">audit_change_log</span>.
+          </p>
+        </div>
+
+        <div class="bg-slate-900/90 border border-fuchsia-500/30 rounded-xl p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-fuchsia-300 mono">3. META, AI & DEV LAYER REALITIES</span>
+            <span class="w-2 h-2 rounded-full bg-fuchsia-400"></span>
+          </div>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+            Real software needs a place for messy PDF invoices, OCR/LLM extraction confidence scores, human-in-the-loop review queues (<span class="mono text-fuchsia-300">ai_extraction_jobs</span>), and schema migration tracking (<span class="mono text-fuchsia-300">schema_registry_meta</span>) so AI agents don't corrupt live inventory.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenario Filter Pills (Visible in ERD mode) -->
+    <div id="erdFilterBar" class="hidden flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-400 mr-1">Filter Domain / Flow:</span>
+        <button data-highlight="all" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40">
+          All Entities (7)
+        </button>
+        <button data-highlight="mvp" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-emerald-300 border border-slate-700 hover:border-emerald-500">
+          ★ Phase 1: Ordering MVP (8)
+        </button>
+        <button data-highlight="gtin" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500">
+          UPC / Case GTIN & Dimensions
+        </button>
+        <button data-highlight="people" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500">
+          People, Vendors & Staff
+        </button>
+        <button data-highlight="finance" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500">
+          POs, Finance & Credits
+        </button>
+        <button data-highlight="meta" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-fuchsia-300 border border-slate-700 hover:border-fuchsia-500">
+          Meta / AI / Dev Ops
+        </button>
+        <button data-highlight="naming" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500">
+          Store & Invoice Naming
+        </button>
+        <button data-highlight="textures" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500">
+          3D Textures & Lot Batches
+        </button>
+        <button data-highlight="exceptions" class="filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500">
+          Receiving Exceptions
+        </button>
+      </div>
+      <div class="text-xs text-slate-400">
+        Click any table card to inspect foreign keys, rollout phase & SQL DDL
+      </div>
+    </div>
+
+    <!-- VIEW 1: INTERACTIVE ERD GRAPH -->
+    <section id="viewErd" class="hidden grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left/Center Diagram Board -->
+      <div class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-4 relative overflow-hidden">
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-4 mb-4 pb-3 border-b border-slate-800 text-xs text-slate-400">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> PK (Primary Key)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> FK (Foreign Key)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> UK (Unique Key)</span>
+          <span class="ml-auto text-slate-400 mono">18 Tables across 5 Domains</span>
+        </div>
+
+        <!-- Structured Visual ERD Grid -->
+        <div id="erdCanvas" class="relative grid grid-cols-1 md:grid-cols-2 gap-4 z-10">
+          <!-- Cards populated by JS -->
+        </div>
+      </div>
+
+      <!-- Right Inspector Panel -->
+      <aside class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 sticky top-20 flex flex-col gap-4">
+        <div id="inspectorHeader" class="border-b border-slate-800 pb-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="inspBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 mono">CORE TABLE</span>
+            <span id="inspRowCount" class="text-xs text-slate-400 mono">PK: product_id</span>
+          </div>
+          <h2 id="inspTitle" class="text-lg font-bold text-white mt-1.5 mono">products</h2>
+          <p id="inspDesc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+            The master internal SKU record. Acts as the central anchor connecting packaging levels, multi-channel names, vendor catalogs, and receiving logs.
+          </p>
+        </div>
+
+        <!-- Relationships List -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Key Relationships & Architectural Role</h3>
+          <ul id="inspRelations" class="space-y-2 text-xs">
+            <!-- Populated by JS -->
+          </ul>
+        </div>
+
+        <!-- Live Sample Data Preview -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sample Record Payload</h3>
+            <button id="copySqlBtn" class="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1">
+              <span id="copySqlText">Copy Table DDL</span>
+            </button>
+          </div>
+          <pre id="inspSampleJson" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] mono text-emerald-300 overflow-x-auto max-h-60"></pre>
+        </div>
+      </aside>
+    </section>
+
+    <!-- VIEW 2: PACKAGING & 3D TEXTURE HIERARCHY VISUALIZER -->
+    <section id="viewHierarchy" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="max-w-3xl mb-6">
+          <h2 class="text-base font-bold text-white">How Identifiers & 3D Textures Map Across Packaging Levels</h2>
+          <p class="text-xs text-slate-300 mt-1">
+            Explore how a single internal SKU (<span class="mono text-sky-300">BEV-OAT-32OZ-ORIG</span>) branches into distinct GTINs when dimensions or unit counts change, and how 3D textures evolve over time via Lot/Batch numbers without changing the consumer UPC.
+          </p>
+        </div>
+
+        <!-- Visual Tree Flow -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 relative">
+          <!-- Step 1: Internal SKU -->
+          <div class="bg-slate-950 border border-sky-500/40 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">1. Master SKU</span>
+              <h3 class="text-sm font-bold text-white mt-2 mono">BEV-OAT-32OZ-ORIG</h3>
+              <p class="text-xs text-slate-400 mt-1">Internal ERP Anchor</p>
+              <div class="mt-3 space-y-1.5 border-t border-slate-800 pt-3 text-xs">
+                <div class="flex justify-between"><span class="text-slate-400">Shelf Tag:</span><span class="mono text-slate-200">PacHarv Oat 32oz</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">POS Receipt:</span><span class="mono text-slate-200">PH OATMLK 32Z</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Invoice Name:</span><span class="mono text-amber-300">CS 12/32OZ PAC...</span></div>
+              </div>
+            </div>
+            <div class="mt-4 pt-2 border-t border-slate-800/80 text-[11px] text-emerald-400">
+              ● Shelf label locked from invoice overwrites
+            </div>
+          </div>
+
+          <!-- Step 2: UOM & Case Dimension Split -->
+          <div class="bg-slate-950 border border-indigo-500/40 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">2. Packaging GTINs</span>
+              <h3 class="text-sm font-bold text-white mt-2">Quantity & Dimension Rules</h3>
+              <div class="mt-3 space-y-2.5 text-xs">
+                <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                  <div class="font-semibold text-white flex justify-between"><span>EACH (Carton)</span><span class="mono text-sky-300">UPC-A</span></div>
+                  <div class="mono text-[11px] text-slate-300 mt-0.5">012345678905</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">7.5 × 7.5 × 19.8 cm (Qty: 1)</div>
+                </div>
+                <div class="p-2 rounded-lg bg-slate-900/60 border border-slate-800 opacity-75">
+                  <div class="font-semibold text-slate-300 flex justify-between"><span>CASE v1 (Flat)</span><span class="mono text-rose-400">RETIRED</span></div>
+                  <div class="mono text-[11px] text-slate-400 mt-0.5">10012345678902</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">31.2 × 23.5 × 20.5 cm (Qty: 12)</div>
+                </div>
+                <div class="p-2 rounded-lg bg-indigo-950/40 border border-indigo-500/40">
+                  <div class="font-semibold text-white flex justify-between"><span>CASE v2 (Tall)</span><span class="mono text-emerald-400">ACTIVE</span></div>
+                  <div class="mono text-[11px] text-indigo-200 mt-0.5">20012345678909</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">24.0 × 16.0 × 40.2 cm (Qty: 12)</div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 text-[11px] text-indigo-300">
+              ▲ Dimension shift forces new GTIN-14 even with same 12-unit count
+            </div>
+          </div>
+
+          <!-- Step 3: Temporal 3D Textures -->
+          <div class="bg-slate-950 border border-purple-500/40 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">3. 3D Visual Versions</span>
+              <h3 class="text-sm font-bold text-white mt-2">Surface & Artwork Over Time</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Same UPC (012345678905), different 3D PBR materials:</p>
+              <div class="mt-3 space-y-2.5 text-xs">
+                <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                  <div class="flex justify-between font-semibold text-slate-200">
+                    <span class="mono">2025-STD-GLOSS</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">2025</span>
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-1">Finish: <span class="text-slate-200">Gloss Laminate</span></div>
+                  <div class="text-[11px] text-slate-400">Mesh: <span class="mono text-purple-300">carton_v1.glb</span></div>
+                  <div class="text-[11px] text-slate-400">Lot Regex: <span class="mono text-amber-300">^L25\d{4}$</span></div>
+                </div>
+
+                <div class="p-2.5 rounded-lg bg-purple-950/30 border border-purple-500/40">
+                  <div class="flex justify-between font-semibold text-white">
+                    <span class="mono">2026-ECO-MATTE</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">CURRENT</span>
+                  </div>
+                  <div class="text-[11px] text-slate-300 mt-1">Finish: <span class="text-white">Matte Embossed Paper</span></div>
+                  <div class="text-[11px] text-slate-300">Mesh: <span class="mono text-purple-300">carton_v2_ribbed.glb</span></div>
+                  <div class="text-[11px] text-slate-300">Lot Regex: <span class="mono text-amber-300">^L26\d{4}$</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 text-[11px] text-purple-300">
+              ● Stores Albedo, Normal & Roughness maps per version
+            </div>
+          </div>
+
+          <!-- Step 4: Physical Inventory Lots -->
+          <div class="bg-slate-950 border border-emerald-500/40 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">4. Stock Lots on Shelf</span>
+              <h3 class="text-sm font-bold text-white mt-2">Batch-to-Texture Binding</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Mixed stock on shelf resolved by Lot Number:</p>
+              <div class="mt-3 space-y-2.5 text-xs">
+                <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                  <div class="font-semibold text-slate-200 mono">Lot #L251104</div>
+                  <div class="text-[11px] text-slate-400 mt-1">Qty on Hand: <span class="text-white font-semibold">14 EACH</span></div>
+                  <div class="text-[11px] text-slate-400">3D Render: <span class="mono text-purple-300">2025-STD-GLOSS</span></div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/40">
+                  <div class="font-semibold text-white mono">Lot #L260819</div>
+                  <div class="text-[11px] text-slate-300 mt-1">Qty on Hand: <span class="text-emerald-300 font-semibold">48 EACH</span></div>
+                  <div class="text-[11px] text-slate-300">3D Render: <span class="mono text-purple-300">2026-ECO-MATTE</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 text-[11px] text-emerald-300">
+              ● 3D digital twin knows exact texture in every store aisle
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: RECEIVING EXCEPTIONS DECISION FLOW -->
+    <section id="viewExceptions" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-800">
+          <div>
+            <h2 class="text-base font-bold text-white">Receiving Dock Exception & Resolution Flow</h2>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Interactive walkthrough of how <span class="mono text-rose-300">receiving_exceptions</span> handles misrouted store boxes and unlabeled brand substitutions.
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button id="simCase1Btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500 text-slate-950 transition">
+              Scenario A: Same Item #, Wrong Store
+            </button>
+            <button id="simCase2Btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-500 transition">
+              Scenario B: Unlabeled Brand Substitution
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive 4-Stage Pipeline -->
+        <div id="exceptionFlowCards" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const MACRO_LAYERS = [
+      {
+        id: 'tier1',
+        name: 'Tier 1: Master & Reference Layer (Who, What, Where, Chart of Accounts)',
+        subtitle: 'Foundational UUID anchors. Establish these schemas first so operational tables never use ad-hoc text strings.'
+      },
+      {
+        id: 'tier2',
+        name: 'Tier 2: Operational & Transactional Layer (Ordering, Receiving, Stock, Billing)',
+        subtitle: 'Day-to-day store activity: Purchase Orders, Receiving Dock scans, Lot Inventory, and 3-Way Invoice Matching.'
+      },
+      {
+        id: 'tier3',
+        name: 'Tier 3: Intelligence, Exceptions, 3D Digital Twin & Meta/AI Layer',
+        subtitle: 'Handles real-world messiness: dock discrepancies, 3D packaging textures over time, AI OCR/LLM parsing, and audit logs.'
+      }
+    ];
+
+    const MACRO_PILLARS = [
+      { id: 'people', title: '1. People & Partners', color: 'border-amber-500/40 text-amber-300 bg-amber-500/10' },
+      { id: 'products', title: '2. Products & Catalog', color: 'border-sky-500/40 text-sky-300 bg-sky-500/10' },
+      { id: 'locations', title: '3. Store & Logistics', color: 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10' },
+      { id: 'finance', title: '4. Finance & Purchasing', color: 'border-indigo-500/40 text-indigo-300 bg-indigo-500/10' },
+      { id: 'meta', title: '5. Meta, AI & Dev Ops', color: 'border-fuchsia-500/40 text-fuchsia-300 bg-fuchsia-500/10' }
+    ];
+
+    const SCHEMA_TABLES = [
+      // ==================== 1. PRODUCTS & CATALOG ====================
+      {
+        id: 'products',
+        title: 'products',
+        pillar: 'products',
+        tier: 'tier1',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'MASTER SKU',
+        badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+        borderAccent: 'border-sky-500/50',
+        groups: ['all', 'mvp', 'gtin', 'naming', 'textures', 'exceptions'],
+        pk: 'product_id (UUID)',
+        description: 'Core internal product record (Internal SKU) for standard packaged goods. Remains stable even when supplier item numbers, case sizes, or outer artwork change.',
+        columns: [
+          { name: 'product_id', type: 'UUID', key: 'PK' },
+          { name: 'internal_sku', type: 'VARCHAR(64)', key: 'UK', note: 'e.g. BEV-OAT-32OZ-ORIG' },
+          { name: 'brand_name', type: 'VARCHAR(128)', key: '' },
+          { name: 'product_category', type: 'VARCHAR(128)', key: '' },
+          { name: 'base_uom', type: 'VARCHAR(32)', key: '', note: 'EACH, PACK' },
+          { name: 'status', type: 'VARCHAR(32)', key: '', note: 'ACTIVE, QUARANTINED' }
+        ],
+        relations: [
+          '1 : N → packaging_hierarchies (One SKU has Each, Case, and Pallet GTINs)',
+          '1 : N → product_names (One SKU has distinct POS, Shelf Tag, SEO & Invoice names)',
+          '1 : N → supplier_catalog_items (Maps internal SKU to Manufacturer & Distributor codes)',
+          '1 : N → receiving_exceptions (Tracks expected vs. actual product received)'
+        ],
+        ddl: `CREATE TABLE products (
+    product_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    internal_sku     VARCHAR(64) NOT NULL UNIQUE,
+    brand_name       VARCHAR(128) NOT NULL,
+    product_category VARCHAR(128),
+    base_uom         VARCHAR(32) NOT NULL DEFAULT 'EACH',
+    status           VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
+);`,
+        sample: {
+          product_id: "a1b2c3d4-0001-4000-8000-000000000001",
+          internal_sku: "BEV-OAT-32OZ-ORIG",
+          brand_name: "Pacific Harvest",
+          base_uom: "EACH",
+          status: "ACTIVE"
+        }
+      },
+      {
+        id: 'packaging_hierarchies',
+        title: 'packaging_hierarchies',
+        pillar: 'products',
+        tier: 'tier1',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'UOM & GTIN HIERARCHY',
+        badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+        borderAccent: 'border-indigo-500/50',
+        groups: ['all', 'mvp', 'gtin', 'textures'],
+        pk: 'packaging_id (UUID)',
+        description: 'Stores EACH (UPC-A), INNER_PACK, CASE (GTIN-14), and PALLET (SSCC-18). Any significant change in quantity OR box dimensions creates a new row with a new GTIN-14.',
+        columns: [
+          { name: 'packaging_id', type: 'UUID', key: 'PK' },
+          { name: 'product_id', type: 'UUID', key: 'FK', ref: 'products' },
+          { name: 'parent_packaging_id', type: 'UUID', key: 'FK', ref: 'self (Each -> Case)' },
+          { name: 'packaging_level', type: 'VARCHAR(32)', key: '', note: 'EACH, CASE, PALLET' },
+          { name: 'barcode_type', type: 'VARCHAR(32)', key: '', note: 'UPC_A, GTIN_14, SSCC' },
+          { name: 'gtin_code', type: 'VARCHAR(18)', key: 'UK', note: '12 to 18-digit GS1 code' },
+          { name: 'contained_quantity', type: 'INTEGER', key: '', note: 'Units inside package' },
+          { name: 'length_cm / width_cm / height_cm', type: 'NUMERIC(8,2)', key: '' },
+          { name: 'gross_weight_kg', type: 'NUMERIC(8,3)', key: '' }
+        ],
+        relations: [
+          'N : 1 → products (Links every barcode level back to the internal SKU)',
+          'Self-Referencing FK → parent_packaging_id links a 12-pack CASE to its child EACH unit',
+          '1 : N → packaging_visual_versions (Links physical package to 3D meshes & textures)'
+        ],
+        ddl: `CREATE TABLE packaging_hierarchies (
+    packaging_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id          UUID NOT NULL REFERENCES products(product_id),
+    parent_packaging_id UUID REFERENCES packaging_hierarchies(packaging_id),
+    packaging_level     VARCHAR(32) NOT NULL,
+    barcode_type        VARCHAR(32) NOT NULL,
+    gtin_code           VARCHAR(18) NOT NULL UNIQUE,
+    contained_quantity  INTEGER NOT NULL DEFAULT 1,
+    length_cm           NUMERIC(8, 2) NOT NULL,
+    width_cm            NUMERIC(8, 2) NOT NULL,
+    height_cm           NUMERIC(8, 2) NOT NULL,
+    gross_weight_kg     NUMERIC(8, 3) NOT NULL,
+    is_active           BOOLEAN NOT NULL DEFAULT TRUE
+);`,
+        sample: {
+          packaging_level: "CASE",
+          barcode_type: "GTIN_14",
+          gtin_code: "20012345678909",
+          contained_quantity: 12,
+          dimensions_cm: { length: 24.0, width: 16.0, height: 40.2 },
+          notes: "New GTIN-14 assigned when case box dimensions shifted from flat to tall"
+        }
+      },
+      {
+        id: 'product_names',
+        title: 'product_names',
+        pillar: 'products',
+        tier: 'tier2',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: DOCK & TAGS',
+        badge: 'MULTI-CHANNEL NAMING',
+        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        borderAccent: 'border-amber-500/50',
+        groups: ['all', 'naming', 'gtin'],
+        pk: 'name_id (UUID)',
+        description: 'Resolves naming conflicts across the store. Keeps shelf tags, POS receipts, e-commerce SEO titles, GS1 master descriptions, and supplier invoice text separate.',
+        columns: [
+          { name: 'name_id', type: 'UUID', key: 'PK' },
+          { name: 'product_id', type: 'UUID', key: 'FK', ref: 'products' },
+          { name: 'packaging_id', type: 'UUID', key: 'FK', ref: 'packaging_hierarchies' },
+          { name: 'name_context', type: 'VARCHAR(64)', key: 'UK', note: 'SHELF_TAG, POS, SEO, INVOICE' },
+          { name: 'display_name', type: 'VARCHAR(512)', key: '' },
+          { name: 'char_limit', type: 'INTEGER', key: '', note: 'e.g. 28 chars for shelf tag' },
+          { name: 'is_locked_label', type: 'BOOLEAN', key: '', note: 'Blocks auto-overwrite' }
+        ],
+        relations: [
+          'N : 1 → products (Multiple context-specific names per internal SKU)',
+          'N : 1 → packaging_hierarchies (Optional: allows different names for Case vs. Each)',
+          'is_locked_label = TRUE prevents supplier invoice syncs from altering shelf tags'
+        ],
+        ddl: `CREATE TABLE product_names (
+    name_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id      UUID NOT NULL REFERENCES products(product_id),
+    packaging_id    UUID REFERENCES packaging_hierarchies(packaging_id),
+    name_context    VARCHAR(64) NOT NULL,
+    locale          VARCHAR(16) NOT NULL DEFAULT 'en-US',
+    display_name    VARCHAR(512) NOT NULL,
+    char_limit      INTEGER,
+    is_locked_label BOOLEAN NOT NULL DEFAULT FALSE
+);`,
+        sample: [
+          { name_context: "SHELF_TAG", display_name: "PacHarv Oat Milk Orig 32oz", is_locked_label: true },
+          { name_context: "ECOMMERCE_SEO", display_name: "Pacific Harvest Organic Barista Oat Milk, Dairy-Free, 32 oz" },
+          { name_context: "SUPPLIER_INVOICE", display_name: "CS 12/32OZ PAC HRV OAT ORIG TETRA" }
+        ]
+      },
+      {
+        id: 'supplier_catalog_items',
+        title: 'supplier_catalog_items',
+        pillar: 'products',
+        tier: 'tier2',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'VENDOR & MPN CROSS-REF',
+        badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+        borderAccent: 'border-cyan-500/50',
+        groups: ['all', 'mvp', 'gtin', 'naming', 'exceptions', 'finance'],
+        pk: 'supplier_item_id (UUID)',
+        description: 'Essential for ordering: maps internal SKUs and case packaging to Manufacturer Part Numbers (MPN), Distributor Item Numbers, unit costs, and approved substitutes.',
+        columns: [
+          { name: 'supplier_item_id', type: 'UUID', key: 'PK' },
+          { name: 'product_id', type: 'UUID', key: 'FK', ref: 'products' },
+          { name: 'packaging_id', type: 'UUID', key: 'FK', ref: 'packaging_hierarchies' },
+          { name: 'partner_id', type: 'UUID', key: 'FK', ref: 'parties' },
+          { name: 'manufacturer_part_number', type: 'VARCHAR(64)', key: '', note: 'MPN / Factory Code' },
+          { name: 'distributor_item_number', type: 'VARCHAR(64)', key: 'UK', note: 'Shipping label item #' },
+          { name: 'last_cost_amount', type: 'NUMERIC(10,2)', key: '', note: 'Wholesale case cost' },
+          { name: 'approved_substitute_for_id', type: 'UUID', key: 'FK', ref: 'products' }
+        ],
+        relations: [
+          'N : 1 → parties (Links catalog item to the specific Distributor or Manufacturer)',
+          'N : 1 → products & packaging_hierarchies (Specifies whether vendor item # is a CASE or EACH)',
+          'Self/Product FK → approved_substitute_for_id links authorized replacement items'
+        ],
+        ddl: `CREATE TABLE supplier_catalog_items (
+    supplier_item_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id                 UUID NOT NULL REFERENCES products(product_id),
+    packaging_id               UUID NOT NULL REFERENCES packaging_hierarchies(packaging_id),
+    partner_id                 UUID NOT NULL REFERENCES parties(party_id),
+    manufacturer_part_number   VARCHAR(64),
+    distributor_item_number    VARCHAR(64) NOT NULL,
+    invoice_description        VARCHAR(256),
+    last_cost_amount           NUMERIC(10,2),
+    approved_substitute_for_id UUID REFERENCES products(product_id)
+);`,
+        sample: {
+          partner_role: "DISTRIBUTOR",
+          manufacturer_part_number: "PH-OAT-32-V2",
+          distributor_item_number: "UNFI-884920",
+          last_cost_amount: 34.80,
+          invoice_description: "CS 12/32OZ PAC HRV OAT ORIG TETRA",
+          default_order_uom: "CASE"
+        }
+      },
+      {
+        id: 'packaging_visual_versions',
+        title: 'packaging_visual_versions',
+        pillar: 'products',
+        tier: 'tier3',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: 3D & TEXTURES',
+        badge: '3D MESH & TEXTURE VERSIONS',
+        badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+        borderAccent: 'border-purple-500/50',
+        groups: ['all', 'textures', 'gtin'],
+        pk: 'visual_version_id (UUID)',
+        description: 'Tracks packaging artwork changes, seasonal promos, and surface finishes (matte, gloss, foil) over time so 3D representations stay accurate even when the UPC does not change.',
+        columns: [
+          { name: 'visual_version_id', type: 'UUID', key: 'PK' },
+          { name: 'packaging_id', type: 'UUID', key: 'FK', ref: 'packaging_hierarchies' },
+          { name: 'version_code', type: 'VARCHAR(64)', key: 'UK', note: 'e.g. 2026-ECO-MATTE' },
+          { name: 'surface_finish', type: 'VARCHAR(64)', key: '', note: 'MATTE, GLOSS, FOIL' },
+          { name: 'mesh_asset_uri', type: 'TEXT', key: '', note: '.glb / .usdz 3D model' },
+          { name: 'albedo_texture_uri', type: 'TEXT', key: '', note: 'Diffuse artwork map' },
+          { name: 'normal_map_uri', type: 'TEXT', key: '', note: 'Embossing / bump map' },
+          { name: 'roughness_metal_uri', type: 'TEXT', key: '', note: 'PBR reflectivity map' },
+          { name: 'lot_number_regex', type: 'VARCHAR(128)', key: '', note: 'Matches batch to artwork' },
+          { name: 'effective_start / end', type: 'DATE', key: '' }
+        ],
+        relations: [
+          'N : 1 → packaging_hierarchies (Multiple visual/texture revisions per UPC/GTIN)',
+          '1 : N → inventory_lots (Binds physical batch numbers to exact 3D texture maps)'
+        ],
+        ddl: `CREATE TABLE packaging_visual_versions (
+    visual_version_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    packaging_id        UUID NOT NULL REFERENCES packaging_hierarchies(packaging_id),
+    version_code        VARCHAR(64) NOT NULL,
+    surface_finish      VARCHAR(64),
+    mesh_asset_uri      TEXT,
+    albedo_texture_uri  TEXT,
+    normal_map_uri      TEXT,
+    roughness_metal_uri TEXT,
+    lot_number_regex    VARCHAR(128),
+    effective_start     DATE NOT NULL,
+    effective_end       DATE
+);`,
+        sample: {
+          version_code: "2026-ECO-MATTE",
+          surface_finish: "MATTE_PAPERBOARD",
+          mesh_asset_uri: "s3://assets-3d/012345678905/carton_v2_ribbed.glb",
+          albedo_texture_uri: "s3://assets-3d/012345678905/v2_albedo_eco.png",
+          lot_number_regex: "^L26[0-9]{4}$",
+          effective_start: "2026-06-01"
+        }
+      },
+
+      // ==================== 2. PEOPLE & PARTNERS ====================
+      {
+        id: 'parties',
+        title: 'parties',
+        pillar: 'people',
+        tier: 'tier1',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'PEOPLE & VENDORS MASTER',
+        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        borderAccent: 'border-amber-500/50',
+        groups: ['all', 'mvp', 'people', 'finance'],
+        pk: 'party_id (UUID)',
+        description: 'Unified party model storing Manufacturers, Distributors, Wholesale Suppliers, Store Employees/Buyers, and Carrier contacts so every PO or exception has a verified actor.',
+        columns: [
+          { name: 'party_id', type: 'UUID', key: 'PK' },
+          { name: 'party_type', type: 'VARCHAR(32)', key: '', note: 'DISTRIBUTOR, MANUFACTURER, STAFF' },
+          { name: 'external_account_code', type: 'VARCHAR(64)', key: 'UK', note: 'Vendor account # with us' },
+          { name: 'legal_or_full_name', type: 'VARCHAR(256)', key: '' },
+          { name: 'primary_email / phone', type: 'VARCHAR(128)', key: '' },
+          { name: 'is_active', type: 'BOOLEAN', key: '' }
+        ],
+        relations: [
+          '1 : N → supplier_catalog_items (Links vendor to their item numbers & case costs)',
+          '1 : N → purchase_orders (Identifies which distributor an order is sent to & which buyer approved it)',
+          '1 : N → vendor_agreements_slas (Defines return pickup thresholds & credit rules)'
+        ],
+        ddl: `CREATE TABLE parties (
+    party_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    party_type            VARCHAR(32) NOT NULL, -- 'DISTRIBUTOR', 'MANUFACTURER', 'EMPLOYEE'
+    external_account_code VARCHAR(64) UNIQUE,
+    legal_or_full_name    VARCHAR(256) NOT NULL,
+    primary_email         VARCHAR(128),
+    is_active             BOOLEAN NOT NULL DEFAULT TRUE
+);`,
+        sample: {
+          party_id: "v9990001-0000-4000-8000-000000000001",
+          party_type: "DISTRIBUTOR",
+          external_account_code: "ACCT-UNFI-TX-09",
+          legal_or_full_name: "UNFI Natural Grocery Distribution",
+          primary_email: "orders-south@unfi.example.com"
+        }
+      },
+      {
+        id: 'staff_roles_permissions',
+        title: 'staff_roles_permissions',
+        pillar: 'people',
+        tier: 'tier2',
+        phase: 'phase3',
+        phaseLabel: 'PHASE 3: ACCESS & RBAC',
+        badge: 'BUYER & DOCK ROLES',
+        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        borderAccent: 'border-amber-500/40',
+        groups: ['all', 'people'],
+        pk: 'role_assignment_id (UUID)',
+        description: 'Controls who can approve Purchase Orders, who can override locked shelf-tag names, and who can release quarantined receiving exceptions into sellable stock.',
+        columns: [
+          { name: 'role_assignment_id', type: 'UUID', key: 'PK' },
+          { name: 'party_id', type: 'UUID', key: 'FK', ref: 'parties (EMPLOYEE)' },
+          { name: 'location_id', type: 'UUID', key: 'FK', ref: 'locations' },
+          { name: 'role_code', type: 'VARCHAR(64)', key: '', note: 'BUYER, RECEIVING_CLERK, MANAGER' },
+          { name: 'po_approval_limit_usd', type: 'NUMERIC(10,2)', key: '' },
+          { name: 'can_unlock_shelf_tags', type: 'BOOLEAN', key: '' }
+        ],
+        relations: [
+          'N : 1 → parties (Assigns operational permissions to store staff)',
+          'N : 1 → locations (Scopes staff authority to specific stores or warehouses)'
+        ],
+        ddl: `CREATE TABLE staff_roles_permissions (
+    role_assignment_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    party_id              UUID NOT NULL REFERENCES parties(party_id),
+    location_id           UUID NOT NULL REFERENCES locations(location_id),
+    role_code             VARCHAR(64) NOT NULL,
+    po_approval_limit_usd NUMERIC(10,2) DEFAULT 0,
+    can_unlock_shelf_tags BOOLEAN NOT NULL DEFAULT FALSE
+);`,
+        sample: {
+          role_code: "BUYER_GROCERY",
+          po_approval_limit_usd: 15000.00,
+          can_unlock_shelf_tags: true
+        }
+      },
+      {
+        id: 'vendor_agreements_slas',
+        title: 'vendor_agreements_slas',
+        pillar: 'people',
+        tier: 'tier3',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: VENDOR SLAs',
+        badge: 'PICKUP & CREDIT POLICY',
+        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        borderAccent: 'border-amber-500/40',
+        groups: ['all', 'people', 'exceptions', 'finance'],
+        pk: 'agreement_id (UUID)',
+        description: 'Codifies supplier rules: minimum order quantities, payment terms (Net 30), whether unlabeled substitutions are allowed, and the dollar threshold below which the vendor issues a credit instead of picking up misrouted cases.',
+        columns: [
+          { name: 'agreement_id', type: 'UUID', key: 'PK' },
+          { name: 'partner_id', type: 'UUID', key: 'FK', ref: 'parties (DISTRIBUTOR)' },
+          { name: 'payment_terms_code', type: 'VARCHAR(32)', key: '', note: 'NET_30, 2_10_NET_30' },
+          { name: 'min_order_amount_usd', type: 'NUMERIC(10,2)', key: '' },
+          { name: 'return_pickup_min_usd', type: 'NUMERIC(10,2)', key: '', note: 'Below this → auto credit' },
+          { name: 'allows_unannounced_subs', type: 'BOOLEAN', key: '' }
+        ],
+        relations: [
+          'N : 1 → parties (Governs distributor behavior during ordering & receiving exceptions)'
+        ],
+        ddl: `CREATE TABLE vendor_agreements_slas (
+    agreement_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    partner_id              UUID NOT NULL REFERENCES parties(party_id),
+    payment_terms_code      VARCHAR(32) NOT NULL DEFAULT 'NET_30',
+    min_order_amount_usd    NUMERIC(10,2) DEFAULT 0,
+    return_pickup_min_usd   NUMERIC(10,2) DEFAULT 100.00,
+    allows_unannounced_subs BOOLEAN NOT NULL DEFAULT FALSE
+);`,
+        sample: {
+          payment_terms_code: "NET_30",
+          min_order_amount_usd: 750.00,
+          return_pickup_min_usd: 125.00,
+          allows_unannounced_subs: false,
+          notes: "Single misrouted cases under $125 are credited without truck pickup"
+        }
+      },
+
+      // ==================== 3. STORE & LOGISTICS ====================
+      {
+        id: 'locations',
+        title: 'locations',
+        pillar: 'locations',
+        tier: 'tier1',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'STORES & ZONES',
+        badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        borderAccent: 'border-emerald-500/50',
+        groups: ['all', 'mvp', 'exceptions', 'textures'],
+        pk: 'location_id (UUID)',
+        description: 'Hierarchical physical locations: Store -> Receiving Dock -> Quarantine Cage -> Backroom -> Aisle -> Shelf Bay. Needed immediately so Purchase Orders know their ship-to destination.',
+        columns: [
+          { name: 'location_id', type: 'UUID', key: 'PK' },
+          { name: 'parent_location_id', type: 'UUID', key: 'FK', ref: 'self (Store -> Aisle -> Bay)' },
+          { name: 'location_code', type: 'VARCHAR(64)', key: 'UK', note: 'STORE-014, DOCK-A, QUAR-01' },
+          { name: 'location_type', type: 'VARCHAR(32)', key: '', note: 'STORE, DOCK, QUARANTINE, SHELF' },
+          { name: 'shipping_address_json', type: 'JSONB', key: '' }
+        ],
+        relations: [
+          '1 : N → purchase_orders (Ship-to store location for distributor orders)',
+          '1 : N → inventory_lots (Tracks exact store or quarantine zone holding each lot)',
+          '1 : N → receiving_exceptions (Compares receiving_store_id vs. intended_store_id)'
+        ],
+        ddl: `CREATE TABLE locations (
+    location_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    parent_location_id    UUID REFERENCES locations(location_id),
+    location_code         VARCHAR(64) NOT NULL UNIQUE,
+    location_type         VARCHAR(32) NOT NULL, -- 'STORE', 'DOCK', 'QUARANTINE', 'AISLE_BAY'
+    shipping_address_json JSONB
+);`,
+        sample: {
+          location_code: "STORE-014",
+          location_type: "STORE",
+          child_zones: ["STORE-014-DOCK", "STORE-014-QUARANTINE", "AISLE-04-BAY-02"]
+        }
+      },
+      {
+        id: 'inventory_lots',
+        title: 'inventory_lots',
+        pillar: 'locations',
+        tier: 'tier2',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: LOT STOCK',
+        badge: 'BATCH & LOT STOCK',
+        badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        borderAccent: 'border-emerald-500/50',
+        groups: ['all', 'textures', 'gtin'],
+        pk: 'lot_id (UUID)',
+        description: 'Tracks batch/lot numbers, expiration dates, and stock quantities per location, linking each batch to its specific 3D visual version.',
+        columns: [
+          { name: 'lot_id', type: 'UUID', key: 'PK' },
+          { name: 'product_id', type: 'UUID', key: 'FK', ref: 'products' },
+          { name: 'packaging_id', type: 'UUID', key: 'FK', ref: 'packaging_hierarchies' },
+          { name: 'visual_version_id', type: 'UUID', key: 'FK', ref: 'packaging_visual_versions' },
+          { name: 'store_or_whse_id', type: 'VARCHAR(64)', key: 'UK', note: 'FK to locations' },
+          { name: 'lot_batch_number', type: 'VARCHAR(64)', key: 'UK' },
+          { name: 'expiration_date', type: 'DATE', key: '' },
+          { name: 'quantity_on_hand', type: 'INTEGER', key: '' },
+          { name: 'lot_status', type: 'VARCHAR(32)', key: '', note: 'AVAILABLE, QUARANTINED' }
+        ],
+        relations: [
+          'N : 1 → products & packaging_hierarchies (Tracks exact UOM and product in stock)',
+          'N : 1 → packaging_visual_versions (Identifies which 3D texture applies to this batch)'
+        ],
+        ddl: `CREATE TABLE inventory_lots (
+    lot_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id        UUID NOT NULL REFERENCES products(product_id),
+    packaging_id      UUID NOT NULL REFERENCES packaging_hierarchies(packaging_id),
+    visual_version_id UUID REFERENCES packaging_visual_versions(visual_version_id),
+    store_or_whse_id  VARCHAR(64) NOT NULL,
+    lot_batch_number  VARCHAR(64) NOT NULL,
+    expiration_date   DATE,
+    quantity_on_hand  INTEGER NOT NULL DEFAULT 0,
+    lot_status        VARCHAR(32) NOT NULL DEFAULT 'AVAILABLE'
+);`,
+        sample: {
+          store_or_whse_id: "STORE-014",
+          lot_batch_number: "L260819",
+          visual_version_code: "2026-ECO-MATTE",
+          quantity_on_hand: 48,
+          lot_status: "AVAILABLE"
+        }
+      },
+      {
+        id: 'receiving_exceptions',
+        title: 'receiving_exceptions',
+        pillar: 'locations',
+        tier: 'tier3',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: DOCK EXCEPTIONS',
+        badge: 'DOCK EXCEPTION LOG',
+        badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+        borderAccent: 'border-rose-500/50',
+        groups: ['all', 'exceptions', 'finance'],
+        pk: 'exception_id (UUID)',
+        description: 'Captures receiving edge cases: cross-store misrouted boxes with matching item numbers, unlabeled brand substitutions, quarantine holds, and credit memos when suppliers do not pick up stray cases.',
+        columns: [
+          { name: 'exception_id', type: 'UUID', key: 'PK' },
+          { name: 'purchase_order_id', type: 'VARCHAR(64)', key: 'FK', ref: 'purchase_orders' },
+          { name: 'receiving_store_id', type: 'VARCHAR(64)', key: '' },
+          { name: 'intended_store_id', type: 'VARCHAR(64)', key: '', note: 'If misrouted to wrong store' },
+          { name: 'exception_type', type: 'VARCHAR(64)', key: '', note: 'MISROUTED, UNLABELED_SUB' },
+          { name: 'expected_product_id', type: 'UUID', key: 'FK', ref: 'products' },
+          { name: 'actual_received_product_id', type: 'UUID', key: 'FK', ref: 'products' },
+          { name: 'scanned_distributor_item_no', type: 'VARCHAR(64)', key: '' },
+          { name: 'scanned_upc_or_gtin', type: 'VARCHAR(18)', key: '' },
+          { name: 'has_outer_shipping_label', type: 'BOOLEAN', key: '' },
+          { name: 'inventory_disposition', type: 'VARCHAR(64)', key: '', note: 'QUARANTINE, ACCEPTED' },
+          { name: 'financial_resolution', type: 'VARCHAR(64)', key: '', note: 'CREDIT_MEMO, ADJUSTED' }
+        ],
+        relations: [
+          'N : 1 → purchase_orders (Links dock discrepancy directly to the original PO)',
+          'N : 1 → products (expected_product_id vs. actual_received_product_id)',
+          '1 : 1 → credit_memos_adjustments (Triggers vendor credit when return pickup is waived)'
+        ],
+        ddl: `CREATE TABLE receiving_exceptions (
+    exception_id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    purchase_order_id           VARCHAR(64) NOT NULL,
+    receiving_store_id          VARCHAR(64) NOT NULL,
+    intended_store_id           VARCHAR(64),
+    exception_type              VARCHAR(64) NOT NULL,
+    expected_product_id         UUID REFERENCES products(product_id),
+    actual_received_product_id  UUID REFERENCES products(product_id),
+    scanned_distributor_item_no VARCHAR(64),
+    scanned_upc_or_gtin         VARCHAR(18),
+    has_outer_shipping_label    BOOLEAN NOT NULL DEFAULT TRUE,
+    inventory_disposition       VARCHAR(64) NOT NULL DEFAULT 'QUARANTINE_HOLD',
+    financial_resolution        VARCHAR(64) NOT NULL DEFAULT 'PENDING_VENDOR_REVIEW'
+);`,
+        sample: {
+          exception_type: "UNLABELED_SUBSTITUTION",
+          purchase_order_id: "PO-2026-9941",
+          has_outer_shipping_label: false,
+          scanned_upc_or_gtin: "012345678998",
+          inventory_disposition: "QUARANTINE_HOLD",
+          financial_resolution: "CREDIT_MEMO_ISSUED"
+        }
+      },
+
+      // ==================== 4. FINANCE & PURCHASING ====================
+      {
+        id: 'gl_accounts_cost_centers',
+        title: 'gl_accounts_cost_centers',
+        pillar: 'finance',
+        tier: 'tier1',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'CHART OF ACCOUNTS',
+        badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+        borderAccent: 'border-indigo-500/50',
+        groups: ['all', 'mvp', 'finance'],
+        pk: 'gl_account_id (UUID)',
+        description: 'Lightweight accounting backbone: tracks Inventory Asset, Accounts Payable (AP), Cost of Goods Sold (COGS), and Shrinkage/Quarantine Write-Off accounts so every order maps to finance from Day 1.',
+        columns: [
+          { name: 'gl_account_id', type: 'UUID', key: 'PK' },
+          { name: 'account_code', type: 'VARCHAR(32)', key: 'UK', note: '1400-INV, 2100-AP, 5100-COGS' },
+          { name: 'account_name', type: 'VARCHAR(128)', key: '' },
+          { name: 'account_Category', type: 'VARCHAR(32)', key: '', note: 'ASSET, LIABILITY, EXPENSE' }
+        ],
+        relations: [
+          '1 : N → purchase_orders (Every PO line maps to an inventory asset or expense GL code)',
+          '1 : N → credit_memos_adjustments (Books vendor credits or shrinkage cleanly)'
+        ],
+        ddl: `CREATE TABLE gl_accounts_cost_centers (
+    gl_account_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_code     VARCHAR(32) NOT NULL UNIQUE,
+    account_name     VARCHAR(128) NOT NULL,
+    account_category VARCHAR(32) NOT NULL -- 'ASSET', 'LIABILITY', 'EXPENSE', 'REVENUE'
+);`,
+        sample: {
+          account_code: "1410-INV-PACKAGED",
+          account_name: "Merchandise Inventory - Packaged Goods",
+          account_category: "ASSET"
+        }
+      },
+      {
+        id: 'purchase_orders',
+        title: 'purchase_orders',
+        pillar: 'finance',
+        tier: 'tier2',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'PURCHASE ORDERS (PO)',
+        badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        borderAccent: 'border-emerald-500/60',
+        groups: ['all', 'mvp', 'finance', 'exceptions'],
+        pk: 'po_id (UUID)',
+        description: 'Your immediate ordering table (Header + Line items). Links the distributor (party_id), ship-to store (location_id), ordered packaging UOM (CASE GTIN-14), and distributor item number.',
+        columns: [
+          { name: 'po_id', type: 'UUID', key: 'PK' },
+          { name: 'po_number', type: 'VARCHAR(64)', key: 'UK', note: 'e.g. PO-2026-9941' },
+          { name: 'vendor_party_id', type: 'UUID', key: 'FK', ref: 'parties (DISTRIBUTOR)' },
+          { name: 'ship_to_location_id', type: 'UUID', key: 'FK', ref: 'locations (STORE)' },
+          { name: 'supplier_item_id', type: 'UUID', key: 'FK', ref: 'supplier_catalog_items' },
+          { name: 'ordered_packaging_id', type: 'UUID', key: 'FK', ref: 'packaging_hierarchies (CASE)' },
+          { name: 'ordered_qty / received_qty', type: 'INTEGER', key: '' },
+          { name: 'unit_cost_usd', type: 'NUMERIC(10,2)', key: '' },
+          { name: 'po_status', type: 'VARCHAR(32)', key: '', note: 'DRAFT, SENT, PARTIAL, CLOSED' }
+        ],
+        relations: [
+          'N : 1 → parties & locations (Who we ordered from and which store receives it)',
+          'N : 1 → supplier_catalog_items & packaging_hierarchies (Exact Case GTIN-14 & vendor item #)',
+          '1 : N → receiving_exceptions & supplier_invoices (3-way match: PO vs. Dock vs. Invoice)'
+        ],
+        ddl: `CREATE TABLE purchase_orders (
+    po_id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    po_number            VARCHAR(64) NOT NULL UNIQUE,
+    vendor_party_id      UUID NOT NULL REFERENCES parties(party_id),
+    ship_to_location_id  UUID NOT NULL REFERENCES locations(location_id),
+    supplier_item_id     UUID NOT NULL REFERENCES supplier_catalog_items(supplier_item_id),
+    ordered_packaging_id UUID NOT NULL REFERENCES packaging_hierarchies(packaging_id),
+    ordered_qty          INTEGER NOT NULL,
+    received_qty         INTEGER NOT NULL DEFAULT 0,
+    unit_cost_usd        NUMERIC(10,2) NOT NULL,
+    gl_account_id        UUID REFERENCES gl_accounts_cost_centers(gl_account_id),
+    po_status            VARCHAR(32) NOT NULL DEFAULT 'SENT'
+);`,
+        sample: {
+          po_number: "PO-2026-9941",
+          vendor_account: "ACCT-UNFI-TX-09",
+          ship_to_store: "STORE-014",
+          distributor_item_number: "UNFI-884920",
+          ordered_gtin_14: "20012345678909",
+          ordered_qty_cases: 10,
+          unit_cost_usd: 34.80,
+          po_status: "SENT"
+        }
+      },
+      {
+        id: 'supplier_invoices',
+        title: 'supplier_invoices',
+        pillar: 'finance',
+        tier: 'tier2',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: AP & 3-WAY MATCH',
+        badge: 'VENDOR BILLING & AP',
+        badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+        borderAccent: 'border-indigo-500/40',
+        groups: ['all', 'finance', 'naming'],
+        pk: 'invoice_id (UUID)',
+        description: 'Stores incoming distributor invoices and line items (including the verbatim invoice description string) to verify that billed quantities and prices match the PO and dock receipt.',
+        columns: [
+          { name: 'invoice_id', type: 'UUID', key: 'PK' },
+          { name: 'vendor_invoice_number', type: 'VARCHAR(64)', key: 'UK' },
+          { name: 'po_id', type: 'UUID', key: 'FK', ref: 'purchase_orders' },
+          { name: 'raw_invoice_line_text', type: 'VARCHAR(256)', key: '', note: 'Verbatim vendor billing name' },
+          { name: 'billed_qty / billed_amount', type: 'NUMERIC(10,2)', key: '' },
+          { name: 'match_status', type: 'VARCHAR(32)', key: '', note: 'MATCHED, DISCREPANCY_HOLD' }
+        ],
+        relations: [
+          'N : 1 → purchase_orders (Matches vendor bill against original PO)',
+          '1 : N → credit_memos_adjustments (Applies credits when billed items were misrouted or subbed)'
+        ],
+        ddl: `CREATE TABLE supplier_invoices (
+    invoice_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    vendor_invoice_number VARCHAR(64) NOT NULL,
+    po_id                 UUID REFERENCES purchase_orders(po_id),
+    raw_invoice_line_text VARCHAR(256),
+    billed_qty            INTEGER NOT NULL,
+    billed_amount_usd     NUMERIC(10,2) NOT NULL,
+    match_status          VARCHAR(32) NOT NULL DEFAULT 'PENDING_MATCH'
+);`,
+        sample: {
+          vendor_invoice_number: "INV-UNFI-77412",
+          po_number: "PO-2026-9941",
+          raw_invoice_line_text: "CS 12/32OZ PAC HRV OAT ORIG TETRA",
+          billed_qty: 10,
+          billed_amount_usd: 348.00,
+          match_status: "DISCREPANCY_HOLD"
+        }
+      },
+      {
+        id: 'credit_memos_adjustments',
+        title: 'credit_memos_adjustments',
+        pillar: 'finance',
+        tier: 'tier3',
+        phase: 'phase2',
+        phaseLabel: 'PHASE 2: CREDITS & CLAIMS',
+        badge: 'VENDOR CREDITS',
+        badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+        borderAccent: 'border-indigo-500/40',
+        groups: ['all', 'finance', 'exceptions'],
+        pk: 'credit_memo_id (UUID)',
+        description: 'Tracks financial credits issued by distributors when an item is damaged, substituted without a label, or misrouted and not worth a return truck pickup.',
+        columns: [
+          { name: 'credit_memo_id', type: 'UUID', key: 'PK' },
+          { name: 'credit_memo_number', type: 'VARCHAR(64)', key: 'UK', note: 'e.g. CM-88210' },
+          { name: 'invoice_id', type: 'UUID', key: 'FK', ref: 'supplier_invoices' },
+          { name: 'exception_id', type: 'UUID', key: 'FK', ref: 'receiving_exceptions' },
+          { name: 'credit_amount_usd', type: 'NUMERIC(10,2)', key: '' },
+          { name: 'status', type: 'VARCHAR(32)', key: '', note: 'REQUESTED, APPLIED_TO_AP' }
+        ],
+        relations: [
+          'N : 1 → receiving_exceptions & supplier_invoices (Closes the financial loop on dock exceptions)'
+        ],
+        ddl: `CREATE TABLE credit_memos_adjustments (
+    credit_memo_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    credit_memo_number VARCHAR(64) NOT NULL UNIQUE,
+    invoice_id         UUID REFERENCES supplier_invoices(invoice_id),
+    exception_id       UUID REFERENCES receiving_exceptions(exception_id),
+    credit_amount_usd  NUMERIC(10,2) NOT NULL,
+    status             VARCHAR(32) NOT NULL DEFAULT 'REQUESTED'
+);`,
+        sample: {
+          credit_memo_number: "CM-88210",
+          exception_type: "UNLABELED_SUBSTITUTION",
+          credit_amount_usd: 34.80,
+          status: "APPLIED_TO_AP"
+        }
+      },
+
+      // ==================== 5. META, AI & DEV OPS ====================
+      {
+        id: 'audit_change_log',
+        title: 'audit_change_log',
+        pillar: 'meta',
+        tier: 'tier1',
+        phase: 'mvp',
+        phaseLabel: 'PHASE 1: ORDERING MVP',
+        badge: 'IMMUTABLE AUDIT LOG',
+        badgeColor: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40',
+        borderAccent: 'border-fuchsia-500/50',
+        groups: ['all', 'mvp', 'meta'],
+        pk: 'event_id (UUID)',
+        description: 'Foundational software safety net: records every change to prices, GTINs, shelf-tag names, and PO statuses with actor_type (HUMAN_USER, AI_AGENT, EDI_SYNC) and before/after JSON diffs.',
+        columns: [
+          { name: 'event_id', type: 'UUID', key: 'PK' },
+          { name: 'target_table_name', type: 'VARCHAR(64)', key: '' },
+          { name: 'target_record_id', type: 'UUID', key: '' },
+          { name: 'actor_type', type: 'VARCHAR(32)', key: '', note: 'HUMAN, AI_AGENT, VENDOR_SYNC' },
+          { name: 'before_state_json', type: 'JSONB', key: '' },
+          { name: 'after_state_json', type: 'JSONB', key: '' },
+          { name: 'created_at', type: 'TIMESTAMPTZ', key: '' }
+        ],
+        relations: [
+          'Polymorphic Audit Trail → Tracks mutations across all People, Product, Location, and Finance tables',
+          'Lets you roll back accidental AI or vendor-catalog overwrites instantly'
+        ],
+        ddl: `CREATE TABLE audit_change_log (
+    event_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    target_table_name VARCHAR(64) NOT NULL,
+    target_record_id  UUID NOT NULL,
+    actor_type        VARCHAR(32) NOT NULL, -- 'HUMAN', 'AI_AGENT', 'EDI_SYNC'
+    before_state_json JSONB,
+    after_state_json  JSONB,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);`,
+        sample: {
+          target_table_name: "packaging_hierarchies",
+          actor_type: "HUMAN_BUYER",
+          change_summary: "Retired flat 12-pack GTIN-14 (10012345678902) and activated tall case GTIN-14 (20012345678909)"
+        }
+      },
+      {
+        id: 'schema_registry_meta',
+        title: 'schema_registry_meta',
+        pillar: 'meta',
+        tier: 'tier1',
+        phase: 'phase3',
+        phaseLabel: 'PHASE 3: DEV GOVERNANCE',
+        badge: 'SCHEMA & FEATURE FLAGS',
+        badgeColor: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40',
+        borderAccent: 'border-fuchsia-500/40',
+        groups: ['all', 'meta'],
+        pk: 'module_key (VARCHAR)',
+        description: 'Meta-development table tracking which domain modules are active in production, their current migration version, and validation rules so the software can evolve cleanly in phases.',
+        columns: [
+          { name: 'module_key', type: 'VARCHAR(64)', key: 'PK', note: 'e.g. CORE_ORDERING, 3D_TWIN' },
+          { name: 'schema_semver', type: 'VARCHAR(16)', key: '', note: '1.2.0' },
+          { name: 'rollout_status', type: 'VARCHAR(32)', key: '', note: 'LIVE, SHADOW_MODE, PLANNED' },
+          { name: 'strict_fk_enforcement', type: 'BOOLEAN', key: '' }
+        ],
+        relations: [
+          'Governs phased activation of Tier-2 and Tier-3 modules without breaking existing code'
+        ],
+        ddl: `CREATE TABLE schema_registry_meta (
+    module_key            VARCHAR(64) PRIMARY KEY,
+    schema_semver         VARCHAR(16) NOT NULL,
+    rollout_status        VARCHAR(32) NOT NULL DEFAULT 'PLANNED',
+    strict_fk_enforcement BOOLEAN NOT NULL DEFAULT TRUE
+);`,
+        sample: {
+          module_key: "MOD_3D_PACKAGING_TWIN",
+          schema_semver: "1.0.0",
+          rollout_status: "SHADOW_MODE",
+          strict_fk_enforcement: true
+        }
+      },
+      {
+        id: 'ai_extraction_jobs',
+        title: 'ai_extraction_jobs',
+        pillar: 'meta',
+        tier: 'tier3',
+        phase: 'phase3',
+        phaseLabel: 'PHASE 3: AI & OCR PIPELINE',
+        badge: 'AI / LLM PARSING & HITL',
+        badgeColor: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40',
+        borderAccent: 'border-fuchsia-500/50',
+        groups: ['all', 'meta', 'naming', 'exceptions'],
+        pk: 'ai_job_id (UUID)',
+        description: 'Handles the reality of using AI in retail: stores raw PDF invoice/label scans, prompt/model versions, confidence scores, and a Human-in-the-Loop (HITL) review status before AI-extracted items touch live inventory.',
+        columns: [
+          { name: 'ai_job_id', type: 'UUID', key: 'PK' },
+          { name: 'task_type', type: 'VARCHAR(64)', key: '', note: 'INVOICE_OCR, SUB_MATCH, 3D_GEN' },
+          { name: 'source_document_uri', type: 'TEXT', key: '', note: 'PDF bill or dock photo' },
+          { name: 'model_and_prompt_ver', type: 'VARCHAR(64)', key: '', note: 'gemini-2.5-pro / v3.1' },
+          { name: 'extracted_payload_json', type: 'JSONB', key: '' },
+          { name: 'confidence_score', type: 'NUMERIC(4,3)', key: '', note: '0.000 to 1.000' },
+          { name: 'review_status', type: 'VARCHAR(32)', key: '', note: 'AUTO_COMMITTED, NEEDS_HUMAN' }
+        ],
+        relations: [
+          'Feeds supplier_invoices, product_names, and receiving_exceptions after confidence threshold check',
+          'Prevents LLM hallucinations from directly overwriting master SKUs or shelf tags'
+        ],
+        ddl: `CREATE TABLE ai_extraction_jobs (
+    ai_job_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_type              VARCHAR(64) NOT NULL, -- 'INVOICE_OCR', 'DOCK_LABEL_PARSE', '3D_MESH_GEN'
+    source_document_uri    TEXT NOT NULL,
+    model_and_prompt_ver   VARCHAR(64) NOT NULL,
+    extracted_payload_json JSONB NOT NULL,
+    confidence_score       NUMERIC(4,3) NOT NULL,
+    review_status          VARCHAR(32) NOT NULL DEFAULT 'NEEDS_HUMAN_REVIEW'
+);`,
+        sample: {
+          task_type: "INVOICE_LINE_TO_SKU_MATCH",
+          model_and_prompt_ver: "gemini-pro-vision / prompt-v2.4",
+          raw_input: "CS 12/32OZ PAC HRV OAT ORIG TETRA",
+          proposed_internal_sku: "BEV-OAT-32OZ-ORIG",
+          confidence_score: 0.985,
+          review_status: "AUTO_COMMITTED"
+        }
+      },
+      {
+        id: 'edi_webhook_sync_queue',
+        title: 'edi_webhook_sync_queue',
+        pillar: 'meta',
+        tier: 'tier2',
+        phase: 'phase3',
+        phaseLabel: 'PHASE 3: EDI & POS SYNC',
+        badge: 'INTEGRATION OUTBOX/INBOX',
+        badgeColor: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40',
+        borderAccent: 'border-fuchsia-500/40',
+        groups: ['all', 'meta'],
+        pk: 'message_id (UUID)',
+        description: 'Decouples your database from external distributor EDI feeds (850 PO, 856 ASN, 810 Invoice) and POS/e-commerce webhooks, handling retries and dead-letter errors cleanly.',
+        columns: [
+          { name: 'message_id', type: 'UUID', key: 'PK' },
+          { name: 'direction', type: 'VARCHAR(16)', key: '', note: 'INBOUND_ASN, OUTBOUND_PO' },
+          { name: 'channel_type', type: 'VARCHAR(32)', key: '', note: 'EDI_850, POS_SYNC, SHOPIFY' },
+          { name: 'payload_body', type: 'JSONB', key: '' },
+          { name: 'retry_count / status', type: 'VARCHAR(32)', key: '', note: 'DELIVERED, DEAD_LETTER' }
+        ],
+        relations: [
+          'Transmits purchase_orders to distributors and ingests ASN pallet/case barcodes before trucks arrive'
+        ],
+        ddl: `CREATE TABLE edi_webhook_sync_queue (
+    message_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    direction    VARCHAR(16) NOT NULL, -- 'INBOUND', 'OUTBOUND'
+    channel_type VARCHAR(32) NOT NULL, -- 'EDI_850_PO', 'EDI_856_ASN', 'POS_PRICE_SYNC'
+    payload_body JSONB NOT NULL,
+    status       VARCHAR(32) NOT NULL DEFAULT 'QUEUED'
+);`,
+        sample: {
+          direction: "OUTBOUND",
+          channel_type: "EDI_850_PO",
+          po_number: "PO-2026-9941",
+          status: "DELIVERED"
+        }
+      }
+    ];
+
+    const EXCEPTION_SCENARIOS = {
+      case1: [
+        {
+          step: '1. Physical Arrival at Dock',
+          title: 'Matched Item #, Wrong Store',
+          badge: 'MISROUTED_STORE_SHIPMENT',
+          badgeStyle: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+          details: [
+            'Outer label has Distributor Item # UNFI-884920 (matches our PO)',
+            'Store routing barcode shows Intended Store: STORE-029 (Delivered to STORE-014)',
+            'Or two different items accidentally share Item # UNFI-884920'
+          ]
+        },
+        {
+          step: '2. Barcode Verification Scan',
+          title: 'PO vs. Inner UPC Check',
+          badge: 'SCAN & VERIFY',
+          badgeStyle: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+          details: [
+            'Receiver scans outer GTIN-14 (20012345678909) or inner unit UPC-A',
+            'System detects mismatch between PO destination / expected SKU and physical box',
+            'Creates row in receiving_exceptions'
+          ]
+        },
+        {
+          step: '3. Physical Disposition',
+          title: 'Quarantine or Local Intake',
+          badge: 'QUARANTINE_HOLD',
+          badgeStyle: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+          details: [
+            'Status starts as QUARANTINE_HOLD so unverified stock is not sold',
+            'Since distributor rarely sends a truck for 1 stray case, store can flip to ACCEPTED_INTO_STOCK if carried locally'
+          ]
+        },
+        {
+          step: '4. Financial Resolution',
+          title: 'Invoice Adjustment / Credit',
+          badge: 'INVOICE_ADJUSTED',
+          badgeStyle: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+          details: [
+            'financial_resolution set to CREDIT_MEMO_ISSUED or INVOICE_ADJUSTED',
+            'Records credit_memo_reference without requiring physical return shipping'
+          ]
+        }
+      ],
+      case2: [
+        {
+          step: '1. Physical Arrival at Dock',
+          title: 'Unlabeled Brand Substitution',
+          badge: 'UNLABELED_SUBSTITUTION',
+          badgeStyle: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+          details: [
+            'Case arrives with has_outer_shipping_label = FALSE (no distributor pick sticker)',
+            'Same brand (Pacific Harvest), but Vanilla sent instead of Original because Original was out of stock'
+          ]
+        },
+        {
+          step: '2. Inner Unit UPC Lookup',
+          title: 'Scan Consumer UPC-A',
+          badge: 'UNKNOWN / SUB SKU',
+          badgeStyle: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+          details: [
+            'Receiver opens case and scans inner unit UPC (012345678998)',
+            'Logged in scanned_upc_or_gtin against expected_product_id',
+            'Checks supplier_catalog_items.approved_substitute_for_id'
+          ]
+        },
+        {
+          step: '3. Catalog & Label Check',
+          title: 'Hold Until Cataloged',
+          badge: 'QUARANTINE_HOLD',
+          badgeStyle: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+          details: [
+            'Held in quarantine until buyer confirms whether to add substitute UPC to products & product_names',
+            'Prevents unpriced/unlabeled item from hitting store shelves'
+          ]
+        },
+        {
+          step: '4. Financial Resolution',
+          title: 'Credit or No-Charge Trial',
+          badge: 'CREDIT_MEMO / SAMPLE',
+          badgeStyle: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+          details: [
+            'Supplier issues credit memo for missing ordered item or marks substitution as NO_CHARGE_SAMPLE',
+            'Once approved, stock moves to inventory_lots as AVAILABLE'
+          ]
+        }
+      ]
+    };
+
+    let selectedTableId = 'purchase_orders';
+    let activeHighlightGroup = 'all';
+    let activeMacroPhase = 'all';
+
+    function renderMacroMap() {
+      const container = document.getElementById('macroMatrixContainer');
+      container.innerHTML = '';
+
+      MACRO_LAYERS.forEach((layer) => {
+        const layerBlock = document.createElement('div');
+        layerBlock.className = 'bg-slate-950/90 border border-slate-800 rounded-xl p-3.5';
+
+        const colsHtml = MACRO_PILLARS.map((pillar) => {
+          const matchingTables = SCHEMA_TABLES.filter(
+            (t) => t.tier === layer.id && t.pillar === pillar.id
+          );
+
+          const cardsHtml = matchingTables.map((tbl) => {
+            const isPhaseMatch = activeMacroPhase === 'all' || tbl.phase === activeMacroPhase;
+            const dimClass = isPhaseMatch ? 'opacity-100' : 'opacity-25';
+            let phaseDot = 'bg-emerald-400';
+            if (tbl.phase === 'phase2') phaseDot = 'bg-amber-400';
+            if (tbl.phase === 'phase3') phaseDot = 'bg-fuchsia-400';
+
+            return `
+              <div data-jump-table="${tbl.id}" class="macro-table-card cursor-pointer rounded-lg border ${tbl.borderAccent} bg-slate-900/90 hover:bg-slate-800 p-2.5 transition ${dimClass}">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="mono font-bold text-xs text-white truncate">${tbl.title}</span>
+                  <span class="w-2 h-2 rounded-full ${phaseDot} shrink-0" title="${tbl.phaseLabel}"></span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-snug">${tbl.description}</p>
+                <div class="mt-2 flex items-center justify-between text-[10px] mono">
+                  <span class="text-slate-500">${tbl.pk.split(' ')[0]}</span>
+                  <span class="text-sky-400 font-semibold">Inspect →</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="flex flex-col gap-2">
+              <div class="px-2.5 py-1 rounded border text-[11px] font-bold uppercase tracking-wider ${pillar.color}">
+                ${pillar.title}
+              </div>
+              <div class="space-y-2 flex-1">
+                ${cardsHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        layerBlock.innerHTML = `
+          <div class="mb-3 pb-2 border-b border-slate-800/80 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-bold text-sky-300 mono">${layer.name}</h3>
+            <span class="text-[11px] text-slate-400">${layer.subtitle}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+            ${colsHtml}
+          </div>
+        `;
+
+        container.appendChild(layerBlock);
+      });
+
+      // Attach click listeners to jump to ERD view and focus that table
+      document.querySelectorAll('.macro-table-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const targetId = card.getAttribute('data-jump-table');
+          selectedTableId = targetId;
+          setActiveTab('erd');
+          renderErdCards();
+          renderInspector();
+        });
+      });
+    }
+
+    function renderErdCards() {
+      const container = document.getElementById('erdCanvas');
+      container.innerHTML = '';
+
+      SCHEMA_TABLES.forEach((tbl) => {
+        const isSelected = tbl.id === selectedTableId;
+        const isHighlighted = tbl.groups.includes(activeHighlightGroup);
+        const opacityClass = isHighlighted ? 'opacity-100' : 'opacity-30';
+        const selectedClass = isSelected ? 'node-selected ring-2 ring-sky-400 bg-slate-900' : 'bg-slate-950/90 hover:border-slate-600';
+
+        let phaseBadgeStyle = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+        if (tbl.phase === 'phase2') phaseBadgeStyle = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+        if (tbl.phase === 'phase3') phaseBadgeStyle = 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30';
+
+        const card = document.createElement('div');
+        card.className = `node-card cursor-pointer rounded-xl border ${tbl.borderAccent} p-3.5 ${selectedClass} ${opacityClass}`;
+        card.addEventListener('click', () => {
+          selectedTableId = tbl.id;
+          renderErdCards();
+          renderInspector();
+        });
+
+        const colsHtml = tbl.columns.map((c) => {
+          let badge = '';
+          if (c.key === 'PK') {
+            badge = `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 mono">PK</span>`;
+          } else if (c.key === 'FK') {
+            badge = `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 mono">FK</span>`;
+          } else if (c.key === 'UK') {
+            badge = `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mono">UK</span>`;
+          }
+
+          return `
+            <div class="flex items-center justify-between py-1 border-b border-slate-800/60 last:border-none text-xs gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${badge}
+                <span class="mono font-medium text-slate-200 truncate">${c.name}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${c.note ? `<span class="text-[10px] text-slate-400 hidden sm:inline">${c.note}</span>` : ''}
+                <span class="mono text-[10px] text-slate-500">${c.type}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-800">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="mono font-bold text-sm text-white truncate">${tbl.title}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="px-1.5 py-0.5 text-[9px] font-semibold rounded border ${phaseBadgeStyle} mono">${tbl.phase === 'mvp' ? 'MVP' : tbl.phase.toUpperCase()}</span>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded border ${tbl.badgeColor} mono">${tbl.badge}</span>
+            </div>
+          </div>
+          <div class="space-y-0.5">
+            ${colsHtml}
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderInspector() {
+      const tbl = SCHEMA_TABLES.find((t) => t.id === selectedTableId) || SCHEMA_TABLES[0];
+      document.getElementById('inspBadge').textContent = `${tbl.badge} • ${tbl.phaseLabel}`;
+      document.getElementById('inspRowCount').textContent = `PK: ${tbl.pk}`;
+      document.getElementById('inspTitle').textContent = tbl.title;
+      document.getElementById('inspDesc').textContent = tbl.description;
+
+      const relList = document.getElementById('inspRelations');
+      relList.innerHTML = tbl.relations.map((r) => `
+        <li class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-slate-300 leading-snug">
+          ${r}
+        </li>
+      `).join('');
+
+      document.getElementById('inspSampleJson').textContent = JSON.stringify(tbl.sample, null, 2);
+    }
+
+    function renderExceptionFlow(scenarioKey) {
+      const steps = EXCEPTION_SCENARIOS[scenarioKey];
+      const container = document.getElementById('exceptionFlowCards');
+      container.innerHTML = steps.map((s) => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-semibold text-slate-400">${s.step}</div>
+            <h3 class="text-sm font-bold text-white mt-1">${s.title}</h3>
+            <span class="inline-block mt-2 px-2 py-0.5 text-[10px] font-semibold rounded border ${s.badgeStyle} mono">${s.badge}</span>
+            <ul class="mt-3 space-y-2 text-xs text-slate-300 border-t border-slate-800 pt-3">
+              ${s.details.map((d) => `<li class="flex gap-1.5"><span class="text-sky-400">•</span><span>${d}</span></li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Macro Rollout Phase Filter Listeners
+    document.querySelectorAll('.phase-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeMacroPhase = btn.getAttribute('data-phase');
+        document.querySelectorAll('.phase-btn').forEach((b) => {
+          b.className = 'phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition';
+        });
+        btn.className = 'phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition';
+        renderMacroMap();
+      });
+    });
+
+    // ERD Filter Pill Listeners
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeHighlightGroup = btn.getAttribute('data-highlight');
+        document.querySelectorAll('.filter-pill').forEach((b) => {
+          b.className = 'filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500';
+        });
+        btn.className = 'filter-pill px-2.5 py-1 rounded-full text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40';
+        renderErdCards();
+      });
+    });
+
+    // Tab Navigation Listeners
+    const tabBtnMacro = document.getElementById('tabBtnMacro');
+    const tabBtnErd = document.getElementById('tabBtnErd');
+    const tabBtnHierarchy = document.getElementById('tabBtnHierarchy');
+    const tabBtnExceptions = document.getElementById('tabBtnExceptions');
+
+    const viewMacro = document.getElementById('viewMacro');
+    const viewErd = document.getElementById('viewErd');
+    const viewHierarchy = document.getElementById('viewHierarchy');
+    const viewExceptions = document.getElementById('viewExceptions');
+    const erdFilterBar = document.getElementById('erdFilterBar');
+
+    function setActiveTab(tab) {
+      [tabBtnMacro, tabBtnErd, tabBtnHierarchy, tabBtnExceptions].forEach((b) => {
+        b.className = 'px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition';
+      });
+      viewMacro.classList.add('hidden');
+      viewErd.classList.add('hidden');
+      viewErd.classList.remove('grid');
+      viewHierarchy.classList.add('hidden');
+      viewExceptions.classList.add('hidden');
+      erdFilterBar.classList.add('hidden');
+      erdFilterBar.classList.remove('flex');
+
+      if (tab === 'macro') {
+        tabBtnMacro.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow transition';
+        viewMacro.classList.remove('hidden');
+      } else if (tab === 'erd') {
+        tabBtnErd.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow transition';
+        viewErd.classList.remove('hidden');
+        viewErd.classList.add('grid');
+        erdFilterBar.classList.remove('hidden');
+        erdFilterBar.classList.add('flex');
+      } else if (tab === 'hierarchy') {
+        tabBtnHierarchy.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow transition';
+        viewHierarchy.classList.remove('hidden');
+      } else if (tab === 'exceptions') {
+        tabBtnExceptions.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-500 text-slate-950 shadow transition';
+        viewExceptions.classList.remove('hidden');
+      }
+    }
+
+    tabBtnMacro.addEventListener('click', () => setActiveTab('macro'));
+    tabBtnErd.addEventListener('click', () => setActiveTab('erd'));
+    tabBtnHierarchy.addEventListener('click', () => setActiveTab('hierarchy'));
+    tabBtnExceptions.addEventListener('click', () => setActiveTab('exceptions'));
+
+    // Exception Scenario Switchers
+    const simCase1Btn = document.getElementById('simCase1Btn');
+    const simCase2Btn = document.getElementById('simCase2Btn');
+
+    simCase1Btn.addEventListener('click', () => {
+      simCase1Btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500 text-slate-950 transition';
+      simCase2Btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-500 transition';
+      renderExceptionFlow('case1');
+    });
+
+    simCase2Btn.addEventListener('click', () => {
+      simCase2Btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500 text-slate-950 transition';
+      simCase1Btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-500 transition';
+      renderExceptionFlow('case2');
+    });
+
+    // Copy SQL DDL Button
+    document.getElementById('copySqlBtn').addEventListener('click', () => {
+      const tbl = SCHEMA_TABLES.find((t) => t.id === selectedTableId) || SCHEMA_TABLES[0];
+      const textArea = document.createElement('textarea');
+      textArea.value = tbl.ddl;
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        const label = document.getElementById('copySqlText');
+        label.textContent = 'Copied DDL!';
+        setTimeout(() => { label.textContent = 'Copy Table DDL'; }, 1800);
+      } catch (e) {}
+      document.body.removeChild(textArea);
+    });
+
+    // Initialize
+    renderMacroMap();
+    renderErdCards();
+    renderInspector();
+    renderExceptionFlow('case1');
+  </script>
+</body>
+</html>

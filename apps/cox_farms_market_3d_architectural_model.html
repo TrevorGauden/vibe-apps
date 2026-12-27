@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cox Farms Market &amp; Sugoi Sushi — 3D Architectural Model</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .pill-btn {
+      transition: all 0.18s ease;
+    }
+    .pill-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.45);
+      font-weight: 600;
+    }
+    .cam-btn {
+      transition: all 0.18s ease;
+    }
+    .cam-btn:hover {
+      background: rgba(148, 163, 184, 0.16);
+    }
+    .cam-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      color: #e0f2fe;
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 3D Viewport Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left Title Badge -->
+  <div class="fixed top-3 left-3 sm:top-4 sm:left-4 z-20 pointer-events-none max-w-[68vw] sm:max-w-xs">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        <h1 class="text-xs sm:text-sm font-bold tracking-tight text-white truncate">Cox Farms Market &amp; Sugoi Sushi</h1>
+      </div>
+      <p class="text-[11px] text-slate-300 mt-0.5 truncate">Sylvan Thirty &bull; Fort Worth Ave, Dallas</p>
+      <p class="hidden sm:block text-[10px] text-slate-400 mt-1">Drag to orbit &bull; Scroll/Pinch to zoom &bull; Right-drag to pan</p>
+    </div>
+  </div>
+
+  <!-- Top-Right Controls Toggle & Panel -->
+  <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-30 flex flex-col items-end gap-2">
+    <button
+      id="toggle-controls-btn"
+      class="glass-panel rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-100 hover:bg-slate-800/90 flex items-center gap-2 transition cursor-pointer"
+      aria-label="Toggle Controls Panel"
+    >
+      <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+      </svg>
+      <span>Controls</span>
+    </button>
+
+    <div id="controls-panel" class="glass-panel rounded-2xl p-3.5 w-64 sm:w-72 space-y-3.5 hidden">
+      <!-- Lighting / Time of Day -->
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Lighting</label>
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-900/60 p-1 rounded-xl">
+          <button data-light="day" class="light-btn pill-btn active rounded-lg py-1.5 text-xs text-slate-200 border border-transparent">Day</button>
+          <button data-light="sunset" class="light-btn pill-btn rounded-lg py-1.5 text-xs text-slate-200 border border-transparent">Sunset</button>
+          <button data-light="dusk" class="light-btn pill-btn rounded-lg py-1.5 text-xs text-slate-200 border border-transparent">Dusk</button>
+        </div>
+      </div>
+
+      <!-- Foliage Season (Matches Summer vs Winter vs Bare 2015 Trellis Photos) -->
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Vines &amp; Trees Season</label>
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-900/60 p-1 rounded-xl">
+          <button data-season="summer" class="season-btn pill-btn active rounded-lg py-1.5 text-xs text-slate-200 border border-transparent">Summer</button>
+          <button data-season="winter" class="season-btn pill-btn rounded-lg py-1.5 text-xs text-slate-200 border border-transparent">Winter</button>
+          <button data-season="bare" class="season-btn pill-btn rounded-lg py-1.5 text-xs text-slate-200 border border-transparent">No Vines</button>
+        </div>
+      </div>
+
+      <!-- Architectural Toggles -->
+      <div class="space-y-2 pt-1 border-t border-slate-700/60">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Inspection Tools</label>
+
+        <button id="toggle-cutaway" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700/70 text-xs text-slate-100 border border-slate-700/60 transition">
+          <span>Roof Cutaway (Interior)</span>
+          <span id="badge-cutaway" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-700 text-slate-300">OFF</span>
+        </button>
+
+        <button id="toggle-dimensions" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700/70 text-xs text-slate-100 border border-slate-700/60 transition">
+          <span>Display Dimensions (ft / m)</span>
+          <span id="badge-dimensions" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-700 text-slate-300">OFF</span>
+        </button>
+
+        <button id="toggle-props" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700/70 text-xs text-slate-100 border border-slate-700/60 transition">
+          <span>Cars, Truck &amp; Props</span>
+          <span id="badge-props" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">ON</span>
+        </button>
+
+        <button id="toggle-orbit" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-700/70 text-xs text-slate-100 border border-slate-700/60 transition">
+          <span>Auto-Orbit Turntable</span>
+          <span id="badge-orbit" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-700 text-slate-300">OFF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Camera Preset Dock -->
+  <div class="fixed bottom-3 inset-x-3 sm:bottom-4 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full pointer-events-auto">
+      <button data-view="hero" class="cam-btn active shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Hero
+      </button>
+      <button data-view="front" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Market Front
+      </button>
+      <button data-view="sushi" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Sushi Corner
+      </button>
+      <button data-view="parking" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Parking Side
+      </button>
+      <button data-view="dock" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Loading Bay
+      </button>
+      <button data-view="dockdoors" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Dock Doors
+      </button>
+      <button data-view="fortworth" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Fort Worth Ave
+      </button>
+      <button data-view="vines" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Vine Trellis
+      </button>
+      <button data-view="satellite" class="cam-btn shrink-0 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 border border-transparent">
+        Satellite Top
+      </button>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Error / Notice Banner -->
+  <div id="error-box" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 p-6">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 text-center space-y-3">
+      <h2 class="text-base font-bold text-rose-400">WebGL Initialization Notice</h2>
+      <p id="error-msg" class="text-xs text-slate-200 leading-relaxed"></p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // COX FARMS MARKET & SUGOI SUSHI (SYLVAN THIRTY, DALLAS) — 3D ARCHITECTURAL MODEL
+    // Coordinate System (1 unit = 1 meter):
+    //   +Z : South-West Courtyard / "MARKET" Gable Front & Sugoi Sushi Corner
+    //   -Z : North-East Private Driveway / Covered Truck Loading Bay & Vine Trellis
+    //   +X : South-East Parking Lot / Watermelon Bins / ADA Switchback Ramps
+    //   -X : North-West Fort Worth Ave / Patio / Olive-Tan Stucco Box & Roof HVAC Well
+    // =========================================================================
+
+    // Global scene & state references
+    let scene, camera, renderer;
+    let sunLight, hemiLight, fillLight;
+    let duskGlowLights = [], stringLightBulbs = [], marketLetterMeshes = [];
+    let roofGroup, propsGroup, treesGroup, dimensionsGroup, vineOverlayGroup;
+    let vineMaterials = [], vineFoliageMeshes = [], treeCanopyMeshes = [];
+
+    let currentLighting = 'day';
+    let currentSeason = 'summer';
+    let isRoofCutaway = false;
+    let showDimensions = false;
+    let showProps = true;
+    let isAutoOrbit = false;
+
+    // Smooth Orbit Camera Controller State
+    const camState = {
+      target: new THREE.Vector3(0, 3.2, 0),
+      goalTarget: new THREE.Vector3(0, 3.2, 0),
+      radius: 47,
+      goalRadius: 47,
+      phi: 1.18,
+      goalPhi: 1.18,
+      theta: 0.72,
+      goalTheta: 0.72,
+      minRadius: 8,
+      maxRadius: 95,
+      minPhi: 0.08,
+      maxPhi: Math.PI / 2 - 0.03
+    };
+
+    // Camera presets matched to reference angles
+    const CAMERA_PRESETS = {
+      hero:      { target: [0, 3.2, 0],        radius: 47, phi: 1.18, theta: 0.72 },
+      front:     { target: [0, 3.2, 13.5],     radius: 26, phi: 1.40, theta: 0.34 },
+      sushi:     { target: [-7.2, 2.6, 14.5],  radius: 21, phi: 1.38, theta: -0.46 },
+      parking:   { target: [8, 2.8, 3],        radius: 27, phi: 1.42, theta: 1.38 },
+      dock:      { target: [-1.5, 2.8, -14.5], radius: 24, phi: 1.42, theta: 2.38 },
+      dockdoors: { target: [-3.2, 2.3, -14.8], radius: 19, phi: 1.44, theta: 2.98 },
+      fortworth: { target: [-9, 3.5, -2],      radius: 28, phi: 1.38, theta: -1.62 },
+      vines:     { target: [-5, 3.2, -15.5],   radius: 27, phi: 1.38, theta: -2.42 },
+      satellite: { target: [0, 2.0, -1],       radius: 66, phi: 0.12, theta: 0.45 }
+    };
+
+    // Roof Geometry Formula (Low-slope standing-seam gable roof)
+    // Peak ridge along X = 0 at Y = 7.4m, sloping down to Y = 4.35m at X = +-14.4m
+    const ROOF_RIDGE_Y = 7.40;
+    const ROOF_HALF_SPAN = 14.4;
+    const ROOF_SLOPE = (ROOF_RIDGE_Y - 4.35) / ROOF_HALF_SPAN; // ~0.2118 (~12 degrees)
+
+    function getRoofY(x) {
+      return ROOF_RIDGE_Y - Math.abs(x) * ROOF_SLOPE;
+    }
+
+    // =========================================================================
+    // PROCEDURAL CANVAS TEXTURE GENERATORS (Zero external image URLs)
+    // =========================================================================
+
+    function createCanvasTexture(width, height, drawFn, repeatX = 1, repeatY = 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      drawFn(ctx, width, height);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // 1. Standing-Seam Silver-Gray Metal Roof Texture
+    function makeRoofTexture() {
+      return createCanvasTexture(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#adb8be';
+        ctx.fillRect(0, 0, w, h);
+        const panels = 16;
+        const pw = w / panels;
+        for (let i = 0; i < panels; i++) {
+          const x = i * pw;
+          const grad = ctx.createLinearGradient(x, 0, x + pw, 0);
+          grad.addColorStop(0.0, '#c2ccd2');
+          grad.addColorStop(0.12, '#adb8be');
+          grad.addColorStop(0.88, '#9faab0');
+          grad.addColorStop(0.95, '#6d777e');
+          grad.addColorStop(1.0, '#d2dce2');
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, 0, pw, h);
+        }
+        // Subtle weathering grain
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        for (let i = 0; i < 600; i++) {
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 10);
+        }
+      }, 10, 12);
+    }
+
+    // 2. Horizontal Corrugated Metal Siding Texture
+    function makeCorrugatedTexture(baseHex = '#5f676e', darkHex = '#3c4248', lightHex = '#7c858c', repeatX = 6, repeatY = 8) {
+      return createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, w, h);
+        const ribs = 16;
+        const rh = h / ribs;
+        for (let i = 0; i < ribs; i++) {
+          const y = i * rh;
+          const grad = ctx.createLinearGradient(0, y, 0, y + rh);
+          grad.addColorStop(0.0, lightHex);
+          grad.addColorStop(0.35, baseHex);
+          grad.addColorStop(0.75, darkHex);
+          grad.addColorStop(1.0, baseHex);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, y, w, rh);
+        }
+      }, repeatX, repeatY);
+    }
+
+    // 3. Terracotta Stacked-Bond Brick / Tile Base Wall Texture
+    function makeTerracottaTexture(repeatX = 5, repeatY = 2) {
+      return createCanvasTexture(512, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#c48367';
+        ctx.fillRect(0, 0, w, h);
+        const cols = 8;
+        const rows = 4;
+        const bw = w / cols;
+        const bh = h / rows;
+        const tones = ['#c57c5d', '#b86f52', '#cc8667', '#b1684c', '#c07657'];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = tones[(r * 7 + c * 3) % tones.length];
+            ctx.fillRect(c * bw + 2, r * bh + 2, bw - 4, bh - 4);
+            // Subtle inner clay variation
+            ctx.fillStyle = 'rgba(255,240,225,0.06)';
+            ctx.fillRect(c * bw + 4, r * bh + 4, bw - 8, (bh - 8) * 0.45);
+          }
+        }
+        // Grout lines
+        ctx.strokeStyle = '#925b44';
+        ctx.lineWidth = 3;
+        for (let r = 0; r <= rows; r++) {
+          ctx.beginPath(); ctx.moveTo(0, r * bh); ctx.lineTo(w, r * bh); ctx.stroke();
+        }
+        for (let c = 0; c <= cols; c++) {
+          ctx.beginPath(); ctx.moveTo(c * bw, 0); ctx.lineTo(c * bw, h); ctx.stroke();
+        }
+      }, repeatX, repeatY);
+    }
+
+    // 4. Olive-Tan Stucco Wall Texture (Fort Worth Ave Flat-Roof Box)
+    function makeStuccoTexture() {
+      return createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#8b7a5e';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 4500; i++) {
+          const x = Math.random() * w;
+          const y = Math.random() * h;
+          const v = Math.random() > 0.5 ? 'rgba(255,248,230,0.06)' : 'rgba(40,34,24,0.08)';
+          ctx.fillStyle = v;
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }, 3, 2);
+    }
+
+    // 5. Courtyard Interlocking Paver Texture (Front Parking Courtyard)
+    function makePaverTexture() {
+      return createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#aca89f';
+        ctx.fillRect(0, 0, w, h);
+        const cols = 8;
+        const rows = 12;
+        const cw = w / cols;
+        const ch = h / rows;
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (cw / 2);
+          for (let c = -1; c <= cols; c++) {
+            const shade = 158 + ((r * 13 + c * 7) % 24);
+            ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 10})`;
+            ctx.fillRect(c * cw + offset + 1, r * ch + 1, cw - 2, ch - 2);
+          }
+        }
+      }, 14, 10);
+    }
+
+    // 6. Concrete Ground / Driveway Texture
+    function makeConcreteTexture(base = '#b8b4ab', repeatX = 12, repeatY = 12) {
+      return createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2400; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+          ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+        }
+        // Expansion joint seams
+        ctx.strokeStyle = 'rgba(70,68,64,0.22)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, 0, w, h);
+      }, repeatX, repeatY);
+    }
+
+    // 7. Vine Cladding Texture (Summer Lush vs Winter Woody)
+    function makeVineTexture(season) {
+      return createCanvasTexture(512, 256, (ctx, w, h) => {
+        ctx.fillStyle = season === 'summer' ? '#243d1a' : '#4a392c';
+        ctx.fillRect(0, 0, w, h);
+        // Tangled woody branches
+        for (let i = 0; i < 220; i++) {
+          ctx.strokeStyle = season === 'summer' ? 'rgba(56, 44, 30, 0.55)' : 'rgba(98, 76, 58, 0.72)';
+          ctx.lineWidth = 1.5 + Math.random() * 2.5;
+          ctx.beginPath();
+          const sx = Math.random() * w;
+          const sy = Math.random() * h;
+          ctx.moveTo(sx, sy);
+          ctx.bezierCurveTo(
+            sx + (Math.random() - 0.5) * 90, sy - 40,
+            sx + (Math.random() - 0.5) * 90, sy - 90,
+            sx + (Math.random() - 0.5) * 60, sy - 140
+          );
+          ctx.stroke();
+        }
+        // Foliage specks
+        const leafColors = season === 'summer'
+          ? ['#325c24', '#467a32', '#26471b', '#568c3d']
+          : ['#6e5642', '#7f6550', '#544030', '#8c725a'];
+        for (let i = 0; i < 1600; i++) {
+          ctx.fillStyle = leafColors[i % leafColors.length];
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * w, Math.random() * h, 4 + Math.random() * 5, 2.5 + Math.random() * 3, Math.random() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }, 5, 1);
+    }
+
+    // 8. Signage Texture Helper
+    function makeSignTexture(text, bg, fg, width = 512, height = 128, font = 'bold 46px Inter, sans-serif', border = null) {
+      const tex = createCanvasTexture(width, height, (ctx, w, h) => {
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        if (border) {
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 8;
+          ctx.strokeRect(4, 4, w - 8, h - 8);
+        }
+        ctx.fillStyle = fg;
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, w / 2, h / 2);
+      }, 1, 1);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    // 9. Pavement Circle-Arrow Decal Texture (Distinctive Sylvan Thirty Parking Lot Detail)
+    function makeCircleArrowTexture() {
+      const tex = createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(240, 240, 238, 0.72)';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, 104, 0, Math.PI * 2);
+        ctx.stroke();
+        // Bold chevron arrow inside
+        ctx.fillStyle = 'rgba(65, 65, 65, 0.62)';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.34, h * 0.32);
+        ctx.lineTo(w * 0.68, h * 0.50);
+        ctx.lineTo(w * 0.34, h * 0.68);
+        ctx.lineTo(w * 0.44, h * 0.50);
+        ctx.closePath();
+        ctx.fill();
+      }, 1, 1);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    // 10. Transparent Rust-Red Welded Wire-Mesh Trellis Grid Texture (Bare Trellis Mode)
+    function makeWireMeshTexture(repeatX = 12, repeatY = 6) {
+      return createCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(138, 52, 40, 0.92)';
+        ctx.lineWidth = 5;
+        const step = 32;
+        for (let i = 0; i <= w; i += step) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+        }
+      }, repeatX, repeatY);
+    }
+
+    // 11. Light Silver/White Slatted Commercial Roll-Up Overhead Loading Door Texture
+    function makeRollUpDoorTexture() {
+      const tex = createCanvasTexture(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#cfd4d8';
+        ctx.fillRect(0, 0, w, h);
+        const slats = 28;
+        const sh = h / slats;
+        for (let i = 0; i < slats; i++) {
+          const y = i * sh;
+          const grad = ctx.createLinearGradient(0, y, 0, y + sh);
+          grad.addColorStop(0.0, '#e3e7ea');
+          grad.addColorStop(0.45, '#c8ced3');
+          grad.addColorStop(0.85, '#9ea6ad');
+          grad.addColorStop(1.0, '#788087');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, y, w, sh);
+        }
+        ctx.strokeStyle = 'rgba(80, 88, 96, 0.25)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.25, 0); ctx.lineTo(w * 0.25, h);
+        ctx.moveTo(w * 0.75, 0); ctx.lineTo(w * 0.75, h);
+        ctx.stroke();
+      }, 1, 1);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    // 12. Stenciled Market Loading Dock Swinging Door ("770 / SUITE G100")
+    function makeMarketDockDoorTexture() {
+      const tex = createCanvasTexture(256, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#484f55';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#33393e';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = '#e5e7eb';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 32px Inter, sans-serif';
+        ctx.fillText('770', w / 2, h * 0.34);
+        ctx.font = '700 28px Inter, sans-serif';
+        ctx.fillText('SUITE G100', w / 2, h * 0.42);
+      }, 1, 1);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    // =========================================================================
+    // GEOMETRY HELPER UTILITIES
+    // =========================================================================
+
+    function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0, cast = true, recv = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = recv;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // Extruded Gable Wall Polygon spanning xMin..xMax from baseY up to the roof slope
+    function createGableWall(xMin, xMax, baseY, depth, material, zPos) {
+      const shape = new THREE.Shape();
+      shape.moveTo(xMin, baseY);
+      shape.lineTo(xMax, baseY);
+      shape.lineTo(xMax, getRoofY(xMax));
+      if (xMin < 0 && xMax > 0) {
+        shape.lineTo(0, ROOF_RIDGE_Y);
+      }
+      shape.lineTo(xMin, getRoofY(xMin));
+      shape.closePath();
+
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        depth: depth,
+        bevelEnabled: false
+      });
+      // Normalize UVs so corrugated metal textures map horizontally across the gable
+      const pos = geom.attributes.position;
+      const uv = geom.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, pos.getX(i) * 0.12, pos.getY(i) * 0.25);
+      }
+      const mesh = new THREE.Mesh(geom, material);
+      mesh.position.set(0, 0, zPos - depth / 2);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    // Rust-Red Horizontal-Bar Steel Safety Railing (between p1=[x,y,z] and p2=[x,y,z])
+    function createRedRailing(parent, p1, p2, height, mat) {
+      const v1 = new THREE.Vector3(...p1);
+      const v2 = new THREE.Vector3(...p2);
+      const diff = new THREE.Vector3().subVectors(v2, v1);
+      const horizLen = Math.hypot(diff.x, diff.z);
+      const totalLen = diff.length();
+      const mid = new THREE.Vector3().addVectors(v1, v2).multiplyScalar(0.5);
+      const yaw = Math.atan2(diff.x, diff.z);
+      const pitch = Math.atan2(diff.y, horizLen);
+
+      const group = new THREE.Group();
+      // 4 horizontal rail bars
+      const barRatios = [0.22, 0.48, 0.74, 1.0];
+      barRatios.forEach((ratio) => {
+        const barH = ratio === 1.0 ? 0.055 : 0.032;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.045, barH, totalLen), mat);
+        bar.position.set(mid.x, mid.y + height * ratio, mid.z);
+        bar.rotation.order = 'YXZ';
+        bar.rotation.y = yaw;
+        bar.rotation.x = -pitch;
+        bar.castShadow = true;
+        group.add(bar);
+      });
+
+      // Vertical posts every ~1.6m
+      const steps = Math.max(2, Math.ceil(horizLen / 1.6));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = THREE.MathUtils.lerp(v1.x, v2.x, t);
+        const py = THREE.MathUtils.lerp(v1.y, v2.y, t);
+        const pz = THREE.MathUtils.lerp(v1.z, v2.z, t);
+        addBox(group, 0.05, height, 0.05, mat, px, py + height / 2, pz);
+      }
+      parent.add(group);
+      return group;
+    }
+
+    // Tapered Structural Steel Portal Frame (Distinctive Sylvan Thirty Exposed Sage-Green Frame)
+    // Supports toggling left/right columns and custom column X-inset so intermediate bays have
+    // clean cantilevered eaves while the loading dock shows its interior structural steel frame.
+    function createSteelPortalFrame(parent, zPos, mat, opts = {}) {
+      const {
+        leftCol = true,
+        rightCol = true,
+        colX = 13.6,
+        includeRafters = true,
+        isInteriorDock = false
+      } = opts;
+      const frame = new THREE.Group();
+      const colH = getRoofY(colX);
+
+      // Left (-X) & Right (+X) tapered structural columns
+      [
+        { cx: -colX, enabled: leftCol },
+        { cx: colX,  enabled: rightCol }
+      ].forEach(({ cx, enabled }) => {
+        if (!enabled) return;
+        const colShape = new THREE.Shape();
+        const dir = cx > 0 ? 1 : -1;
+        // Narrower at base (0.32m), wider tapered haunch at top (0.72m)
+        colShape.moveTo(0, 0);
+        colShape.lineTo(0.32 * dir, 0);
+        colShape.lineTo(0.32 * dir, colH - 0.14);
+        colShape.lineTo(-0.38 * dir, colH - 0.14);
+        colShape.closePath();
+        const geom = new THREE.ExtrudeGeometry(colShape, { depth: 0.28, bevelEnabled: false });
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.set(cx, 0, zPos - 0.14);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        frame.add(mesh);
+      });
+
+      // Sloped Rafter Beams left & right meeting at ridge X = 0
+      if (includeRafters) {
+        [-1, 1].forEach((side) => {
+          const xOuter = side * ROOF_HALF_SPAN;
+          const yOuter = getRoofY(xOuter) - 0.26;
+          const yCenter = ROOF_RIDGE_Y - 0.34;
+          const dx = xOuter;
+          const dy = yOuter - yCenter;
+          const len = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx);
+          const rafter = new THREE.Mesh(new THREE.BoxGeometry(len, 0.40, 0.24), mat);
+          rafter.position.set(xOuter / 2, (yOuter + yCenter) / 2, zPos);
+          rafter.rotation.z = angle;
+          rafter.castShadow = true;
+          frame.add(rafter);
+        });
+
+        // Subtle steel collar tie / web bracing visible inside the loading dock gable
+        if (isInteriorDock) {
+          addBox(frame, 12.6, 0.12, 0.12, mat, 0, 5.75, zPos);
+        }
+      }
+
+      parent.add(frame);
+      return frame;
+    }
+
+    // Dimensional 3D "MARKET" Letters mounted on the front corrugated gable
+    function buildMarketSign(parent, zFront) {
+      const signGroup = new THREE.Group();
+      const letterMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.32,
+        metalness: 0.15,
+        emissive: 0xfff8e7,
+        emissiveIntensity: 0.08
+      });
+      marketLetterMeshes.push(letterMat);
+
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x262a2e, roughness: 0.6, metalness: 0.5 });
+
+      // Dark steel mounting raceway bar behind the letters
+      addBox(signGroup, 7.8, 1.05, 0.12, railMat, 0, 5.55, zFront + 0.08);
+
+      // Stroke definitions for bold sans-serif M-A-R-K-E-T
+      const letters = {
+        M: [
+          [-0.36, 0, 0.16, 1.0, 0],
+          [0.36, 0, 0.16, 1.0, 0],
+          [-0.17, 0.08, 0.15, 0.85, 0.38],
+          [0.17, 0.08, 0.15, 0.85, -0.38]
+        ],
+        A: [
+          [-0.22, 0, 0.16, 1.02, -0.25],
+          [0.22, 0, 0.16, 1.02, 0.25],
+          [0, -0.14, 0.46, 0.14, 0]
+        ],
+        R: [
+          [-0.28, 0, 0.16, 1.0, 0],
+          [0.02, 0.42, 0.56, 0.16, 0],
+          [0.02, 0.04, 0.54, 0.15, 0],
+          [0.24, 0.23, 0.16, 0.46, 0],
+          [0.14, -0.24, 0.16, 0.58, 0.52]
+        ],
+        K: [
+          [-0.28, 0, 0.16, 1.0, 0],
+          [0.08, 0.22, 0.16, 0.68, -0.68],
+          [0.10, -0.22, 0.16, 0.68, 0.62]
+        ],
+        E: [
+          [-0.26, 0, 0.16, 1.0, 0],
+          [0.04, 0.42, 0.60, 0.16, 0],
+          [0.00, 0.02, 0.52, 0.15, 0],
+          [0.04, -0.42, 0.60, 0.16, 0]
+        ],
+        T: [
+          [0, 0.42, 0.72, 0.16, 0],
+          [0, -0.05, 0.16, 0.90, 0]
+        ]
+      };
+
+      const word = ['M', 'A', 'R', 'K', 'E', 'T'];
+      const spacing = 1.24;
+      const startX = -((word.length - 1) * spacing) / 2;
+
+      word.forEach((ch, idx) => {
+        const cx = startX + idx * spacing;
+        letters[ch].forEach(([lx, ly, lw, lh, rot]) => {
+          addBox(signGroup, lw, lh, 0.18, letterMat, cx + lx, 5.55 + ly, zFront + 0.22, 0, 0, rot);
+        });
+      });
+
+      parent.add(signGroup);
+    }
+
+    // 3D CAD Dimension Line + Dual-Unit Floating Sprite Label (ft / m)
+    function addDimensionLine(parent, p1, p2, title, measureText, lineHex, badgeHex, labelOffset = [0, 0.85, 0], tickDir = [0, 1, 0]) {
+      const v1 = new THREE.Vector3(...p1);
+      const v2 = new THREE.Vector3(...p2);
+      const tick = new THREE.Vector3(...tickDir).normalize().multiplyScalar(0.42);
+
+      const lineMat = new THREE.LineBasicMaterial({ color: lineHex, transparent: true, opacity: 0.95 });
+      const points = [
+        v1, v2,
+        v1.clone().add(tick), v1.clone().sub(tick),
+        v2.clone().add(tick), v2.clone().sub(tick)
+      ];
+      const geom = new THREE.BufferGeometry().setFromPoints(points);
+      const lines = new THREE.LineSegments(geom, lineMat);
+      parent.add(lines);
+
+      // Endpoint dots
+      const dotGeom = new THREE.SphereGeometry(0.14, 8, 8);
+      const dotMat = new THREE.MeshBasicMaterial({ color: lineHex });
+      [v1, v2].forEach((pt) => {
+        const dot = new THREE.Mesh(dotGeom, dotMat);
+        dot.position.copy(pt);
+        parent.add(dot);
+      });
+
+      // Crisp Canvas Sprite Label
+      const tex = createCanvasTexture(512, 144, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        // Rounded badge background
+        const r = 24;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+        ctx.beginPath();
+        ctx.moveTo(r, 8);
+        ctx.lineTo(w - r, 8);
+        ctx.quadraticCurveTo(w - 8, 8, w - 8, r);
+        ctx.lineTo(w - 8, h - r);
+        ctx.quadraticCurveTo(w - 8, h - 8, w - r, h - 8);
+        ctx.lineTo(r, h - 8);
+        ctx.quadraticCurveTo(8, h - 8, 8, h - r);
+        ctx.lineTo(8, r);
+        ctx.quadraticCurveTo(8, 8, r, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = badgeHex;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = badgeHex;
+        ctx.font = '700 28px Inter, sans-serif';
+        ctx.fillText(title.toUpperCase(), w / 2, 46);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 42px Inter, sans-serif';
+        ctx.fillText(measureText, w / 2, 98);
+      }, 1, 1);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+
+      const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(spriteMat);
+      const mid = new THREE.Vector3().addVectors(v1, v2).multiplyScalar(0.5);
+      sprite.position.set(mid.x + labelOffset[0], mid.y + labelOffset[1], mid.z + labelOffset[2]);
+      sprite.scale.set(6.4, 1.8, 1);
+      sprite.renderOrder = 999;
+      parent.add(sprite);
+    }
+
+    // =========================================================================
+    // BUILD MAIN ARCHITECTURAL MODEL
+    // =========================================================================
+
+    function buildArchitecturalModel() {
+      const building = new THREE.Group();
+      scene.add(building);
+
+      // Shared Architectural Materials
+      const roofMat = new THREE.MeshStandardMaterial({
+        map: makeRoofTexture(),
+        roughness: 0.42,
+        metalness: 0.58
+      });
+      const roofUnderMat = new THREE.MeshStandardMaterial({
+        color: 0x3b4248,
+        roughness: 0.72,
+        metalness: 0.35
+      });
+      const sageSteelMat = new THREE.MeshStandardMaterial({
+        color: 0x8f9b8c, // Iconic Sylvan Thirty pale sage-gray structural steel
+        roughness: 0.48,
+        metalness: 0.45
+      });
+      const rustRedMat = new THREE.MeshStandardMaterial({
+        color: 0x8f372a, // Weathered rust-red steel canopy, railings & trellis
+        roughness: 0.62,
+        metalness: 0.32
+      });
+      const corrFrontMat = new THREE.MeshStandardMaterial({
+        map: makeCorrugatedTexture('#636b72', '#42484e', '#808991', 6, 6),
+        roughness: 0.55,
+        metalness: 0.48
+      });
+      const corrDarkMat = new THREE.MeshStandardMaterial({
+        map: makeCorrugatedTexture('#474d53', '#2d3236', '#616970', 6, 6),
+        roughness: 0.58,
+        metalness: 0.45
+      });
+      const terracottaMat = new THREE.MeshStandardMaterial({
+        map: makeTerracottaTexture(5, 2),
+        roughness: 0.86,
+        metalness: 0.04
+      });
+      const stuccoMat = new THREE.MeshStandardMaterial({
+        map: makeStuccoTexture(),
+        roughness: 0.90,
+        metalness: 0.02
+      });
+      const concreteWallMat = new THREE.MeshStandardMaterial({
+        map: makeConcreteTexture('#a9a59c', 4, 2),
+        roughness: 0.88,
+        metalness: 0.05
+      });
+      const darkFrameMat = new THREE.MeshStandardMaterial({
+        color: 0x262b30,
+        roughness: 0.42,
+        metalness: 0.58
+      });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x1e2c36,
+        roughness: 0.14,
+        metalness: 0.72,
+        transparent: true,
+        opacity: 0.82,
+        emissive: 0xffd29d,
+        emissiveIntensity: 0.08
+      });
+      duskGlowLights.push(glassMat);
+
+      const sushiGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x24343e,
+        roughness: 0.12,
+        metalness: 0.68,
+        transparent: true,
+        opacity: 0.78,
+        emissive: 0xffc680,
+        emissiveIntensity: 0.18
+      });
+      duskGlowLights.push(sushiGlassMat);
+
+      // ------------------------------------------------------------------------
+      // 1. INTERIOR FLOOR SLAB, SUGOI SUSHI + CORRIDOR & MARKET INTERIOR
+      // ------------------------------------------------------------------------
+      // Main concrete slab beneath enclosed building (X = -12.2..+12.2, Z = -13.5..+16.2)
+      const slabMat = new THREE.MeshStandardMaterial({ color: 0xb7b2a8, roughness: 0.85 });
+      addBox(building, 24.6, 0.30, 29.9, slabMat, 0, 0.0, 1.35, 0, 0, 0, false, true);
+
+      // Warm dark wood floor for Sugoi Sushi front dining room (corner to 2nd pole: X = -12.1 to -3.5)
+      const sushiFloorMat = new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.78 });
+      addBox(building, 8.5, 0.04, 13.5, sushiFloorMat, -7.8, 0.17, 9.2, 0, 0, 0, false, true);
+
+      // Clean tile corridor floor running from Sugoi Sushi all the way back to the Sushi loading dock door (X = -7.0, Z = -13.5)
+      const corridorFloorMat = new THREE.MeshStandardMaterial({ color: 0x8f8a82, roughness: 0.85 });
+      addBox(building, 2.2, 0.04, 16.2, corridorFloorMat, -7.0, 0.17, -5.4, 0, 0, 0, false, true);
+
+      // Interior demising partition wall separating Sugoi Sushi (-X) from Cox Farms Market (+X)
+      // Runs back from the 2nd canopy pole (X = -3.5) to Z = +2.5, then jogs to enclose the Sushi back corridor at X = -5.9
+      const partitionMat = new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.88 });
+      addBox(building, 0.24, 3.85, 13.8, partitionMat, -3.5, 2.02, 9.3);
+      addBox(building, 2.6, 3.85, 0.24, partitionMat, -4.7, 2.02, 2.5);
+      addBox(building, 0.24, 3.85, 16.0, partitionMat, -5.9, 2.02, -5.5);
+      // Inner corridor wall separating the Sugoi Sushi kitchen (-X) from the narrow back service corridor
+      addBox(building, 0.22, 3.85, 16.0, partitionMat, -8.15, 2.02, -5.5);
+
+      // Interior Sushi Bar, Dining Tables & Back-of-House Service Corridor (visible in Roof Cutaway)
+      const sushiWoodMat = new THREE.MeshStandardMaterial({ color: 0x9c6e44, roughness: 0.65 });
+      const sushiAccentMat = new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.55 });
+      const stainlessMat = new THREE.MeshStandardMaterial({ color: 0xc2c8cc, roughness: 0.35, metalness: 0.7 });
+      // Sushi bar counter along the demising wall
+      addBox(building, 0.95, 1.08, 7.6, sushiWoodMat, -4.5, 0.72, 8.8);
+      addBox(building, 0.75, 0.92, 6.8, stainlessMat, -5.6, 0.64, 8.8);
+      // Bar stools facing sushi counter
+      for (let sz = 5.6; sz <= 12.0; sz += 1.05) {
+        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.74, 10), sushiAccentMat);
+        stool.position.set(-5.35, 0.54, sz);
+        building.add(stool);
+      }
+      // Dining tables along Fort Worth Ave glass storefront inside Sugoi Sushi
+      for (let tz = 5.2; tz <= 11.8; tz += 2.2) {
+        addBox(building, 1.25, 0.78, 0.95, sushiWoodMat, -10.5, 0.56, tz);
+      }
+      // Kitchen prep counters inside the olive-tan volume (X = -13.6 to -8.3, Z = +2.0 to -12.8)
+      addBox(building, 1.0, 0.92, 11.2, stainlessMat, -12.8, 0.62, -5.5);
+      addBox(building, 1.0, 0.92, 9.6, stainlessMat, -9.2, 0.62, -5.5);
+      // Interior kitchen-to-corridor doorway accent along X = -8.15 wall
+      addBox(building, 0.30, 2.25, 1.35, sushiAccentMat, -8.15, 1.25, -9.4);
+      // Narrow back corridor shelving along X = -6.22 running straight to the rear dock door at X = -7.0, Z = -13.5
+      addBox(building, 0.42, 1.85, 5.8, stainlessMat, -6.22, 1.08, -5.8);
+
+      // Interior Cox Farms Market retail shelving & stockroom staging (+X side)
+      const shelfMat = new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.8 });
+      const produceMat = new THREE.MeshStandardMaterial({ color: 0x5c8a3c, roughness: 0.7 });
+      for (let ix = -1.0; ix <= 8.5; ix += 3.1) {
+        addBox(building, 1.1, 1.8, 13.4, shelfMat, ix, 1.0, 2.4);
+        addBox(building, 1.0, 0.25, 12.8, produceMat, ix, 2.0, 2.4);
+      }
+      addBox(building, 0.9, 1.9, 5.2, stainlessMat, -4.8, 1.08, -9.2);
+      addBox(building, 5.5, 1.05, 1.2, shelfMat, 3.8, 0.62, 12.2);
+
+      // ------------------------------------------------------------------------
+      // 2. SEVEN EVENLY SPACED STRUCTURAL STEEL ARCHES (20' 0" / 6.1m BAYS)
+      // ------------------------------------------------------------------------
+      // 7 structural arches evenly spaced at 6.1m (20 ft) from front gable (Z = +16.8) to rear trellis (Z = -19.8)
+      const ARCH_ZS = [16.8, 10.7, 4.6, -1.5, -7.6, -13.7, -19.8];
+
+      // Arch #1 (Z = +16.8): Front exposed gable portal frame with tapered columns at both sides
+      createSteelPortalFrame(building, ARCH_ZS[0], sageSteelMat, { leftCol: true, rightCol: true, colX: 13.35 });
+
+      // Arches #2, #3, #4, #5 (Z = +10.7, +4.6, -1.5, -7.6): Cantilevered rafters visible under the roof eave
+      // (columns are concealed inside the building walls, not protruding outside the parking lot or patio)
+      [ARCH_ZS[1], ARCH_ZS[2], ARCH_ZS[3], ARCH_ZS[4]].forEach((fz) => {
+        createSteelPortalFrame(building, fz, sageSteelMat, { leftCol: false, rightCol: false });
+      });
+
+      // Arch #6 (Z = -13.7): Interior Loading Dock portal frame tucked right inside the rear gable wall
+      createSteelPortalFrame(building, ARCH_ZS[5], sageSteelMat, {
+        leftCol: true,
+        rightCol: true,
+        colX: 11.92,
+        isInteriorDock: true
+      });
+
+      // Arch #7 (Z = -19.8): Rear Vine-Trellis portal frame supporting the back edge of the loading bay roof
+      createSteelPortalFrame(building, ARCH_ZS[6], sageSteelMat, { leftCol: true, rightCol: true, colX: 13.55 });
+
+      // ------------------------------------------------------------------------
+      // 3. FRONT FACADE (+Z = +16.2): "MARKET" GABLE, PROJECTING 4-POLE CANOPY
+      //    (EXTENDING OUT BEYOND THE ROOF), EMBEDDED STEEL & PRESERVED FRONT PATIO
+      // ------------------------------------------------------------------------
+      const zFront = 16.2;
+
+      // Upper corrugated gable wall above Y = 3.55m across X = -8.7 to +7.4 (front plane)
+      const frontGable = createGableWall(-8.7, 7.4, 3.55, 0.36, corrFrontMat, zFront);
+      building.add(frontGable);
+      // Recessed upper corrugated gable over the Sugoi Sushi covered corner front patio (X = -12.2 to -8.7, Z = +14.2)
+      const sushiPatioGable = createGableWall(-12.2, -8.65, 3.50, 0.36, corrDarkMat, zFront - 2.0);
+      building.add(sushiPatioGable);
+
+      // Dimensional 3D "MARKET" Letters centered on front corrugated gable
+      buildMarketSign(building, zFront + 0.18);
+
+      // Four Front Rust-Red Canopy Poles (X = -8.7, -3.5, +1.7, +6.9) — evenly spaced at 5.2m (17' 1")
+      // The rust-red front canopy projects 3.9m OUT from the MARKET wall (Z = +16.2 to +20.1),
+      // sticking ~2.7m completely OUT BEYOND the main gabled roof edge (Z = +17.4), matching Screenshot 27!
+      const frontPoleXs = [-8.7, -3.5, 1.7, 6.9];
+      const canopyDepth = 3.9;
+      const canopyZ = zFront + canopyDepth - 0.15; // Z = +19.95 (well in front of roof edge at Z = +17.4)
+      const canopyY = 3.50;
+
+      // Rust-Red Projecting Front Canopy Structure & Standing-Rib Flat Canopy Deck (exposed to sky!)
+      addBox(building, 17.2, 0.24, canopyDepth, rustRedMat, -0.9, canopyY, zFront + canopyDepth / 2);
+      // Light metallic top roof deck on the projecting canopy so it reads cleanly from above & side angles
+      addBox(building, 17.0, 0.06, canopyDepth - 0.16, roofMat, -0.9, canopyY + 0.14, zFront + canopyDepth / 2);
+      // Front & side rust-red canopy fascia C-channel beams
+      addBox(building, 17.3, 0.32, 0.14, rustRedMat, -0.9, canopyY + 0.02, zFront + canopyDepth + 0.02);
+      addBox(building, 0.14, 0.32, canopyDepth + 0.14, rustRedMat, -9.5, canopyY + 0.02, zFront + canopyDepth / 2);
+      addBox(building, 0.14, 0.32, canopyDepth + 0.14, rustRedMat, 7.7, canopyY + 0.02, zFront + canopyDepth / 2);
+
+      // Build the 4 Front Canopy Poles AND aligned Structural Steel H-Columns embedded right into the brick wall
+      frontPoleXs.forEach((px) => {
+        // Front rust-red canopy support pole standing cleanly out in front of the main roof
+        addBox(building, 0.16, canopyY, 0.16, rustRedMat, px, canopyY / 2, canopyZ);
+        // Connecting canopy roof purlin from front pole straight back to the embedded wall column
+        addBox(building, 0.14, 0.20, canopyDepth - 0.1, rustRedMat, px, canopyY - 0.08, zFront + canopyDepth / 2);
+
+        // EMBEDDED STRUCTURAL STEEL H-COLUMN in the terracotta brick wall lined up with each pole
+        addBox(building, 0.28, 3.72, 0.44, sageSteelMat, px, 1.86, zFront + 0.04);
+        addBox(building, 0.16, 3.72, 0.48, darkFrameMat, px, 1.86, zFront + 0.05);
+        addBox(building, 0.42, 0.08, 0.46, sageSteelMat, px, 0.04, zFront + 0.04);
+      });
+      // Continuous pale sage-green steel header beam tying all embedded wall columns together at Y = 3.58m
+      addBox(building, 16.4, 0.22, 0.44, sageSteelMat, -0.9, 3.58, zFront + 0.02);
+
+      // --- ALL 3 FRONT BAYS (1st Pole X = -8.7 to 4th Pole X = +6.9): ORIGINAL TERRACOTTA + CLERESTORY ---
+      // No extra storefront windows added for Sugoi Sushi — the bay from 1st to 2nd pole keeps its
+      // original terracotta stacked-brick wall & high clerestory transom glass matching Screenshot (12)!
+      const frontBrickBays = [
+        [-8.7, -3.5], // Sugoi Sushi front wall bay (between 1st & 2nd canopy poles)
+        [-3.5,  1.7], // Cox Farms Market center bay
+        [ 1.7,  6.9]  // Cox Farms Market right bay
+      ];
+      frontBrickBays.forEach(([x1, x2]) => {
+        const bw = (x2 - x1) - 0.30;
+        const bcx = (x1 + x2) / 2;
+        addBox(building, bw, 2.38, 0.36, terracottaMat, bcx, 1.19, zFront);
+        // Original dark clerestory transom glass band above the terracotta brick (Y = 2.38 to 3.46)
+        addBox(building, bw, 1.06, 0.14, glassMat, bcx, 2.92, zFront);
+        // Horizontal & vertical window mullions
+        addBox(building, bw, 0.08, 0.20, darkFrameMat, bcx, 2.40, zFront);
+        addBox(building, 0.08, 1.08, 0.20, darkFrameMat, bcx, 2.92, zFront);
+      });
+
+      // --- PRESERVED COVERED CORNER FRONT PATIO FOR SUGOI SUSHI (X = -13.2 to -8.7, Z = +14.2 to +18.2) ---
+      const zSushiDoor = zFront - 2.0; // Recessed 2.0m back under the main gabled roof overhang (Screenshot 12)
+      const sushiPatioFloorMat = new THREE.MeshStandardMaterial({ color: 0xbcb7ad, roughness: 0.88 });
+      // Covered concrete front patio apron connecting cleanly to the Fort Worth Ave side patio steps
+      addBox(building, 4.9, 0.18, 4.6, sushiPatioFloorMat, -11.1, 0.09, zFront + 0.15, 0, 0, 0, false, true);
+
+      // Return wall at X = -8.7 connecting the front brick corner (+16.2) back to the recessed patio entry (+14.2)
+      addBox(building, 0.34, 2.38, 2.1, terracottaMat, -8.7, 1.19, zFront - 1.0);
+      addBox(building, 0.16, 1.06, 1.9, glassMat, -8.7, 2.92, zFront - 1.0);
+      addBox(building, 0.34, 1.55, 2.1, corrDarkMat, -8.7, 4.30, zFront - 1.0);
+
+      // Recessed Sugoi Sushi corner double glass entry doors at Z = +14.2 (framed by original brick pilasters)
+      addBox(building, 0.65, 2.38, 0.36, terracottaMat, -11.88, 1.19, zSushiDoor);
+      addBox(building, 0.65, 2.38, 0.36, terracottaMat, -9.02, 1.19, zSushiDoor);
+      addBox(building, 2.25, 3.46, 0.16, sushiGlassMat, -10.45, 1.73, zSushiDoor);
+      // High transom glass flanking the recessed double doors
+      addBox(building, 0.65, 1.06, 0.16, glassMat, -11.88, 2.92, zSushiDoor);
+      addBox(building, 0.65, 1.06, 0.16, glassMat, -9.02, 2.92, zSushiDoor);
+      // Aluminum door frame & vertical mullions
+      [-11.55, -10.45, -9.35].forEach((dx) => {
+        addBox(building, 0.10, 3.48, 0.24, darkFrameMat, dx, 1.74, zSushiDoor);
+      });
+      addBox(building, 3.45, 0.12, 0.24, darkFrameMat, -10.45, 2.46, zSushiDoor);
+      // Stainless door push pulls
+      addBox(building, 0.05, 0.52, 0.10, stainlessMat, -10.58, 1.15, zSushiDoor + 0.11);
+      addBox(building, 0.05, 0.52, 0.10, stainlessMat, -10.32, 1.15, zSushiDoor + 0.11);
+
+      // Outdoor picnic/dining table & benches on the preserved covered front patio (Screenshot 12)
+      const patioBenchWood = new THREE.MeshStandardMaterial({ color: 0x8e6b48, roughness: 0.82 });
+      addBox(building, 1.55, 0.08, 0.82, patioBenchWood, -10.5, 0.86, zFront + 0.25);
+      addBox(building, 0.10, 0.68, 0.72, darkFrameMat, -11.05, 0.48, zFront + 0.25);
+      addBox(building, 0.10, 0.68, 0.72, darkFrameMat, -9.95, 0.48, zFront + 0.25);
+      addBox(building, 1.55, 0.06, 0.30, patioBenchWood, -10.5, 0.52, zFront + 0.88);
+      addBox(building, 1.55, 0.06, 0.30, patioBenchWood, -10.5, 0.52, zFront - 0.38);
+
+      // SUGOI SUSHI Hanging Sign over the preserved corner front patio entrance
+      const sushiSignMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture('SUGOI SUSHI', '#1e2024', '#f8fafc', 512, 128, '700 54px Inter, sans-serif', '#e05a3a'),
+        roughness: 0.45,
+        emissive: 0x2a140e,
+        emissiveIntensity: 0.25
+      });
+      duskGlowLights.push(sushiSignMat);
+      addBox(building, 3.1, 0.62, 0.14, sushiSignMat, -10.45, 3.65, zFront - 0.25);
+      addBox(building, 0.05, 0.72, 0.05, darkFrameMat, -11.6, 4.22, zFront - 0.25);
+      addBox(building, 0.05, 0.72, 0.05, darkFrameMat, -9.3, 4.22, zFront - 0.25);
+
+      // Secondary corner blade sign facing Fort Worth Ave / Courtyard
+      const sushiBladeMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture('SUSHI', '#c83e2b', '#ffffff', 256, 128, '700 56px Inter, sans-serif', '#1e2024'),
+        roughness: 0.45
+      });
+      addBox(building, 0.10, 0.62, 1.35, sushiBladeMat, -13.15, 3.25, zFront + 1.45);
+
+      // Warm hanging paper lanterns under the Sugoi Sushi covered corner front patio
+      const lanternMat = new THREE.MeshStandardMaterial({
+        color: 0xfff1d6,
+        emissive: 0xffa94d,
+        emissiveIntensity: 0.55,
+        roughness: 0.4
+      });
+      duskGlowLights.push(lanternMat);
+      [-11.6, -10.4, -9.2].forEach((lx) => {
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), lanternMat);
+        lantern.scale.set(1, 1.35, 1);
+        lantern.position.set(lx, 3.05, zFront + 0.65);
+        building.add(lantern);
+        addBox(building, 0.02, 0.85, 0.02, darkFrameMat, lx, 3.55, zFront + 0.65, 0, 0, 0, false, false);
+      });
+
+      // --- RECESSED COX FARMS MARKET MAIN ENTRANCE ALCOVE (Right of 4th Pole: X = +7.4 to +12.2) ---
+      const zEnt = zFront - 1.85;
+      addBox(building, 4.8, 3.55, 0.18, glassMat, 9.8, 1.78, zEnt);
+      // Entrance automatic sliding door frame
+      addBox(building, 0.14, 3.55, 0.24, darkFrameMat, 7.45, 1.78, zEnt);
+      addBox(building, 0.14, 3.55, 0.24, darkFrameMat, 8.85, 1.78, zEnt);
+      addBox(building, 0.14, 3.55, 0.24, darkFrameMat, 10.75, 1.78, zEnt);
+      addBox(building, 0.14, 3.55, 0.24, darkFrameMat, 12.15, 1.78, zEnt);
+      addBox(building, 4.8, 0.14, 0.24, darkFrameMat, 9.8, 2.55, zEnt);
+      // Corrugated gable wall above the recessed entrance alcove
+      const entGable = createGableWall(7.35, 12.2, 3.50, 0.36, corrDarkMat, zEnt);
+      building.add(entGable);
+      // Side return corrugated wall connecting front wall (+16.2) to recessed entrance (+14.35)
+      addBox(building, 0.34, 4.85, 2.0, corrDarkMat, 7.4, 2.42, zFront - 0.92);
+
+      // Iconic Wooden "COX FARMS MARKET" Sign hanging over the entrance
+      const coxSignMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture('COX FARMS MARKET', '#d9be92', '#26211c', 512, 112, '700 40px Inter, sans-serif', '#9c7c4e'),
+        roughness: 0.72
+      });
+      addBox(building, 3.85, 0.78, 0.14, coxSignMat, 9.7, 3.62, zFront + 0.35);
+      // Hanging steel rods for the wooden sign
+      addBox(building, 0.05, 0.75, 0.05, darkFrameMat, 8.2, 4.25, zFront + 0.35);
+      addBox(building, 0.05, 0.75, 0.05, darkFrameMat, 11.2, 4.25, zFront + 0.35);
+
+      // ------------------------------------------------------------------------
+      // 4. EAST PARKING LOT FACADE (+X = +12.2): TERRACOTTA + 6 TRANSOM WINDOWS,
+      //    CORRUGATED WALL & DEAD-END UPPER LEVEL + DOUBLE-RAILED RAMPS
+      // ------------------------------------------------------------------------
+      const xEast = 12.2;
+      const eastEaveY = getRoofY(xEast); // ~4.82m
+
+      // Front-half East wall (Z = +2.5 to +14.35): Terracotta base + 6 dark transom windows + corrugated band above
+      const eastWinLen = 11.85;
+      const eastWinCZ = (2.5 + 14.35) / 2;
+      addBox(building, 0.36, 2.42, eastWinLen, terracottaMat, xEast, 1.21, eastWinCZ);
+      addBox(building, 0.16, 1.05, eastWinLen, glassMat, xEast, 2.95, eastWinCZ);
+      // Pale sage-green steel window surround & vertical mullions creating 6 transom panes
+      addBox(building, 0.42, 0.14, eastWinLen + 0.1, sageSteelMat, xEast, 2.42, eastWinCZ);
+      addBox(building, 0.42, 0.16, eastWinLen + 0.1, sageSteelMat, xEast, 3.50, eastWinCZ);
+      for (let i = 0; i <= 6; i++) {
+        const mz = 2.5 + (i / 6) * eastWinLen;
+        addBox(building, 0.42, 1.15, 0.14, sageSteelMat, xEast, 2.95, mz);
+      }
+      // Upper corrugated cladding strip from Y = 3.56m up to the roof eave
+      addBox(building, 0.36, eastEaveY - 3.56, eastWinLen, corrFrontMat, xEast, 3.56 + (eastEaveY - 3.56) / 2, eastWinCZ);
+
+      // Back-half East wall (Z = -13.5 to +2.5): Full-height horizontal corrugated gray metal
+      const eastBackLen = 16.0;
+      const eastBackCZ = (-13.5 + 2.5) / 2;
+      addBox(building, 0.36, eastEaveY, eastBackLen, corrFrontMat, xEast, eastEaveY / 2, eastBackCZ);
+
+      // Exterior Gray Rain Downspout tucked right at the East-to-North loading dock corner (Screenshot 7)
+      const downspoutMat = new THREE.MeshStandardMaterial({ color: 0x7b838a, roughness: 0.5, metalness: 0.55 });
+      addBox(building, 0.16, 3.65, 0.16, downspoutMat, 12.36, 2.15, -13.52);
+      // Angled elbow connecting from outer East eave gutter (X = 14.4, Y = 4.25) back to corner downspout
+      const elbow = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.14, 0.16), downspoutMat);
+      elbow.position.set(13.38, 4.02, -13.52);
+      elbow.rotation.z = 0.22;
+      building.add(elbow);
+
+      // --- EAST-SIDE UPPER DEAD-END LEVEL + LOWER PARALLEL RAMP (Screenshots 7 & 16) ---
+      // 1. Upper Level Concrete Platform & Upper Ramp along East Wall (X = 12.2 to 13.84):
+      //    Rises from Y = 0.05 at Z = +2.0 up to Y = 1.05 at Z = -10.5, then stays flat at Y = 1.05
+      //    to Z = -13.6 where it DEAD ENDS cleanly with a vertical concrete corner face!
+      addBox(building, 1.65, 1.05, 3.1, concreteWallMat, 13.02, 0.525, -12.05);
+      const upperEastRampShape = new THREE.Shape();
+      upperEastRampShape.moveTo(0, 0);
+      upperEastRampShape.lineTo(12.5, 0);
+      upperEastRampShape.lineTo(12.5, 0.05);
+      upperEastRampShape.lineTo(0, 1.05);
+      upperEastRampShape.closePath();
+      const upperEastRampGeom = new THREE.ExtrudeGeometry(upperEastRampShape, { depth: 1.65, bevelEnabled: false });
+      const upperEastRamp = new THREE.Mesh(upperEastRampGeom, concreteWallMat);
+      upperEastRamp.rotation.y = -Math.PI / 2;
+      upperEastRamp.position.set(13.84, 0, -10.5);
+      upperEastRamp.castShadow = true;
+      upperEastRamp.receiveShadow = true;
+      building.add(upperEastRamp);
+
+      // 2. Lower Parallel Concrete Ramp outside the upper level (X = 13.85 to 15.29, Z = -11.4 to +2.0):
+      //    Slopes continuously from Y = 0.58 at the turnaround (Z = -11.4) down to ground Y = 0.05 at Z = +2.0
+      const lowerEastRampShape = new THREE.Shape();
+      lowerEastRampShape.moveTo(0, 0);
+      lowerEastRampShape.lineTo(13.4, 0);
+      lowerEastRampShape.lineTo(13.4, 0.05);
+      lowerEastRampShape.lineTo(0, 0.58);
+      lowerEastRampShape.closePath();
+      const lowerEastRampGeom = new THREE.ExtrudeGeometry(lowerEastRampShape, { depth: 1.44, bevelEnabled: false });
+      const lowerEastRamp = new THREE.Mesh(lowerEastRampGeom, concreteWallMat);
+      lowerEastRamp.rotation.y = -Math.PI / 2;
+      lowerEastRamp.position.set(15.29, 0, -11.4);
+      lowerEastRamp.castShadow = true;
+      lowerEastRamp.receiveShadow = true;
+      building.add(lowerEastRamp);
+
+      // Rust-Red Railings on the UPPER DEAD-END LEVEL (goes all the way AROUND the dead-end corner!)
+      createRedRailing(building, [13.82, 0.05, 2.0], [13.82, 1.05, -10.5], 1.0, rustRedMat);
+      createRedRailing(building, [13.82, 1.05, -10.5], [13.82, 1.05, -13.58], 1.0, rustRedMat);
+      // Upper rail WRAPS AROUND the dead-end North corner face back to the building wall!
+      createRedRailing(building, [13.82, 1.05, -13.58], [12.38, 1.05, -13.58], 1.0, rustRedMat);
+      // Inner (wall-side) rail along the upper ramp & dead-end level
+      createRedRailing(building, [12.44, 0.05, 2.0], [12.44, 1.05, -10.5], 1.0, rustRedMat);
+      createRedRailing(building, [12.44, 1.05, -10.5], [12.44, 1.05, -13.58], 1.0, rustRedMat);
+
+      // Rust-Red Railings on BOTH SIDES of the LOWER East Ramp + turnaround end rail
+      createRedRailing(building, [13.94, 0.05, 2.0], [13.94, 0.58, -11.4], 1.0, rustRedMat);
+      createRedRailing(building, [15.26, 0.05, 2.0], [15.26, 0.58, -11.4], 1.0, rustRedMat);
+      createRedRailing(building, [13.94, 0.58, -11.4], [15.26, 0.58, -11.4], 1.0, rustRedMat);
+
+      // ------------------------------------------------------------------------
+      // 5. BACK COVERED LOADING BAY, CONTINUOUS ROLL-UP RAIL, ACTUAL DOCK
+      //    NEXT TO TWO TRASH BINS, UTILITY ROOMS AT END & SEE-THROUGH TRELLIS
+      // ------------------------------------------------------------------------
+      const zDockWall = -13.5;
+
+      // Enclosed rear gable wall of the market & sushi corridor at Z = -13.5
+      const backGableWall = createGableWall(-12.2, 12.2, 0, 0.38, corrDarkMat, zDockWall);
+      building.add(backGableWall);
+
+      const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.45, metalness: 0.55 });
+      const doorLeafMat = new THREE.MeshStandardMaterial({ color: 0x3f464c, roughness: 0.5, metalness: 0.45 });
+      const dockBumperMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.9 });
+
+      // --- DOOR 1: Market Swinging Door ("770 SUITE G100") at X = +2.15 ---
+      const marketDoorMat = new THREE.MeshStandardMaterial({
+        map: makeMarketDockDoorTexture(),
+        roughness: 0.55,
+        metalness: 0.38
+      });
+      addBox(building, 1.30, 2.34, 0.52, doorFrameMat, 2.15, 2.22, zDockWall);
+      addBox(building, 1.12, 2.22, 0.56, marketDoorMat, 2.15, 2.16, zDockWall);
+      addBox(building, 0.14, 0.06, 0.10, stainlessMat, 2.55, 2.04, zDockWall - 0.32);
+
+      // --- DOOR 2: Market Roll-Up Overhead Door at X = -0.35 (Continuous rail runs unbroken across front!) ---
+      const rollUpMat = new THREE.MeshStandardMaterial({
+        map: makeRollUpDoorTexture(),
+        roughness: 0.42,
+        metalness: 0.48
+      });
+      addBox(building, 2.82, 2.80, 0.50, doorFrameMat, -0.35, 2.45, zDockWall);
+      addBox(building, 2.52, 2.64, 0.54, rollUpMat, -0.35, 2.38, zDockWall);
+      addBox(building, 2.86, 0.36, 0.32, doorFrameMat, -0.35, 3.86, zDockWall - 0.24);
+      addBox(building, 0.10, 2.66, 0.14, stainlessMat, -1.66, 2.38, zDockWall - 0.28);
+      addBox(building, 0.10, 2.66, 0.14, stainlessMat, 0.96, 2.38, zDockWall - 0.28);
+
+      // --- DOOR 3: Sugoi Sushi Back Corridor Swinging Door at X = -7.0 ---
+      addBox(building, 1.32, 2.34, 0.52, doorFrameMat, -7.0, 2.22, zDockWall);
+      addBox(building, 1.12, 2.22, 0.56, doorLeafMat, -7.0, 2.16, zDockWall);
+      addBox(building, 0.14, 0.06, 0.10, stainlessMat, -6.62, 2.04, zDockWall - 0.32);
+      const smallPlacardMat = new THREE.MeshStandardMaterial({ color: 0xdbe0e5, roughness: 0.4 });
+      addBox(building, 0.24, 0.28, 0.58, smallPlacardMat, -7.0, 2.58, zDockWall);
+
+      // Bright LED wall-pack security lights mounted above the loading dock wall
+      const dockLightMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffe4b5,
+        emissiveIntensity: 0.45
+      });
+      duskGlowLights.push(dockLightMat);
+      [8.2, 0.85, -4.4, -8.2].forEach((lx) => {
+        addBox(building, 0.34, 0.22, 0.18, dockLightMat, lx, 4.18, zDockWall - 0.25);
+      });
+
+      // Raised Concrete Loading Dock Platform (X = -9.75 to +3.2, Z = -13.5 to -15.45, Y = 1.05m)
+      addBox(building, 12.95, 1.05, 1.95, concreteWallMat, -3.275, 0.525, -14.475);
+
+      // ACTUAL OPEN LOADING DOCK ZONE (X = -2.4 to -6.0, right next to the two trash bins!)
+      // Heavy rubber dock bumpers, yellow safety edge stripe, and inset steel dock leveler plate
+      const safetyYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.6 });
+      const dockPlateMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.55, metalness: 0.65 });
+      addBox(building, 3.6, 0.08, 0.12, safetyYellowMat, -4.2, 1.03, -15.44);
+      addBox(building, 2.1, 0.04, 1.45, dockPlateMat, -4.2, 1.055, -14.72);
+      [-2.85, -4.2, -5.55].forEach((bx) => {
+        addBox(building, 0.58, 0.34, 0.16, dockBumperMat, bx, 0.88, -15.52);
+      });
+
+      // Long Sloped Concrete Ramp descending from X = +3.2 (Y = 1.05m) down to X = +11.6 (Y = 0.06m)
+      const dockRampShape = new THREE.Shape();
+      dockRampShape.moveTo(0, 0);
+      dockRampShape.lineTo(8.4, 0);
+      dockRampShape.lineTo(8.4, 0.06);
+      dockRampShape.lineTo(0, 1.05);
+      dockRampShape.closePath();
+      const dockRampGeom = new THREE.ExtrudeGeometry(dockRampShape, { depth: 1.85, bevelEnabled: false });
+      const dockRamp = new THREE.Mesh(dockRampGeom, concreteWallMat);
+      dockRamp.position.set(3.2, 0, -15.37);
+      dockRamp.castShadow = true;
+      dockRamp.receiveShadow = true;
+      building.add(dockRamp);
+
+      // Rust-Red Safety Railings on BOTH SIDES of the Loading Dock Ramp & CONTINUOUS across the Roll-Up Door!
+      // Outer (driveway-facing) side of loading dock ramp (X = +11.6 up to +3.2)
+      createRedRailing(building, [11.6, 0.06, -15.40], [3.2, 1.05, -15.40], 1.0, rustRedMat);
+      // CONTINUOUS unbroken outer rail from X = +3.2 right across Door 1 (+2.15) AND the Roll-Up Door (-0.35) to X = -2.4!
+      createRedRailing(building, [3.2, 1.05, -15.40], [-2.4, 1.05, -15.40], 1.0, rustRedMat);
+      // (X = -2.4 to -6.0 is the OPEN ACTUAL LOADING DOCK right next to the two trash bins!)
+      // Safety rail along the Sugoi Sushi door platform edge behind the two trash bins (X = -6.0 to -9.7)
+      createRedRailing(building, [-6.0, 1.05, -15.40], [-9.7, 1.05, -15.40], 1.0, rustRedMat);
+      // Inner (rear gable-wall-facing) side of the loading dock ramp (X = +11.6 to +3.2)
+      createRedRailing(building, [11.6, 0.06, -13.72], [3.2, 1.05, -13.72], 1.0, rustRedMat);
+
+      // TWO GREEN COMMERCIAL TRASH BINS (Dumpsters) tucked side-by-side right next to the actual loading dock!
+      const dumpsterMat = new THREE.MeshStandardMaterial({ color: 0x186a3b, roughness: 0.68, metalness: 0.25 });
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.8 });
+      [-6.85, -8.72].forEach((dx) => {
+        addBox(building, 1.62, 1.48, 1.58, dumpsterMat, dx, 0.74, -16.55);
+        addBox(building, 1.68, 0.12, 1.64, lidMat, dx, 1.52, -16.55);
+        // Side forklift pickup pockets on each bin
+        addBox(building, 0.14, 0.22, 0.55, lidMat, dx - 0.84, 0.85, -16.55);
+        addBox(building, 0.14, 0.22, 0.55, lidMat, dx + 0.84, 0.85, -16.55);
+      });
+
+      // --- ENCLOSED UTILITY ROOMS AT THE WEST (-X) END OF THE LOADING DOCK ---
+      // Fills X = -13.95 to -9.75 (4.2m wide) by Z = -19.55 to -13.5 (6.05m deep), rising to meet the sloped roof
+      const utilMinX = -13.95;
+      const utilMaxX = -9.75;
+      const utilLen = 6.05;
+      const utilCZ = -16.525;
+      // Extruded sloped-top utility room block matching the exact roof pitch overhead
+      const utilShape = new THREE.Shape();
+      utilShape.moveTo(utilMinX, 0);
+      utilShape.lineTo(utilMaxX, 0);
+      utilShape.lineTo(utilMaxX, getRoofY(utilMaxX) - 0.16);
+      utilShape.lineTo(utilMinX, getRoofY(utilMinX) - 0.16);
+      utilShape.closePath();
+      const utilGeom = new THREE.ExtrudeGeometry(utilShape, { depth: utilLen, bevelEnabled: false });
+      const uPos = utilGeom.attributes.position;
+      const uUv = utilGeom.attributes.uv;
+      for (let i = 0; i < uPos.count; i++) {
+        uUv.setXY(i, uPos.getX(i) * 0.18, uPos.getY(i) * 0.26);
+      }
+      const utilBlock = new THREE.Mesh(utilGeom, corrFrontMat);
+      utilBlock.position.set(0, 0, -19.55);
+      utilBlock.castShadow = true;
+      utilBlock.receiveShadow = true;
+      building.add(utilBlock);
+
+      // Two Commercial Steel Utility Room Doors on the East face (X = -9.75) opening into the loading dock
+      const elecSignMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture('ELECTRICAL', '#1e293b', '#f8fafc', 256, 64, '700 28px Inter, sans-serif', '#94a3b8'),
+        roughness: 0.5
+      });
+      const riserSignMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture('FIRE RISER', '#7f1d1d', '#f8fafc', 256, 64, '700 28px Inter, sans-serif', '#fca5a5'),
+        roughness: 0.5
+      });
+      [
+        { dz: -14.75, baseY: 1.05, sign: elecSignMat }, // Upper utility room door off dock platform
+        { dz: -18.25, baseY: 0.0,  sign: riserSignMat } // Ground-level mechanical / fire riser room door
+      ].forEach(({ dz, baseY, sign }) => {
+        addBox(building, 0.16, 2.26, 1.18, doorFrameMat, utilMaxX + 0.02, baseY + 1.13, dz);
+        addBox(building, 0.18, 2.14, 1.04, doorLeafMat, utilMaxX + 0.04, baseY + 1.07, dz);
+        addBox(building, 0.08, 0.06, 0.16, stainlessMat, utilMaxX + 0.16, baseY + 0.98, dz + 0.36);
+        // Metal louver vent near bottom of utility door
+        addBox(building, 0.04, 0.42, 0.58, doorFrameMat, utilMaxX + 0.14, baseY + 0.45, dz);
+        // Room identification plaque above door
+        addBox(building, 0.06, 0.18, 0.68, sign, utilMaxX + 0.10, baseY + 2.42, dz);
+      });
+      // Wall-pack light & protective yellow corner bollard on the utility room face
+      addBox(building, 0.18, 0.22, 0.32, dockLightMat, utilMaxX + 0.12, 3.85, utilCZ);
+      const utilBollard = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.05, 10), safetyYellowMat);
+      utilBollard.position.set(utilMaxX + 0.45, 0.525, -19.15);
+      utilBollard.castShadow = true;
+      building.add(utilBollard);
+
+      // Exterior electrical meter/panel box on the Fort Worth Ave utility room wall behind the trellis
+      addBox(building, 0.16, 1.15, 2.1, smallPlacardMat, -14.02, 3.05, -16.8);
+
+      // --- SEE-THROUGH RUST-RED STEEL & WIRE-MESH TRELLIS + TOGGLEABLE VINES ---
+      addBox(building, 28.4, 1.28, 0.48, concreteWallMat, -0.1, 0.64, -20.05);
+      addBox(building, 0.48, 1.28, 6.8, concreteWallMat, -14.12, 0.64, -16.85);
+
+      // Red Fire Department Standpipe / FDC Connection pipe on NW concrete corner
+      const pipeMat = new THREE.MeshStandardMaterial({ color: 0x6b7278, roughness: 0.5, metalness: 0.6 });
+      const fdcRedMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45, metalness: 0.4 });
+      addBox(building, 0.10, 1.9, 0.10, pipeMat, -13.65, 1.15, -20.36);
+      addBox(building, 0.34, 0.16, 0.22, fdcRedMat, -13.65, 0.62, -20.46);
+
+      // Transparent Rust-Red Welded Wire-Mesh Trellis
+      const wireMeshMat = new THREE.MeshStandardMaterial({
+        map: makeWireMeshTexture(5, 3),
+        transparent: true,
+        alphaTest: 0.15,
+        side: THREE.DoubleSide,
+        roughness: 0.6,
+        metalness: 0.35
+      });
+
+      const trellisTopY = 4.28;
+      const trellisBotY = 1.28;
+      const trellisH = trellisTopY - trellisBotY;
+      const trellisMidY = (trellisTopY + trellisBotY) / 2;
+      const bayXs = [-14.08, -8.55, -3.05, 2.45, 7.95, 13.75];
+
+      [1.32, 2.30, 3.28, 4.24].forEach((ry) => {
+        addBox(building, 27.9, 0.09, 0.10, rustRedMat, -0.15, ry, -20.05);
+      });
+      bayXs.forEach((bx) => {
+        addBox(building, 0.11, trellisH + 0.05, 0.11, rustRedMat, bx, trellisMidY, -20.05);
+        addBox(building, 0.06, 1.32, 0.06, rustRedMat, bx, 0.66, -20.32);
+      });
+      for (let i = 0; i < bayXs.length - 1; i++) {
+        const bw = bayXs[i + 1] - bayXs[i] - 0.14;
+        const bcx = (bayXs[i] + bayXs[i + 1]) / 2;
+        const meshPane = new THREE.Mesh(new THREE.PlaneGeometry(bw, trellisH - 0.12), wireMeshMat);
+        meshPane.position.set(bcx, trellisMidY, -20.05);
+        building.add(meshPane);
+      }
+
+      // Return Trellis Frame along Fort Worth Ave corner (-X = -14.12)
+      [1.32, 2.30, 3.28, 4.24].forEach((ry) => {
+        addBox(building, 0.10, 0.09, 6.65, rustRedMat, -14.12, ry, -16.75);
+      });
+      [-20.05, -17.85, -15.65, -13.55].forEach((bz) => {
+        addBox(building, 0.11, trellisH + 0.05, 0.11, rustRedMat, -14.12, trellisMidY, bz);
+        addBox(building, 0.06, 1.32, 0.06, rustRedMat, -14.38, 0.66, bz);
+      });
+      const sideMeshPane = new THREE.Mesh(new THREE.PlaneGeometry(6.45, trellisH - 0.12), wireMeshMat);
+      sideMeshPane.rotation.y = Math.PI / 2;
+      sideMeshPane.position.set(-14.12, trellisMidY, -16.8);
+      building.add(sideMeshPane);
+
+      // Toggleable Vine Foliage Overlay Group (Hidden in "No Vines" Mode)
+      vineOverlayGroup = new THREE.Group();
+      building.add(vineOverlayGroup);
+
+      const vineTex = makeVineTexture(currentSeason);
+      const vineMat = new THREE.MeshStandardMaterial({
+        map: vineTex,
+        roughness: 0.92,
+        metalness: 0.05
+      });
+      vineMaterials.push(vineMat);
+
+      const vineFoliageMat = new THREE.MeshStandardMaterial({
+        color: currentSeason === 'summer' ? 0x355e28 : 0x6b513e,
+        roughness: 0.95
+      });
+      vineFoliageMeshes.push(vineFoliageMat);
+
+      addBox(vineOverlayGroup, 27.9, 3.75, 0.36, vineMat, -0.15, 2.65, -20.12);
+      addBox(vineOverlayGroup, 0.36, 3.75, 6.75, vineMat, -14.18, 2.65, -16.8);
+
+      const vineClusterGeom = new THREE.DodecahedronGeometry(0.45, 1);
+      for (let vx = -13.6; vx <= 13.4; vx += 1.15) {
+        const hVar = 0.8 + (Math.abs(Math.sin(vx * 1.7)) * 2.8);
+        const cluster = new THREE.Mesh(vineClusterGeom, vineFoliageMat);
+        cluster.position.set(vx, 1.1 + hVar, -20.28);
+        cluster.scale.set(1.3, 1.1, 0.65);
+        cluster.castShadow = true;
+        vineOverlayGroup.add(cluster);
+
+        const topCluster = new THREE.Mesh(vineClusterGeom, vineFoliageMat);
+        topCluster.position.set(vx, 4.18 + Math.sin(vx) * 0.25, -20.08);
+        topCluster.scale.set(1.4, 0.9, 0.9);
+        vineOverlayGroup.add(topCluster);
+      }
+      for (let vz = -19.7; vz <= -13.8; vz += 1.15) {
+        const sideCluster = new THREE.Mesh(vineClusterGeom, vineFoliageMat);
+        sideCluster.position.set(-14.26, 2.1 + Math.abs(Math.cos(vz)) * 1.9, vz);
+        sideCluster.scale.set(0.65, 1.25, 1.35);
+        sideCluster.castShadow = true;
+        vineOverlayGroup.add(sideCluster);
+      }
+
+      // Tenant Wayfinding Plaques mounted on the Vine Corner
+      const plaqueMat = new THREE.MeshStandardMaterial({
+        map: makeSignTexture('SYLVAN THIRTY', '#f0ede6', '#2b2622', 256, 96, 'bold 26px Inter, sans-serif', '#7a6e60'),
+        roughness: 0.7
+      });
+      addBox(vineOverlayGroup, 1.1, 0.55, 0.08, plaqueMat, -13.2, 1.55, -20.42);
+      const miniPlaqueMat = new THREE.MeshStandardMaterial({ color: 0xb88b72, roughness: 0.7 });
+      [[-11.4, 2.55], [-9.6, 2.15], [-12.6, 2.95]].forEach(([px, py]) => {
+        addBox(vineOverlayGroup, 1.15, 0.26, 0.07, miniPlaqueMat, px, py, -20.40);
+      });
+      [[-18.8, 2.65], [-17.2, 2.25], [-15.8, 2.75]].forEach(([pz, py]) => {
+        addBox(vineOverlayGroup, 0.07, 0.26, 1.15, miniPlaqueMat, -14.42, py, pz);
+      });
+
+      // ------------------------------------------------------------------------
+      // 6. FORT WORTH AVE FACADE (-X): ELEVATED PATIO, SUGOI SUSHI WINDOWS,
+      //    & OLIVE-TAN STUCCO BOX WITH ROOFTOP HVAC WELL (Screenshots 13 & 14)
+      // ------------------------------------------------------------------------
+      const xWest = -12.2;
+      const westEaveY = getRoofY(xWest);
+
+      // Front-half West Wall (Sugoi Sushi dining storefront along Fort Worth Ave: Z = +2.5 to +14.2)
+      const patioLen = 11.7;
+      const patioCZ = (2.5 + 14.2) / 2;
+      addBox(building, 0.36, 1.05, patioLen, corrDarkMat, xWest, 0.525, patioCZ);
+      addBox(building, 0.16, 2.45, patioLen, sushiGlassMat, xWest, 2.28, patioCZ);
+      addBox(building, 0.36, westEaveY - 3.50, patioLen, corrDarkMat, xWest, 3.50 + (westEaveY - 3.50) / 2, patioCZ);
+      for (let wz = 2.5; wz <= 14.2; wz += 2.34) {
+        addBox(building, 0.22, 2.50, 0.10, darkFrameMat, xWest, 2.28, wz);
+      }
+
+      // Elevated Concrete Patio Deck along Fort Worth Ave (X = -15.4 to -12.2, Z = +2.5 to +14.4, Y = 0.85m)
+      addBox(building, 3.25, 0.85, 11.9, concreteWallMat, -13.82, 0.425, 8.45);
+      // Rust-Red Patio Perimeter Railing & Front Access Steps leading right down into the covered corner front patio
+      createRedRailing(building, [-15.42, 0.85, 2.55], [-15.42, 0.85, 14.4], 1.0, rustRedMat);
+      createRedRailing(building, [-15.42, 0.85, 14.4], [-15.42, 0.08, 16.8], 1.0, rustRedMat);
+      // Concrete patio stairs stepping down from Fort Worth Ave patio to the preserved covered front patio
+      for (let s = 0; s < 4; s++) {
+        addBox(building, 2.2, 0.21, 0.42, concreteWallMat, -14.2, 0.105 + s * 0.21, 15.85 - s * 0.42);
+      }
+
+      // Outdoor Bistro Tables & Red Chairs on the Fort Worth Ave Patio
+      const bistroMat = new THREE.MeshStandardMaterial({ color: 0xb93c2f, roughness: 0.5 });
+      for (let pz = 5.0; pz <= 13.4; pz += 2.8) {
+        addBox(building, 0.82, 0.06, 0.82, bistroMat, -13.8, 1.56, pz);
+        addBox(building, 0.08, 0.72, 0.08, darkFrameMat, -13.8, 1.20, pz);
+        [-0.75, 0.75].forEach((dz) => {
+          addBox(building, 0.42, 0.46, 0.42, bistroMat, -13.8, 1.08, pz + dz);
+          addBox(building, 0.42, 0.44, 0.06, bistroMat, -13.8, 1.48, pz + dz + (dz > 0 ? 0.18 : -0.18));
+        });
+      }
+
+      // --- PROTRUDING OLIVE-TAN STUCCO BOX & ROOFTOP HVAC WELL (Screenshot 6 & 14) ---
+      // Spans X = -14.2 to -5.9 (boxW = 8.3m), Z = -13.5 to +2.5 (boxL = 16.0m)
+      const boxW = 8.3;
+      const boxL = 16.0;
+      const boxCX = -10.05;
+      const boxCZ = -5.5;
+      const boxParapetY = 7.45;
+      const wallT = 0.36;
+
+      // West Stucco Facade facing Fort Worth Ave (X = -14.2)
+      addBox(building, wallT, boxParapetY - 3.6, boxL, stuccoMat, -14.2, 3.6 + (boxParapetY - 3.6) / 2, boxCZ);
+      // Lower Fort Worth Ave storefront below stucco
+      addBox(building, wallT, 3.6, 5.8, terracottaMat, -14.2, 1.8, -10.6);
+      addBox(building, 0.16, 2.4, 5.6, glassMat, -14.2, 2.35, -10.6);
+      // Recessed side entrance door & storefront glass on the Fort Worth Ave side (Screenshot 14)
+      addBox(building, 0.18, 3.55, 9.6, glassMat, -14.12, 1.78, -2.4);
+      for (let gz = -7.2; gz <= 2.4; gz += 2.4) {
+        addBox(building, 0.24, 3.6, 0.12, darkFrameMat, -14.12, 1.8, gz);
+      }
+      // Concrete entry landing & rust-red steps along Fort Worth Ave stucco facade
+      addBox(building, 1.85, 0.85, 9.6, concreteWallMat, -15.1, 0.425, -2.4);
+      createRedRailing(building, [-15.95, 0.85, -7.2], [-15.95, 0.05, -9.4], 1.0, rustRedMat);
+
+      // South (+Z = +2.5), North (-Z = -13.5 upper parapet), and East (X = -5.9) Stucco Box Perimeter Walls
+      addBox(building, boxW, boxParapetY - 3.6, wallT, stuccoMat, boxCX, 3.6 + (boxParapetY - 3.6) / 2, 2.5);
+      addBox(building, boxW, boxParapetY - 4.15, wallT, stuccoMat, boxCX, 4.15 + (boxParapetY - 4.15) / 2, -13.5);
+      addBox(building, wallT, boxParapetY - 3.8, boxL, stuccoMat, -5.9, 3.8 + (boxParapetY - 3.8) / 2, boxCZ);
+
+      // Light-gray metal parapet coping cap around the top of the stucco box
+      const copingMat = new THREE.MeshStandardMaterial({ color: 0xcbd2d6, roughness: 0.45, metalness: 0.5 });
+      addBox(building, boxW + 0.16, 0.14, 0.46, copingMat, boxCX, boxParapetY + 0.07, 2.5);
+      addBox(building, boxW + 0.16, 0.14, 0.46, copingMat, boxCX, boxParapetY + 0.07, -13.5);
+      addBox(building, 0.46, 0.14, boxL + 0.16, copingMat, -14.2, boxParapetY + 0.07, boxCZ);
+      addBox(building, 0.46, 0.14, boxL + 0.16, copingMat, -5.9, boxParapetY + 0.07, boxCZ);
+
+      // ------------------------------------------------------------------------
+      // 7. STANDING-SEAM METAL ROOF & RECESSED HVAC MECHANICAL WELL (roofGroup)
+      //    Stops cleanly at Z = +17.4 so the front red canopy sticks OUT past it!
+      // ------------------------------------------------------------------------
+      roofGroup = new THREE.Group();
+      building.add(roofGroup);
+
+      const roofFrontZ = 17.4;  // Stops right past Arch #1 (Z = +16.8), leaving front canopy exposed!
+      const roofBackZ  = -20.3; // Extends right past Arch #7 (Z = -19.8)
+      const roofLen = roofFrontZ - roofBackZ; // 37.7m (123' 8")
+      const roofCZ = (roofFrontZ + roofBackZ) / 2; // -1.45
+      const slopeLen = Math.hypot(ROOF_HALF_SPAN + 0.25, ROOF_RIDGE_Y - getRoofY(ROOF_HALF_SPAN + 0.25));
+      const slopeAngle = Math.atan(ROOF_SLOPE);
+
+      // East Roof Plane (+X side: full continuous standing-seam metal sheet)
+      const eastRoof = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.16, roofLen), roofMat);
+      eastRoof.position.set(ROOF_HALF_SPAN / 2 + 0.1, (ROOF_RIDGE_Y + getRoofY(ROOF_HALF_SPAN)) / 2 + 0.06, roofCZ);
+      eastRoof.rotation.z = -slopeAngle;
+      eastRoof.castShadow = true;
+      eastRoof.receiveShadow = true;
+      roofGroup.add(eastRoof);
+
+      // West Roof Plane (-X side: split cleanly around the olive-tan stucco rooftop HVAC box)
+      // Front West roof segment (Z = +2.5 to +17.4)
+      const wFrontLen = roofFrontZ - 2.5;
+      const westRoofFront = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.16, wFrontLen), roofMat);
+      westRoofFront.position.set(-ROOF_HALF_SPAN / 2 - 0.1, (ROOF_RIDGE_Y + getRoofY(ROOF_HALF_SPAN)) / 2 + 0.06, 2.5 + wFrontLen / 2);
+      westRoofFront.rotation.z = slopeAngle;
+      westRoofFront.castShadow = true;
+      westRoofFront.receiveShadow = true;
+      roofGroup.add(westRoofFront);
+
+      // Rear West roof segment over loading bay & utility rooms (Z = -20.3 to -13.5)
+      const wBackLen = -13.5 - roofBackZ;
+      const westRoofBack = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.16, wBackLen), roofMat);
+      westRoofBack.position.set(-ROOF_HALF_SPAN / 2 - 0.1, (ROOF_RIDGE_Y + getRoofY(ROOF_HALF_SPAN)) / 2 + 0.06, -13.5 - wBackLen / 2);
+      westRoofBack.rotation.z = slopeAngle;
+      westRoofBack.castShadow = true;
+      westRoofBack.receiveShadow = true;
+      roofGroup.add(westRoofBack);
+
+      // Upper-West ridge strip between X = -5.9 and X = 0 alongside the stucco box (Z = -13.5 to +2.5)
+      const upperWestSpan = 5.95;
+      const upperWestSlopeLen = Math.hypot(upperWestSpan, upperWestSpan * ROOF_SLOPE);
+      const westRoofUpper = new THREE.Mesh(new THREE.BoxGeometry(upperWestSlopeLen, 0.16, boxL), roofMat);
+      westRoofUpper.position.set(-upperWestSpan / 2, ROOF_RIDGE_Y - (upperWestSpan * ROOF_SLOPE) / 2 + 0.06, boxCZ);
+      westRoofUpper.rotation.z = slopeAngle;
+      westRoofUpper.castShadow = true;
+      westRoofUpper.receiveShadow = true;
+      roofGroup.add(westRoofUpper);
+
+      // Ridge cap flashing along X = 0
+      addBox(roofGroup, 0.42, 0.16, roofLen + 0.1, copingMat, 0, ROOF_RIDGE_Y + 0.16, roofCZ);
+
+      // Exposed Roof Fascia & Rain Gutters along East & West Eaves
+      const eaveY = getRoofY(ROOF_HALF_SPAN);
+      addBox(roofGroup, 0.24, 0.34, roofLen, sageSteelMat, ROOF_HALF_SPAN + 0.12, eaveY - 0.04, roofCZ);
+      addBox(roofGroup, 0.24, 0.34, wFrontLen, sageSteelMat, -ROOF_HALF_SPAN - 0.12, eaveY - 0.04, 2.5 + wFrontLen / 2);
+      addBox(roofGroup, 0.24, 0.34, wBackLen, sageSteelMat, -ROOF_HALF_SPAN - 0.12, eaveY - 0.04, -13.5 - wBackLen / 2);
+
+      // Exposed underside roof purlins visible under the overhangs & loading bay
+      for (let px = -12; px <= 12; px += 3) {
+        if (Math.abs(px) < 0.5) continue;
+        addBox(roofGroup, 0.12, 0.18, roofLen - 0.4, roofUnderMat, px, getRoofY(px) - 0.14, roofCZ, 0, 0, 0, false, false);
+      }
+
+      // Recessed White TPO Membrane Roof Floor + Rooftop HVAC Units inside the Stucco Box Well
+      const tpoMat = new THREE.MeshStandardMaterial({ color: 0xe2dfd5, roughness: 0.85 });
+      addBox(roofGroup, boxW - 0.3, 0.22, boxL - 0.3, tpoMat, boxCX, 6.25, boxCZ);
+
+      const hvacMat = new THREE.MeshStandardMaterial({ color: 0xbac2c7, roughness: 0.55, metalness: 0.35 });
+      const fanMat = new THREE.MeshStandardMaterial({ color: 0x2b3035, roughness: 0.7 });
+      [
+        [-11.8, -10.2, 2.2, 1.15, 2.8],
+        [-8.4,  -9.9,  2.0, 1.10, 2.4],
+        [-11.6, -5.5,  2.4, 1.20, 2.6],
+        [-8.2,  -5.3,  1.8, 0.95, 2.0],
+        [-11.4, -1.0,  2.1, 1.05, 2.2],
+        [-8.2,  -0.8,  1.9, 0.95, 1.9]
+      ].forEach(([hx, hz, hw, hh, hd]) => {
+        addBox(roofGroup, hw, hh, hd, hvacMat, hx, 6.36 + hh / 2, hz);
+        const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 14), fanMat);
+        fan.position.set(hx, 6.38 + hh, hz);
+        roofGroup.add(fan);
+      });
+      // Galvanized ductwork connecting the HVAC units
+      addBox(roofGroup, 0.55, 0.42, 11.2, stainlessMat, -10.0, 6.62, -5.5);
+
+      // ------------------------------------------------------------------------
+      // 8. 3D CAD DIMENSIONS OVERLAY GROUP (Toggleable via Controls)
+      // ------------------------------------------------------------------------
+      dimensionsGroup = new THREE.Group();
+      dimensionsGroup.visible = showDimensions;
+      scene.add(dimensionsGroup);
+
+      // 1. Overall Roof Length (123' 8" / 37.7m) & 7 Structural Arches Bay Spacing (20' 0" / 6.1m)
+      addDimensionLine(
+        dimensionsGroup,
+        [16.8, 0.4, roofBackZ], [16.8, 0.4, roofFrontZ],
+        'Overall Roof Length', "123' 8\" (37.7m)",
+        0x38bdf8, '#38bdf8', [2.8, 1.2, 0], [1, 0, 0]
+      );
+      addDimensionLine(
+        dimensionsGroup,
+        [15.0, eaveY + 0.35, ARCH_ZS[1]], [15.0, eaveY + 0.35, ARCH_ZS[0]],
+        '7 Arches (6 Equal Bays)', "20' 0\" (6.1m)",
+        0x38bdf8, '#38bdf8', [2.5, 0.9, 0], [1, 0, 0]
+      );
+      // 2. Overall Roof Span (94' 6" / 28.8m)
+      addDimensionLine(
+        dimensionsGroup,
+        [-14.4, 0.4, 22.8], [14.4, 0.4, 22.8],
+        'Overall Roof Span', "94' 6\" (28.8m)",
+        0x38bdf8, '#38bdf8', [0, 1.2, 1.4], [0, 0, 1]
+      );
+      // 3. Ridge Height & Projecting Front Canopy Clear Extension
+      addDimensionLine(
+        dimensionsGroup,
+        [0, 0, 17.6], [0, ROOF_RIDGE_Y, 17.6],
+        'Ridge Height', "24' 3\" (7.4m)",
+        0xfacc15, '#facc15', [0, 1.5, 0.8], [1, 0, 0]
+      );
+      addDimensionLine(
+        dimensionsGroup,
+        [8.2, 3.7, roofFrontZ], [8.2, 3.7, zFront + canopyDepth],
+        'Canopy Beyond Roof', "8' 10\" (2.7m)",
+        0xfacc15, '#facc15', [2.6, 0.6, 0], [1, 0, 0]
+      );
+      // 4. Four-Pole Front Canopy Bay Spacing (17' 1" / 5.2m)
+      addDimensionLine(
+        dimensionsGroup,
+        [-3.5, 3.9, canopyZ + 0.25], [1.7, 3.9, canopyZ + 0.25],
+        'Canopy Pole Bay', "17' 1\" (5.2m)",
+        0xa78bfa, '#a78bfa', [0, 1.0, 0.5], [0, 1, 0]
+      );
+      // 5. Sugoi Sushi Storefront (Corner to 2nd Pole) & Full Corridor Depth Back to Loading Dock Door
+      addDimensionLine(
+        dimensionsGroup,
+        [-12.2, 0.35, 20.8], [-3.5, 0.35, 20.8],
+        'Sugoi Sushi Front', "28' 6\" (8.7m)",
+        0xfb923c, '#fb923c', [0, 1.0, 1.1], [0, 0, 1]
+      );
+      addDimensionLine(
+        dimensionsGroup,
+        [-7.0, 4.4, zDockWall], [-7.0, 4.4, 16.2],
+        'Sushi + Corridor Depth', "97' 5\" (29.7m)",
+        0xfb923c, '#fb923c', [0, 1.3, 0], [1, 0, 0]
+      );
+      addDimensionLine(
+        dimensionsGroup,
+        [-6.0, 2.2, -15.65], [-2.4, 2.2, -15.65],
+        'Actual Open Dock', "11' 10\" (3.6m)",
+        0x34d399, '#34d399', [0, 1.2, -1.2], [0, 1, 0]
+      );
+      // 6. Covered Loading Bay Depth & Utility Rooms Width
+      addDimensionLine(
+        dimensionsGroup,
+        [15.2, 0.4, -19.8], [15.2, 0.4, zDockWall],
+        'Covered Loading Bay', "20' 8\" (6.3m)",
+        0x34d399, '#34d399', [2.6, 1.0, 0], [1, 0, 0]
+      );
+      addDimensionLine(
+        dimensionsGroup,
+        [utilMinX, 4.5, -19.8], [utilMaxX, 4.5, -19.8],
+        'Dock Utility Rooms', "13' 9\" (4.2m)",
+        0xf472b6, '#f472b6', [0, 1.2, -1.1], [0, 1, 0]
+      );
+      addDimensionLine(
+        dimensionsGroup,
+        [-16.2, 7.6, -13.5], [-16.2, 7.6, 2.5],
+        'Stucco HVAC Box', "52' 6\" (16.0m)",
+        0xf472b6, '#f472b6', [-2.6, 1.1, 0], [1, 0, 0]
+      );
+    }
+
+    // =========================================================================
+    // SITE ENVIRONMENT: FORT WORTH AVE, COURTYARD PAVERS, PARKING LOT & TREES
+    // =========================================================================
+
+    function buildSiteEnvironment() {
+      const site = new THREE.Group();
+      scene.add(site);
+
+      // Base Asphalt / Ground Plane
+      const groundMat = new THREE.MeshStandardMaterial({
+        map: makeConcreteTexture('#a4a096', 24, 24),
+        roughness: 0.92
+      });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.02;
+      ground.receiveShadow = true;
+      site.add(ground);
+
+      // Interlocking Courtyard Pavers in Front of MARKET & Sugoi Sushi (+Z)
+      const paverMat = new THREE.MeshStandardMaterial({
+        map: makePaverTexture(),
+        roughness: 0.9
+      });
+      const courtyard = new THREE.Mesh(new THREE.PlaneGeometry(38, 26), paverMat);
+      courtyard.rotation.x = -Math.PI / 2;
+      courtyard.position.set(1, 0.01, 29.5);
+      courtyard.receiveShadow = true;
+      site.add(courtyard);
+
+      // Fort Worth Ave Multi-Lane Street along -X
+      const roadMat = new THREE.MeshStandardMaterial({
+        map: makeConcreteTexture('#9c9890', 6, 22),
+        roughness: 0.88
+      });
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 130), roadMat);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(-28.5, 0.01, 0);
+      road.receiveShadow = true;
+      site.add(road);
+
+      // Sidewalk & Concrete Curb separating Building Patio from Fort Worth Ave
+      const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xc2bdb2, roughness: 0.88 });
+      addBox(site, 3.6, 0.14, 120, sidewalkMat, -17.6, 0.05, 0, 0, 0, 0, false, true);
+
+      // Fort Worth Ave Lane Stripes
+      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+      for (let sz = -52; sz <= 52; sz += 7.5) {
+        addBox(site, 0.18, 0.02, 3.6, stripeMat, -28.5, 0.02, sz, 0, 0, 0, false, false);
+      }
+      addBox(site, 0.16, 0.02, 120, stripeMat, -20.2, 0.02, 0, 0, 0, 0, false, false);
+
+      // Private Driveway Red Fire-Lane Curb & Crosswalk Bars behind Loading Bay (-Z)
+      const fireCurbMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.8 });
+      addBox(site, 29.4, 0.16, 0.25, fireCurbMat, 0.1, 0.08, -20.8);
+      for (let cz = -19.4; cz <= -14.2; cz += 1.2) {
+        addBox(site, 2.4, 0.02, 0.52, stripeMat, 14.5, 0.02, cz, 0, 0, 0, false, false);
+      }
+
+      // Distinctive Sylvan Thirty Pavement Circle-Arrow Decals
+      const arrowMat = new THREE.MeshBasicMaterial({
+        map: makeCircleArrowTexture(),
+        transparent: true,
+        opacity: 0.85
+      });
+      [
+        [-2.5, 24.5, Math.PI * 0.5],
+        [15.5, 11.2, 0],
+        [16.2, -16.5, -Math.PI * 0.5]
+      ].forEach(([ax, az, rot]) => {
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), arrowMat);
+        decal.rotation.x = -Math.PI / 2;
+        decal.rotation.z = rot;
+        decal.position.set(ax, 0.025, az);
+        site.add(decal);
+      });
+
+      // Accessible Blue Parking Stripes & Wheel Stops along East Parking Lot (+X)
+      const handicapBlueMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.72 });
+      const stopMat = new THREE.MeshStandardMaterial({ color: 0xc8c3b8, roughness: 0.9 });
+      for (let i = 0; i < 6; i++) {
+        const pz = 11.8 - i * 3.1;
+        addBox(site, 0.14, 0.02, 5.0, stripeMat, 17.5, 0.02, pz, 0, Math.PI / 2, 0, false, false);
+        addBox(site, 0.24, 0.14, 1.85, stopMat, 15.2, 0.07, pz - 1.5);
+      }
+      addBox(site, 2.4, 0.025, 2.2, handicapBlueMat, 17.4, 0.02, 10.2, 0, 0, 0, false, false);
+
+      // Overhead Courtyard String Lights across Front Parking Courtyard (Screenshot 11 & 12)
+      const wireMat = new THREE.LineBasicMaterial({ color: 0x22262a });
+      const bulbGeom = new THREE.SphereGeometry(0.08, 8, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x272a2e, roughness: 0.5, metalness: 0.6 });
+      // Courtyard light poles
+      [[-14, 29], [14, 29]].forEach(([px, pz]) => {
+        addBox(site, 0.16, 6.2, 0.16, poleMat, px, 3.1, pz);
+      });
+      const stringSpans = [
+        [new THREE.Vector3(-12.5, 5.2, 16.8), new THREE.Vector3(-14.0, 5.8, 29.0)],
+        [new THREE.Vector3(0.0, 7.0, 16.8),   new THREE.Vector3(-14.0, 5.8, 29.0)],
+        [new THREE.Vector3(0.0, 7.0, 16.8),   new THREE.Vector3(14.0, 5.8, 29.0)],
+        [new THREE.Vector3(12.5, 5.2, 16.8),  new THREE.Vector3(14.0, 5.8, 29.0)]
+      ];
+      stringSpans.forEach(([a, b]) => {
+        const pts = [];
+        const segs = 12;
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const p = new THREE.Vector3().lerpVectors(a, b, t);
+          p.y -= Math.sin(t * Math.PI) * 0.65; // natural catenary sag
+          pts.push(p);
+          if (i > 0 && i < segs) {
+            const bMat = new THREE.MeshStandardMaterial({
+              color: 0xfff8e1,
+              emissive: 0xffc864,
+              emissiveIntensity: 0.45
+            });
+            stringLightBulbs.push(bMat);
+            const bulb = new THREE.Mesh(bulbGeom, bMat);
+            bulb.position.copy(p);
+            bulb.position.y -= 0.09;
+            site.add(bulb);
+          }
+        }
+        const curveGeom = new THREE.BufferGeometry().setFromPoints(pts);
+        site.add(new THREE.Line(curveGeom, wireMat));
+      });
+
+      // Fort Worth Ave Double-Head Streetlamps (Screenshots 13 & 14)
+      [-12, -2, 8, 18].forEach((lz) => {
+        addBox(site, 0.14, 4.6, 0.14, poleMat, -18.4, 2.3, lz);
+        addBox(site, 0.95, 0.08, 0.08, poleMat, -18.4, 4.55, lz);
+        [-0.42, 0.42].forEach((dx) => {
+          const lamp = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.24, 10), poleMat);
+          lamp.position.set(-18.4 + dx, 4.44, lz);
+          site.add(lamp);
+        });
+      });
+
+      // ------------------------------------------------------------------------
+      // TREES GROUP (Season-Reactive Summer / Winter Canopies)
+      // ------------------------------------------------------------------------
+      treesGroup = new THREE.Group();
+      scene.add(treesGroup);
+
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4a3c, roughness: 0.92 });
+      const canopyMat = new THREE.MeshStandardMaterial({ color: 0x3f6e2d, roughness: 0.88 });
+      treeCanopyMeshes.push(canopyMat);
+
+      function addTree(x, z, scale = 1.0) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.22 * scale, 2.8 * scale, 7), trunkMat);
+        trunk.position.y = 1.4 * scale;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        // Multi-cluster organic tree crown
+        const crownOffsets = [
+          [0, 3.8, 0, 1.75],
+          [0.9, 3.3, 0.6, 1.25],
+          [-0.9, 3.4, -0.5, 1.3],
+          [0.3, 4.5, -0.4, 1.15]
+        ];
+        crownOffsets.forEach(([ox, oy, oz, r]) => {
+          const c = new THREE.Mesh(new THREE.DodecahedronGeometry(r * scale, 1), canopyMat);
+          c.position.set(ox * scale, oy * scale, oz * scale);
+          c.castShadow = true;
+          c.userData.isCanopy = true;
+          tree.add(c);
+        });
+
+        tree.position.set(x, 0, z);
+        treesGroup.add(tree);
+      }
+
+      // Street trees lining Fort Worth Ave (-X)
+      [-15, -7, 1, 9, 17].forEach((tz) => addTree(-17.8, tz, 0.92));
+      // Large shade trees around courtyard & private driveway
+      addTree(19.5, 19.5, 1.35);
+      addTree(-14.5, 25.0, 1.15);
+      addTree(15.5, -26.0, 1.28);
+      addTree(-8.5, -26.5, 1.32);
+    }
+
+    // =========================================================================
+    // PROPS: WATERMELON BINS, DELIVERY BOX TRUCK, PARKED CARS, PLANTERS & BENCHES
+    // =========================================================================
+
+    function buildProps() {
+      propsGroup = new THREE.Group();
+      scene.add(propsGroup);
+
+      // 1. Cardboard Watermelon Bins on Blue Pallets along East Wall (Screenshot 10)
+      const palletMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.75 });
+      const binMat = new THREE.MeshStandardMaterial({ color: 0xba8c5a, roughness: 0.88 });
+      const melonMat = new THREE.MeshStandardMaterial({ color: 0x2c6e2f, roughness: 0.55 });
+      const melonGeom = new THREE.SphereGeometry(0.18, 10, 8);
+
+      [12.4, 10.9, 9.4, 7.9].forEach((bz) => {
+        addBox(propsGroup, 1.05, 0.14, 1.15, palletMat, 13.15, 0.07, bz);
+        addBox(propsGroup, 0.98, 0.82, 1.05, binMat, 13.15, 0.55, bz);
+        for (let mx = -0.26; mx <= 0.28; mx += 0.26) {
+          for (let mz = -0.28; mz <= 0.28; mz += 0.28) {
+            const m = new THREE.Mesh(melonGeom, melonMat);
+            m.scale.set(1.2, 0.9, 0.9);
+            m.position.set(13.15 + mx, 0.96, bz + mz);
+            propsGroup.add(m);
+          }
+        }
+      });
+
+      // 2. Concrete Planters, Timber Benches & Steel Bollards in Front Courtyard (Screenshot 11, 12, 27)
+      const planterMat = new THREE.MeshStandardMaterial({ color: 0xc2bdb4, roughness: 0.88 });
+      const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b5c2a, roughness: 0.9 });
+      const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x8a755e, roughness: 0.85 });
+      const bollardMat = new THREE.MeshStandardMaterial({ color: 0x747c82, roughness: 0.45, metalness: 0.65 });
+
+      [[-10.2, 21.0], [8.8, 21.0], [13.5, 21.0]].forEach(([px, pz]) => {
+        addBox(propsGroup, 2.3, 0.68, 0.85, planterMat, px, 0.34, pz);
+        addBox(propsGroup, 2.1, 0.18, 0.68, soilMat, px, 0.72, pz);
+      });
+      addBox(propsGroup, 1.9, 0.12, 0.62, benchWoodMat, -7.2, 0.48, 21.0);
+      addBox(propsGroup, 0.10, 0.44, 0.55, bollardMat, -8.0, 0.22, 21.0);
+      addBox(propsGroup, 0.10, 0.44, 0.55, bollardMat, -6.4, 0.22, 21.0);
+      // Courtyard bollards
+      [10.2, 11.4, 12.6].forEach((bx) => {
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.92, 10), bollardMat);
+        bollard.position.set(bx, 0.46, 22.4);
+        bollard.castShadow = true;
+        propsGroup.add(bollard);
+      });
+
+      // 3. Commercial Delivery Box Truck inside the Covered Loading Bay (Screenshot 16)
+      const truck = new THREE.Group();
+      const whitePaint = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.18 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.85 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.9 });
+      const windMat = new THREE.MeshStandardMaterial({ color: 0x1b2630, roughness: 0.15, metalness: 0.75 });
+
+      // Cargo box
+      addBox(truck, 2.45, 2.65, 6.4, whitePaint, 0, 2.25, -1.6);
+      // Cab & hood
+      addBox(truck, 2.25, 1.95, 2.1, whitePaint, 0, 1.75, 2.75);
+      addBox(truck, 2.05, 1.20, 1.35, whitePaint, 0, 1.28, 4.35);
+      addBox(truck, 1.98, 0.72, 0.12, windMat, 0, 2.25, 3.78);
+      addBox(truck, 1.65, 0.72, 0.10, chromeMat, 0, 1.22, 5.04); // grille
+      addBox(truck, 2.25, 0.26, 0.22, chromeMat, 0, 0.65, 5.05); // bumper
+      // Wheels
+      const wheelGeom = new THREE.CylinderGeometry(0.46, 0.46, 0.32, 14);
+      [
+        [-1.12, 0.46, 4.1], [1.12, 0.46, 4.1],
+        [-1.12, 0.46, -0.6], [1.12, 0.46, -0.6],
+        [-1.12, 0.46, -3.2], [1.12, 0.46, -3.2]
+      ].forEach(([wx, wy, wz]) => {
+        const w = new THREE.Mesh(wheelGeom, tireMat);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wx, wy, wz);
+        w.castShadow = true;
+        truck.add(w);
+      });
+      truck.position.set(6.2, 0, -17.6);
+      truck.rotation.y = Math.PI / 2; // Facing out toward +X driveway, keeping actual dock & trash bins clearly visible
+      propsGroup.add(truck);
+
+      // 4. Stylized Parked Cars around Front Courtyard & East Parking Lot
+      function addCar(x, z, rotY, colorHex) {
+        const car = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.32, metalness: 0.42 });
+        addBox(car, 1.82, 0.68, 4.25, bodyMat, 0, 0.66, 0);
+        addBox(car, 1.56, 0.56, 2.15, bodyMat, 0, 1.22, -0.15);
+        addBox(car, 1.58, 0.44, 1.95, windMat, 0, 1.20, -0.15);
+        const cWheelGeom = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12);
+        [[-0.86, 1.25], [0.86, 1.25], [-0.86, -1.25], [0.86, -1.25]].forEach(([wx, wz]) => {
+          const w = new THREE.Mesh(cWheelGeom, tireMat);
+          w.rotation.z = Math.PI / 2;
+          w.position.set(wx, 0.32, wz);
+          car.add(w);
+        });
+        car.position.set(x, 0, z);
+        car.rotation.y = rotY;
+        propsGroup.add(car);
+      }
+
+      // East Parking Lot Cars (Screenshots 10, 16, 27)
+      addCar(18.6, 7.2, -Math.PI / 2, 0x991b1b);  // crimson sedan
+      addCar(18.6, 4.1, -Math.PI / 2, 0x1e293b);  // dark SUV
+      addCar(18.6, 1.0, -Math.PI / 2, 0x94a3b8);  // silver sedan
+      // Front Courtyard Cars (Screenshots 11 & 12)
+      addCar(1.2, 24.4, Math.PI, 0xf8fafc);         // white sedan
+      addCar(4.6, 24.6, Math.PI, 0xe2e8f0);         // white coupe
+      addCar(-5.2, 24.6, Math.PI * 0.92, 0xcbd5e1); // silver convertible
+    }
+
+    // =========================================================================
+    // LIGHTING, ATMOSPHERE & SEASON PRESETS
+    // =========================================================================
+
+    function applyLighting(mode) {
+      currentLighting = mode;
+      if (mode === 'day') {
+        scene.background = new THREE.Color(0xbad8f0);
+        scene.fog = new THREE.Fog(0xbad8f0, 85, 195);
+        sunLight.color.setHex(0xfff7e6);
+        sunLight.intensity = 1.45;
+        sunLight.position.set(36, 52, 34);
+        hemiLight.color.setHex(0xdbeafe);
+        hemiLight.groundColor.setHex(0x8c8273);
+        hemiLight.intensity = 0.68;
+        fillLight.intensity = 0.32;
+        duskGlowLights.forEach((m) => { m.emissiveIntensity = 0.14; });
+        stringLightBulbs.forEach((m) => { m.emissiveIntensity = 0.35; });
+        marketLetterMeshes.forEach((m) => { m.emissiveIntensity = 0.08; });
+      } else if (mode === 'sunset') {
+        scene.background = new THREE.Color(0xde9e73);
+        scene.fog = new THREE.Fog(0xde9e73, 75, 185);
+        sunLight.color.setHex(0xffa96b);
+        sunLight.intensity = 1.38;
+        sunLight.position.set(-48, 22, 32);
+        hemiLight.color.setHex(0xfed7aa);
+        hemiLight.groundColor.setHex(0x523b32);
+        hemiLight.intensity = 0.56;
+        fillLight.intensity = 0.28;
+        duskGlowLights.forEach((m) => { m.emissiveIntensity = 0.55; });
+        stringLightBulbs.forEach((m) => { m.emissiveIntensity = 1.25; });
+        marketLetterMeshes.forEach((m) => { m.emissiveIntensity = 0.35; });
+      } else if (mode === 'dusk') {
+        scene.background = new THREE.Color(0x162238);
+        scene.fog = new THREE.Fog(0x162238, 65, 175);
+        sunLight.color.setHex(0x7aa2d4);
+        sunLight.intensity = 0.42;
+        sunLight.position.set(-28, 34, -22);
+        hemiLight.color.setHex(0x3b5998);
+        hemiLight.groundColor.setHex(0x1e2430);
+        hemiLight.intensity = 0.45;
+        fillLight.intensity = 0.22;
+        duskGlowLights.forEach((m) => { m.emissiveIntensity = 1.15; });
+        stringLightBulbs.forEach((m) => { m.emissiveIntensity = 2.4; });
+        marketLetterMeshes.forEach((m) => { m.emissiveIntensity = 0.85; });
+      }
+    }
+
+    function applySeason(season) {
+      currentSeason = season;
+      if (vineOverlayGroup) {
+        vineOverlayGroup.visible = (season !== 'bare');
+      }
+      if (season !== 'bare') {
+        const newVineTex = makeVineTexture(season);
+        vineMaterials.forEach((m) => {
+          if (m.map) m.map.dispose();
+          m.map = newVineTex;
+          m.needsUpdate = true;
+        });
+        vineFoliageMeshes.forEach((m) => {
+          m.color.setHex(season === 'summer' ? 0x355e28 : 0x6b513e);
+        });
+      }
+      treeCanopyMeshes.forEach((m) => {
+        m.color.setHex(season === 'summer' ? 0x3f6e2d : 0x7a6554);
+      });
+      treesGroup.traverse((obj) => {
+        if (obj.userData && obj.userData.isCanopy) {
+          obj.visible = true;
+          obj.material.transparent = (season !== 'summer');
+          obj.material.opacity = season === 'summer' ? 1.0 : (season === 'winter' ? 0.36 : 0.22);
+        }
+      });
+    }
+
+    // =========================================================================
+    // CAMERA ORBIT, PAN & TOUCH INPUT HANDLING
+    // =========================================================================
+
+    function setCameraPreset(presetName) {
+      const p = CAMERA_PRESETS[presetName];
+      if (!p) return;
+      camState.goalTarget.set(...p.target);
+      camState.goalRadius = p.radius;
+      camState.goalPhi = p.phi;
+      camState.goalTheta = p.theta;
+    }
+
+    function setupPointerControls(domEl) {
+      let isDragging = false;
+      let isPanning = false;
+      let prevX = 0, prevY = 0;
+      let lastPinchDist = 0;
+
+      domEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      domEl.addEventListener('mousedown', (e) => {
+        if (e.button === 2 || e.shiftKey) {
+          isPanning = true;
+        } else {
+          isDragging = true;
+        }
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+        isPanning = false;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging && !isPanning) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        if (isDragging) {
+          camState.goalTheta -= dx * 0.0075;
+          camState.goalPhi = THREE.MathUtils.clamp(camState.goalPhi - dy * 0.0065, camState.minPhi, camState.maxPhi);
+        } else if (isPanning) {
+          panCamera(dx, dy);
+        }
+      });
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.08 : 0.92;
+        camState.goalRadius = THREE.MathUtils.clamp(camState.goalRadius * factor, camState.minRadius, camState.maxRadius);
+      }, { passive: false });
+
+      // Touch support (1-finger orbit, 2-finger pinch zoom & pan)
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          isPanning = false;
+          prevX = e.touches[0].clientX;
+          prevY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          isPanning = true;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          lastPinchDist = Math.hypot(dx, dy);
+          prevX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          prevY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isDragging) {
+          const dx = e.touches[0].clientX - prevX;
+          const dy = e.touches[0].clientY - prevY;
+          prevX = e.touches[0].clientX;
+          prevY = e.touches[0].clientY;
+          camState.goalTheta -= dx * 0.0085;
+          camState.goalPhi = THREE.MathUtils.clamp(camState.goalPhi - dy * 0.0075, camState.minPhi, camState.maxPhi);
+        } else if (e.touches.length === 2 && isPanning) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (lastPinchDist > 0) {
+            const scale = lastPinchDist / dist;
+            camState.goalRadius = THREE.MathUtils.clamp(camState.goalRadius * scale, camState.minRadius, camState.maxRadius);
+          }
+          lastPinchDist = dist;
+
+          const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          panCamera(cx - prevX, cy - prevY);
+          prevX = cx;
+          prevY = cy;
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchend', () => {
+        isDragging = false;
+        isPanning = false;
+        lastPinchDist = 0;
+      });
+    }
+
+    function panCamera(dx, dy) {
+      const panSpeed = camState.radius * 0.0014;
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+      camState.goalTarget.addScaledVector(right, -dx * panSpeed);
+      camState.goalTarget.addScaledVector(forward, dy * panSpeed);
+      camState.goalTarget.x = THREE.MathUtils.clamp(camState.goalTarget.x, -30, 30);
+      camState.goalTarget.z = THREE.MathUtils.clamp(camState.goalTarget.z, -30, 30);
+    }
+
+    // =========================================================================
+    // UI WIRING
+    // =========================================================================
+
+    function setupUI() {
+      const toggleControlsBtn = document.getElementById('toggle-controls-btn');
+      const controlsPanel = document.getElementById('controls-panel');
+      toggleControlsBtn.addEventListener('click', () => {
+        controlsPanel.classList.toggle('hidden');
+      });
+
+      // Camera Preset Buttons
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          setCameraPreset(btn.dataset.view);
+        });
+      });
+
+      // Lighting Buttons
+      document.querySelectorAll('.light-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.light-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyLighting(btn.dataset.light);
+        });
+      });
+
+      // Season Buttons (Summer / Winter / No Vines)
+      document.querySelectorAll('.season-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.season-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          applySeason(btn.dataset.season);
+        });
+      });
+
+      // Helper for On/Off Badge Styling
+      function setBadge(id, isOn) {
+        const el = document.getElementById(id);
+        el.textContent = isOn ? 'ON' : 'OFF';
+        el.className = isOn
+          ? 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300'
+          : 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-700 text-slate-300';
+      }
+
+      document.getElementById('toggle-cutaway').addEventListener('click', () => {
+        isRoofCutaway = !isRoofCutaway;
+        if (roofGroup) roofGroup.visible = !isRoofCutaway;
+        setBadge('badge-cutaway', isRoofCutaway);
+      });
+
+      document.getElementById('toggle-dimensions').addEventListener('click', () => {
+        showDimensions = !showDimensions;
+        if (dimensionsGroup) dimensionsGroup.visible = showDimensions;
+        setBadge('badge-dimensions', showDimensions);
+      });
+
+      document.getElementById('toggle-props').addEventListener('click', () => {
+        showProps = !showProps;
+        if (propsGroup) propsGroup.visible = showProps;
+        setBadge('badge-props', showProps);
+      });
+
+      document.getElementById('toggle-orbit').addEventListener('click', () => {
+        isAutoOrbit = !isAutoOrbit;
+        setBadge('badge-orbit', isAutoOrbit);
+      });
+    }
+
+    // =========================================================================
+    // INITIALIZATION & RENDER LOOP
+    // =========================================================================
+
+    function init() {
+      try {
+        const container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+
+        camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.25, 320);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        container.appendChild(renderer.domElement);
+
+        // Lighting Rig
+        hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x8c8273, 0.68);
+        scene.add(hemiLight);
+
+        sunLight = new THREE.DirectionalLight(0xfff7e6, 1.45);
+        sunLight.position.set(36, 52, 34);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 145;
+        const d = 42;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        fillLight = new THREE.DirectionalLight(0xbcd4f0, 0.32);
+        fillLight.position.set(-34, 22, -28);
+        scene.add(fillLight);
+
+        // Build World
+        buildArchitecturalModel();
+        buildSiteEnvironment();
+        buildProps();
+
+        // Apply defaults
+        applyLighting('day');
+        applySeason('summer');
+
+        // Setup Interaction & Responsive Resize
+        setupPointerControls(container);
+        setupUI();
+
+        window.addEventListener('resize', () => {
+          const w = container.clientWidth;
+          const h = container.clientHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        });
+
+        animate();
+      } catch (err) {
+        const box = document.getElementById('error-box');
+        const msg = document.getElementById('error-msg');
+        msg.textContent = err && err.message ? err.message : String(err);
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (isAutoOrbit) {
+        camState.goalTheta += 0.0032;
+      }
+
+      // Smooth damped camera interpolation
+      const damp = 0.09;
+      camState.target.lerp(camState.goalTarget, damp);
+      camState.radius += (camState.goalRadius - camState.radius) * damp;
+      camState.phi += (camState.goalPhi - camState.phi) * damp;
+      camState.theta += (camState.goalTheta - camState.theta) * damp;
+
+      const sinPhi = Math.sin(camState.phi);
+      camera.position.set(
+        camState.target.x + camState.radius * sinPhi * Math.sin(camState.theta),
+        camState.target.y + camState.radius * Math.cos(camState.phi),
+        camState.target.z + camState.radius * sinPhi * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.target);
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init();
+    };
+  </script>
+</body>
+</html>
