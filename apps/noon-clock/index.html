@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar Noon Clock</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: #020617;
+            --prayer-color: #10b981;
+            --light-color: #38bdf8;
+            --blue-hour-color: #4f46e5;
+            --orbit-color: rgba(255, 255, 255, 0.15);
+        }
+        body {
+            background-color: var(--bg-color);
+            color: #f8fafc;
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            cursor: pointer; /* Hint that background is clickable */
+        }
+        .clock-container {
+            position: relative;
+            width: 85vmin;
+            height: 85vmin;
+            max-width: 700px;
+            max-height: 700px;
+            border-radius: 50%;
+            border: 2px solid rgba(51, 65, 85, 0.4);
+            background: #020617;
+            box-shadow: 0 0 10vmin rgba(0,0,0,0.8);
+            cursor: grab;
+        }
+        .clock-container:active { cursor: grabbing; }
+
+        .sky-gradient {
+            position: absolute;
+            inset: 0;
+            opacity: 0.6;
+            border-radius: 50%;
+            z-index: 1;
+            pointer-events: none;
+            transition: background 0.2s ease;
+        }
+
+        #dialOverlay, #prayerOverlay, #lightOverlay, #orbitOverlay, #pathOverlay, #romanOverlay, #greekOverlay, #uvOverlay, #horizonRing {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        #dialOverlay { z-index: 5; }
+        #lightOverlay { z-index: 4; }
+        #prayerOverlay { z-index: 6; }
+        #orbitOverlay { z-index: 25; }
+        #pathOverlay { z-index: 2; }
+        #horizonRing { z-index: 3; }
+        #romanOverlay { z-index: 3; }
+        #greekOverlay { z-index: 3; }
+        #uvOverlay { z-index: 3; }
+        
+        .hidden-layer { opacity: 0; pointer-events: none; }
+
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom;
+            pointer-events: none;
+        }
+        
+        #sunHand {
+            z-index: 20;
+            width: 0;
+            height: 42%; 
+            background: transparent;
+        }
+        
+        #moonHand {
+            z-index: 21;
+            width: 0;
+            height: 38%;
+            background: transparent;
+        }
+
+        .sun-disc {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 5.5vmin;
+            height: 5.5vmin;
+            background: #fbbf24;
+            border-radius: 50%;
+            box-shadow: 0 0 3.5vmin #fbbf24;
+            box-sizing: border-box;
+            pointer-events: auto;
+            cursor: grab;
+            transition: background-color 0.2s, box-shadow 0.2s, border 0.2s;
+        }
+        .sun-disc:active { cursor: grabbing; }
+
+        .moon-marker {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 5.5vmin;
+            height: 5.5vmin;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            cursor: grab;
+        }
+        .moon-marker:active { cursor: grabbing; }
+
+        /* Center Date anchored in the dark area */
+        #centerDate {
+            position: absolute;
+            top: 83%; 
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 6.5vmin; 
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.7);
+            text-transform: uppercase;
+            letter-spacing: 0.3vmin;
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 0.3s, color 0.2s;
+            white-space: nowrap;
+        }
+
+        /* SVG Ring Styles */
+        .ring-arc { fill: none; stroke-linecap: round; }
+        .ring-tick { stroke-width: 2; stroke-linecap: round; }
+        
+        .prayer-arc { stroke: var(--prayer-color); opacity: 0.6; stroke-width: 3; }
+        .prayer-tick { stroke: var(--prayer-color); }
+        
+        .light-arc { stroke: var(--light-color); stroke-width: 2; }
+        .light-tick { stroke: var(--light-color); stroke-width: 1; }
+        
+        .blue-hour-arc { stroke: var(--blue-hour-color); stroke-width: 3; opacity: 0.8; }
+        .blue-hour-tick { stroke: var(--blue-hour-color); stroke-width: 1.5; }
+
+        .roman-arc { stroke-width: 3; stroke-linecap: round; fill: none; }
+        .roman-day { stroke: #fbbf24; opacity: 0.6; }
+        .roman-night { stroke: #475569; opacity: 0.4; }
+        .roman-tick.day { stroke: #fbbf24; opacity: 0.8; stroke-width: 2; }
+        .roman-tick.night { stroke: #475569; opacity: 0.6; stroke-width: 3; }
+
+        /* Orbit Styles (Main) */
+        .orbit-track {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 94%;
+            height: 94%;
+            border-radius: 50%;
+            background: conic-gradient(
+                #f59e0b 0deg 91.7deg,    /* Summer */
+                #ea580c 91.7deg 180.4deg,/* Autumn */
+                #3b82f6 180.4deg 268.1deg,/* Winter */
+                #10b981 268.1deg 360deg  /* Spring */
+            );
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), white calc(100% - 2px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 3px), white calc(100% - 2px));
+            opacity: 0.8;
+            pointer-events: none;
+        }
+        .earth-marker {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 4.5vmin;
+            height: 4.5vmin;
+            background: #3b82f6; 
+            border: 0.3vmin solid white;
+            border-radius: 50%;
+            transform-origin: center;
+            box-shadow: 0 0 1.5vmin #3b82f6;
+            cursor: grab;
+            pointer-events: auto; 
+            z-index: 30;
+        }
+        .earth-marker:active { cursor: grabbing; }
+
+        .season-tick-container {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+        .season-tick {
+            position: absolute;
+            top: -1vmin; left: 50%;
+            width: 2px; height: 2vmin;
+            background: rgba(255,255,255,0.8);
+            transform: translateX(-50%);
+            box-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+
+        /* HUD Styles */
+        .hud-container {
+            position: fixed;
+            left: 20px;
+            z-index: 100;
+            text-align: left;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        #locationHUD {
+            bottom: 20px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 10px 20px;
+            border-radius: 30px; 
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            pointer-events: auto;
+            opacity: 0;
+        }
+        #locationHUD.visible-persistent { opacity: 1; }
+        
+        /* Sun / Earth Map (Centered on Sun) */
+        #miniOrbitGroup {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 16vmin;
+            height: 16vmin;
+            border-radius: 50%;
+            z-index: -1;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .mini-orbit-track {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: conic-gradient(
+                #f59e0b 0deg 91.7deg,   
+                #ea580c 91.7deg 180.4deg,
+                #3b82f6 180.4deg 268.1deg,
+                #10b981 268.1deg 360deg  
+            );
+            /* Thinner mask for an elegant track */
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), white calc(100% - 1px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 2px), white calc(100% - 1px));
+            opacity: 0.8;
+        }
+        .mini-tick {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 1px; height: 1vmin;
+            background: rgba(255,255,255,0.9);
+            z-index: 1;
+        }
+        .mini-earth {
+            position: absolute;
+            left: 50%; top: 50%;
+            width: 2.5vmin; height: 2.5vmin;
+            background: #3b82f6;
+            border: 0.2vmin solid white;
+            border-radius: 50%;
+            cursor: grab;
+            transform-origin: center;
+            z-index: 10;
+            pointer-events: auto;
+        }
+        .mini-earth:active { cursor: grabbing; }
+
+        .draggable-value {
+            cursor: col-resize;
+            border-bottom: 1px dashed rgba(255,255,255,0.3);
+            transition: color 0.2s;
+        }
+        .draggable-value:hover { color: #fbbf24; border-bottom-color: #fbbf24; }
+        .draggable-value:active { cursor: grabbing; color: #38bdf8; border-bottom-color: #38bdf8; }
+
+        /* Options Panel - Centered */
+        #optionsPanel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            width: 320px; 
+            max-width: 90vw; 
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            z-index: 150;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            max-height: 85vh;
+            overflow-y: auto;
+            cursor: default;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+        #optionsPanel.open { 
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 32px;
+            height: 18px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: rgba(255,255,255,0.1);
+            transition: .3s;
+            border-radius: 20px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 12px;
+            width: 12px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #38bdf8; }
+        input.prayer-switch:checked + .slider { background-color: #10b981; }
+        input.orbit-switch:checked + .slider { background-color: #3b82f6; }
+        input.roman-switch:checked + .slider { background-color: #fbbf24; }
+        input.greek-switch:checked + .slider { background-color: #f97316; } 
+        input.uv-switch:checked + .slider { background-color: #d946ef; } 
+        input:checked + .slider:before { transform: translateX(14px); }
+
+        .list-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            color: #94a3b8;
+        }
+        
+        /* Dial Ticks */
+        .dial-tick {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform-origin: center;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+        .dial-tick.h-24 { width: 4px; height: 36px; background-color: #fbbf24; box-shadow: 0 0 12px rgba(251, 191, 36, 0.8); z-index: 10; }
+        .dial-tick.h-12 { width: 4px; height: 30px; background-color: rgba(255, 255, 255, 0.95); z-index: 9; }
+        .dial-tick.h-6 { width: 3px; height: 24px; background-color: rgba(255, 255, 255, 0.85); z-index: 8; }
+        .dial-tick.h-3 { width: 3px; height: 22px; background-color: rgba(255, 255, 255, 0.85); z-index: 7; }
+        .dial-tick.h-1 { width: 2px; height: 16px; background-color: rgba(255, 255, 255, 0.7); z-index: 6; }
+        .dial-tick.am.h-1 { background-color: rgba(203, 213, 225, 0.6); } 
+        .dial-tick.pm.h-1 { background-color: rgba(253, 186, 116, 0.6); } 
+        
+        /* Horizon Ring */
+        .horizon-ring {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%; 
+            height: 60%;
+            border: 1px dashed rgba(56, 189, 248, 0.2);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 3;
+            transition: opacity 0.3s ease; 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="optionsPanel">
+        <h2 class="text-amber-500 text-xs font-bold uppercase tracking-widest mb-4 text-center">Display Options</h2>
+        
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4 mb-4">
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Show Date</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleHUD" onchange="updateVisibility()" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Show Moon</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleMoon" onchange="updateVisibility()" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Location</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleLocation" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Sun / Earth</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleMiniOrbit" class="orbit-switch" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">24h Dial</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleDial" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Earth's Orbit</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleOrbit" class="orbit-switch" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Solar Trajectories</span>
+                <label class="switch">
+                    <input type="checkbox" id="togglePath" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Roman Time</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleRoman" class="roman-switch" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Greek Time</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleGreek" class="greek-switch" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">UVA / UVB</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleUV" class="uv-switch" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Twilight</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleLight" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-300">Prayer Times</span>
+                <label class="switch">
+                    <input type="checkbox" id="togglePrayer" class="prayer-switch" onchange="updateVisibility()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div id="lightList" class="mb-4 hidden border-t border-slate-700/50 pt-2 grid grid-cols-2 gap-x-4"></div>
+        <div id="prayerList" class="hidden border-t border-slate-700/50 pt-2 grid grid-cols-2 gap-x-4 mb-2"></div>
+        
+        <div id="prayerSettings" class="hidden text-xs">
+            <div class="mb-2">
+                <label class="block text-slate-500 mb-1">Calc Method</label>
+                <select id="prayerMethod" onchange="update()" class="w-full bg-slate-800 border border-slate-600 rounded px-1 py-1 text-white outline-none">
+                    <option value="MWL">Muslim World League</option>
+                    <option value="ISNA">ISNA</option>
+                    <option value="Egypt">Egypt</option>
+                    <option value="Makkah">Makkah</option>
+                    <option value="Karachi">Karachi</option>
+                    <option value="Tehran">Tehran</option>
+                    <option value="Jafari">Jafari</option>
+                </select>
+            </div>
+            <div class="mb-2">
+                <label class="block text-slate-500 mb-1">Asr Method</label>
+                <select id="asrMethod" onchange="update()" class="w-full bg-slate-800 border border-slate-600 rounded px-1 py-1 text-white outline-none">
+                    <option value="Standard">Standard</option>
+                    <option value="Hanafi">Hanafi</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Location HUD -->
+    <div id="locationHUD" class="hud-container">
+        <div class="flex gap-4 text-xs text-slate-200">
+            <div>
+                <span class="text-slate-500 mr-1 text-[1vmin]">LAT</span>
+                <span id="displayLat" class="draggable-value font-mono text-[1.2vmin]">--</span>
+            </div>
+            <div>
+                <span class="text-slate-500 mr-1 text-[1vmin]">LNG</span>
+                <span id="displayLng" class="draggable-value font-mono text-[1.2vmin]">--</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="clock-container" id="clock">
+        <div class="sky-gradient" id="sky"></div>
+        <div class="horizon-ring" id="horizonRing"></div>
+
+        <div id="centerDate">--</div>
+
+        <svg id="pathOverlay" class="absolute inset-0 w-full h-full pointer-events-none hidden-layer" viewBox="-50 -50 100 100" style="z-index: 2;">
+            <path id="summerPath" d="" fill="none" stroke="rgba(255, 255, 255, 0.15)" stroke-width="0.3" stroke-dasharray="2 4" />
+            <path id="winterPath" d="" fill="none" stroke="rgba(255, 255, 255, 0.15)" stroke-width="0.3" stroke-dasharray="2 4" />
+            <path id="solarPath" d="" fill="none" stroke="rgba(251, 191, 36, 0.5)" stroke-width="0.6" stroke-dasharray="0" />
+            <path id="analemmaPath" d="" fill="none" stroke="rgba(255, 255, 255, 0.2)" stroke-width="0.4" />
+        </svg>
+
+        <svg id="ringsSVG" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="-100 -100 200 200">
+            <g id="romanLayer" class="hidden-layer">
+                <g id="romanDayGroup"></g>
+                <g id="romanNightGroup"></g>
+            </g>
+            <g id="greekLayer" class="hidden-layer">
+                <g id="greekDayGroup"></g>
+                <g id="greekNightGroup"></g>
+            </g>
+            <g id="uvOverlay" class="hidden-layer"></g>
+            <g id="lightOverlay" class="hidden-layer"></g>
+            <g id="prayerOverlay" class="hidden-layer"></g>
+        </svg>
+
+        <div id="dialOverlay" class="hidden-layer"></div>
+        
+        <div id="orbitOverlay" class="hidden-layer">
+            <div class="orbit-track" id="orbitTrack"></div>
+            <div class="earth-marker" id="earthMarker" title="Drag to change date"></div>
+        </div>
+
+        <div class="hand" id="sunHand">
+            <div class="sun-disc" id="sunDisc">
+                <!-- Sun / Earth Map -->
+                <div id="miniOrbitGroup" class="hidden-layer">
+                    <div class="mini-orbit-track"></div>
+                    
+                    <div class="mini-tick" style="transform: translate(-50%, -50%) rotate(0deg) translateY(-8vmin)" title="Summer Solstice"></div>
+                    <div class="mini-tick" style="transform: translate(-50%, -50%) rotate(91.7deg) translateY(-8vmin)" title="Autumnal Equinox"></div>
+                    <div class="mini-tick" style="transform: translate(-50%, -50%) rotate(180.4deg) translateY(-8vmin)" title="Winter Solstice"></div>
+                    <div class="mini-tick" style="transform: translate(-50%, -50%) rotate(268.1deg) translateY(-8vmin)" title="Vernal Equinox"></div>
+                    
+                    <div id="miniEarthMarker" class="mini-earth" title="Drag to change date"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hand hidden-layer" id="moonHand">
+            <div class="moon-marker" id="moonMarker"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentLat = 32.7767;
+        let currentLng = -96.7970;
+        const DEG2RAD = Math.PI / 180;
+        
+        let overrideDate = null;
+        let isDraggingTime = false;
+        let isDraggingEarth = false;
+        let isDraggingMiniEarth = false;
+        let isDraggingLat = false;
+        let isDraggingLng = false;
+        let lastAngle = null;
+        let dragSolarOffset = null; 
+        let lastDragX = 0;
+
+        function updateLocation() {
+            update();
+        }
+
+        function safeGetChecked(id) {
+            const el = document.getElementById(id);
+            return el ? el.checked : false;
+        }
+
+        function updateVisibility() {
+            const toggleLayer = (layerId, checkId) => {
+                const layer = document.getElementById(layerId);
+                const checkbox = document.getElementById(checkId);
+                if (layer && checkbox) {
+                    layer.classList.toggle('hidden-layer', !checkbox.checked);
+                }
+            };
+
+            toggleLayer('dialOverlay', 'toggleDial');
+            toggleLayer('lightOverlay', 'toggleLight');
+            toggleLayer('prayerOverlay', 'togglePrayer');
+            toggleLayer('orbitOverlay', 'toggleOrbit');
+            toggleLayer('romanLayer', 'toggleRoman');
+            toggleLayer('greekLayer', 'toggleGreek');
+            toggleLayer('uvOverlay', 'toggleUV');
+            toggleLayer('pathOverlay', 'togglePath');
+            
+            toggleLayer('horizonRing', 'toggleDial');
+            toggleLayer('miniOrbitGroup', 'toggleMiniOrbit');
+            
+            const dateElement = document.getElementById('centerDate');
+            if (dateElement) {
+                if (safeGetChecked('toggleHUD')) dateElement.style.opacity = '1';
+                else dateElement.style.opacity = '0';
+            }
+
+            const moonHand = document.getElementById('moonHand');
+            if (moonHand) {
+                if (safeGetChecked('toggleMoon')) moonHand.classList.remove('hidden-layer');
+                else moonHand.classList.add('hidden-layer');
+            }
+
+            const locHud = document.getElementById('locationHUD');
+            if (locHud) {
+                if (safeGetChecked('toggleLocation')) locHud.classList.add('visible-persistent');
+                else locHud.classList.remove('visible-persistent');
+            }
+
+            const lightList = document.getElementById('lightList');
+            if (lightList) lightList.style.display = safeGetChecked('toggleLight') ? 'grid' : 'none';
+            
+            const prayerList = document.getElementById('prayerList');
+            const prayerSettings = document.getElementById('prayerSettings');
+            const showPrayer = safeGetChecked('togglePrayer');
+            
+            if (prayerList) prayerList.style.display = showPrayer ? 'grid' : 'none';
+            if (prayerSettings) prayerSettings.style.display = showPrayer ? 'block' : 'none';
+            
+            if(safeGetChecked('toggleLight') || showPrayer || safeGetChecked('toggleRoman') || safeGetChecked('toggleGreek') || safeGetChecked('toggleUV') || safeGetChecked('toggleMiniOrbit')) {
+                update(); 
+            }
+        }
+
+        // SVG Moon Phase Generator
+        function getMoonSVG(phase) {
+            let svg = `<svg viewBox="-100 -100 200 200" style="width: 100%; height: 100%; filter: drop-shadow(0 0 0.5vmin rgba(226,232,240,0.2));" xmlns="http://www.w3.org/2000/svg">`;
+            
+            // Define craters once to reuse on both dark and light sides
+            const craters = `
+                <circle cx="-30" cy="-40" r="16" />
+                <circle cx="45" cy="-25" r="22" />
+                <circle cx="15" cy="45" r="18" />
+                <circle cx="-45" cy="15" r="12" />
+                <circle cx="55" cy="35" r="10" />
+                <circle cx="-15" cy="-10" r="28" />
+                <circle cx="20" cy="5" r="8" />
+            `;
+
+            svg += `<defs>
+                <g id="crater-group">${craters}</g>
+            </defs>`;
+
+            // Base dark side of the moon (Earthshine)
+            svg += `<circle cx="0" cy="0" r="98" fill="#020617" stroke="#1e293b" stroke-width="2"/>`; 
+            svg += `<use href="#crater-group" fill="#000000" opacity="0.5"/>`;
+
+            // Calculate the radius of the terminator ellipse
+            let rx = 98 * Math.abs(Math.cos(phase * 2 * Math.PI));
+            let outerSweep, innerSweep;
+
+            if (phase <= 0.25) { // Waxing Crescent 
+                outerSweep = 1; innerSweep = 1; 
+            } else if (phase <= 0.5) { // Waxing Gibbous
+                outerSweep = 1; innerSweep = 0; 
+            } else if (phase <= 0.75) { // Waning Gibbous
+                outerSweep = 0; innerSweep = 1; 
+            } else { // Waning Crescent
+                outerSweep = 0; innerSweep = 0; 
+            }
+
+            // Define the shape of the light side
+            let path = '';
+            if (phase > 0 && phase < 1 && phase !== 0.5) {
+                path = `M 0 -98 A 98 98 0 0 ${outerSweep} 0 98 A ${rx} 98 0 0 ${innerSweep} 0 -98 Z`;
+            } else if (phase === 0.5) {
+                path = `M 0 -98 A 98 98 0 0 1 0 98 A 98 98 0 0 1 0 -98 Z`; // Exact full moon
+            }
+
+            // Draw the illuminated side masked to exactly match the phase curve
+            if (path) {
+                svg += `
+                <clipPath id="phaseClip">
+                    <path d="${path}"/>
+                </clipPath>
+                <g clip-path="url(#phaseClip)">
+                    <circle cx="0" cy="0" r="98" fill="#cbd5e1" />
+                    <use href="#crater-group" fill="#94a3b8" opacity="0.8"/>
+                </g>`;
+            }
+
+            svg += `</svg>`;
+            return svg;
+        }
+
+        function getSolarNoonMinutes(date) {
+            const startOfYear = new Date(date.getFullYear(), 0, 0);
+            const n = Math.floor((date - startOfYear) / (1000 * 60 * 60 * 24));
+            const b = (360 / 365) * (n - 81);
+            const eot = 9.87 * Math.sin(2 * b * DEG2RAD) - 7.53 * Math.cos(b * DEG2RAD) - 1.5 * Math.sin(b * DEG2RAD);
+            
+            const standardMeridian = Math.round(currentLng / 15) * 15;
+            let sn = 720 - 4 * (currentLng - standardMeridian) - eot;
+            
+            const checkDate = new Date(date);
+            checkDate.setHours(12, 0, 0);
+            const janOffset = new Date(date.getFullYear(), 0, 1).getTimezoneOffset();
+            const currentOffset = checkDate.getTimezoneOffset();
+            if (currentOffset < janOffset) sn += 60;
+            
+            return sn;
+        }
+
+        function getMoonData(date) {
+            const cycle = 29.5305882;
+            const knownNewMoon = new Date(2000, 0, 6, 18, 14, 0); 
+            const diffTime = date.getTime() - knownNewMoon.getTime();
+            const daysSince = diffTime / (1000 * 3600 * 24);
+            const phase = (daysSince % cycle) / cycle;
+            
+            const illum = 0.5 * (1 - Math.cos(phase * 2 * Math.PI));
+
+            // Size variation based on Anomalistic Month (Perigee to Perigee)
+            const anomalisticCycle = 27.55455;
+            const knownPerigee = new Date(1999, 11, 22, 10, 55, 0); 
+            const diffPerigee = date.getTime() - knownPerigee.getTime();
+            const anomalisticPhase = ((diffPerigee / (1000 * 3600 * 24)) % anomalisticCycle) / anomalisticCycle;
+            
+            // Moon's apparent size varies by roughly +/- 7% from its average size
+            const moonScale = 1 + 0.07 * Math.cos(anomalisticPhase * 2 * Math.PI); 
+
+            return { illum, phase, moonScale };
+        }
+
+        function getSunData(date) {
+            const sn = getSolarNoonMinutes(date);
+            const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
+            const decl = 23.45 * Math.sin(DEG2RAD * (360 / 365) * (dayOfYear + 284));
+            
+            // Size variation based on Earth's elliptical orbit
+            // Earth is closest to the sun (Perihelion) around Jan 3rd, appearing largest.
+            const sunScale = 1 + 0.017 * Math.cos((dayOfYear - 3) / 365.25 * 2 * Math.PI); 
+
+            const getHA = (alt) => {
+                const cosH = (Math.sin(alt * DEG2RAD) - Math.sin(currentLat * DEG2RAD) * Math.sin(decl * DEG2RAD)) / 
+                             (Math.cos(currentLat * DEG2RAD) * Math.cos(decl * DEG2RAD));
+                if (isNaN(cosH)) return 0; 
+                return Math.acos(Math.max(-1, Math.min(1, cosH))) / DEG2RAD; 
+            };
+
+            const method = document.getElementById('prayerMethod') ? document.getElementById('prayerMethod').value : 'MWL';
+            const asrMethod = document.getElementById('asrMethod') ? document.getElementById('asrMethod').value : 'Standard';
+
+            let fajrAng = -18;
+            let ishaAng = -17;
+            let ishaFixed = null;
+
+            switch(method) {
+                case 'ISNA': fajrAng = -15; ishaAng = -15; break;
+                case 'Egypt': fajrAng = -19.5; ishaAng = -17.5; break;
+                case 'Makkah': fajrAng = -18.5; ishaFixed = 90; break;
+                case 'Karachi': fajrAng = -18; ishaAng = -18; break;
+                case 'Tehran': fajrAng = -17.7; ishaAng = -14; break;
+                case 'Jafari': fajrAng = -16; ishaAng = -14; break;
+                case 'MWL': default: fajrAng = -18; ishaAng = -17; break;
+            }
+
+            const shadowFactor = asrMethod === 'Hanafi' ? 2 : 1;
+            const fajr = sn - getHA(fajrAng) / 0.25;
+            const sunrise = sn - getHA(-0.833) / 0.25;
+            const maghrib = sn + getHA(-0.833) / 0.25; 
+            
+            let isha;
+            if (ishaFixed !== null) isha = maghrib + ishaFixed; 
+            else isha = sn + getHA(ishaAng) / 0.25;
+            
+            const latDiff = Math.abs(currentLat - decl);
+            const asrAltRad = Math.atan(1 / (shadowFactor + Math.tan(latDiff * DEG2RAD)));
+            const asrAlt = asrAltRad / DEG2RAD;
+            const asr = sn + getHA(asrAlt) / 0.25;
+
+            const prayers = { fajr: fajr, sunrise: sunrise, dhuhr: sn, asr: asr, maghrib: maghrib, isha: isha };
+            const lights = {
+                'Astro Dawn': sn - getHA(-18) / 0.25,
+                'Naut Dawn': sn - getHA(-12) / 0.25,
+                'Civil Dawn': sn - getHA(-6) / 0.25,
+                'Blue Dawn': sn - getHA(-4) / 0.25, 
+                'Sunrise': sn - getHA(-0.833) / 0.25,
+                'Sunset': sn + getHA(-0.833) / 0.25,
+                'Blue Dusk': sn + getHA(-4) / 0.25, 
+                'Civil Dusk': sn + getHA(-6) / 0.25,
+                'Naut Dusk': sn + getHA(-12) / 0.25,
+                'Astro Dusk': sn + getHA(-18) / 0.25
+            };
+
+            const noonAlt = 90 - Math.abs(currentLat - decl);
+            const sunriseAngle = -getHA(-0.833);
+            const sunsetAngle = getHA(-0.833);
+            
+            const uvaAngle = getHA(0);
+            const uvbAngle = getHA(30); 
+
+            return { prayers, lights, sn, noonAlt, dayOfYear, decl, sunriseAngle, sunsetAngle, uvaAngle, uvbAngle, sunScale };
+        }
+
+        function formatTime(min) {
+            let h = Math.floor(min / 60);
+            let m = Math.floor(min % 60);
+            if (h >= 24) h -= 24; if (h < 0) h += 24;
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${h}:${m.toString().padStart(2, '0')} ${ampm}`;
+        }
+
+        function createDial() {
+            const dial = document.getElementById('dialOverlay');
+            if (!dial) return;
+            dial.innerHTML = '';
+            const radius = document.getElementById('clock').offsetWidth / 2;
+            const tickDist = radius * 0.9; 
+            
+            for (let i = 0; i < 24; i++) {
+                const angle = (i - 12) * 15;
+                const tick = document.createElement('div');
+                tick.className = 'dial-tick';
+                tick.classList.add(i < 12 ? 'am' : 'pm');
+
+                if (i === 0) tick.classList.add('h-24');
+                else if (i === 12) tick.classList.add('h-12');
+                else if (i % 6 === 0) tick.classList.add('h-6');
+                else if (i % 3 === 0) tick.classList.add('h-3');
+                else tick.classList.add('h-1');
+                
+                tick.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(-${tickDist}px)`;
+                dial.appendChild(tick);
+            }
+        }
+
+        function createOrbitMarkers() {
+            const track = document.getElementById('orbitTrack');
+            if (!track) return;
+            track.innerHTML = ''; 
+            const markers = [
+                { angle: 0, label: 'Summer' },   
+                { angle: 91.7, label: 'Autumn' },
+                { angle: 180.4, label: 'Winter' },
+                { angle: 268.1, label: 'Spring' } 
+            ];
+            markers.forEach(m => {
+                const container = document.createElement('div');
+                container.className = 'season-tick-container';
+                container.style.transform = `rotate(${m.angle}deg)`;
+                const tick = document.createElement('div');
+                tick.className = 'season-tick';
+                container.appendChild(tick);
+                track.appendChild(container);
+            });
+        }
+
+        function polarToCartesian(centerX, centerY, radius, angleInDegrees) {
+            const angleInRadians = (angleInDegrees - 90) * Math.PI / 180.0;
+            return {
+                x: centerX + (radius * Math.cos(angleInRadians)),
+                y: centerY + (radius * Math.sin(angleInRadians))
+            };
+        }
+
+        function describeArc(x, y, radius, startAngle, endAngle, sweep){
+            const start = polarToCartesian(x, y, radius, startAngle); 
+            const end = polarToCartesian(x, y, radius, endAngle);
+            const largeArcFlag = Math.abs(endAngle - startAngle) <= 180 ? "0" : "1";
+            return [
+                "M", start.x, start.y, 
+                "A", radius, radius, 0, largeArcFlag, sweep, end.x, end.y
+            ].join(" ");
+        }
+
+        function drawTick(group, angle, radius, type, color, width) {
+            const start = polarToCartesian(0, 0, radius - 2, angle);
+            const end = polarToCartesian(0, 0, radius + 2, angle);
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", start.x);
+            line.setAttribute("y1", start.y);
+            line.setAttribute("x2", end.x);
+            line.setAttribute("y2", end.y);
+            line.setAttribute("class", `ring-tick ${type}`);
+            line.setAttribute("stroke", color);
+            line.setAttribute("stroke-width", width);
+            group.appendChild(line);
+        }
+
+        function updateLists(data) {
+            const prayerList = document.getElementById('prayerList');
+            const lightList = document.getElementById('lightList');
+
+            if(safeGetChecked('togglePrayer')) {
+                prayerList.innerHTML = '';
+                Object.entries(data.prayers).forEach(([key, time]) => {
+                    const row = document.createElement('div');
+                    row.className = 'list-row';
+                    row.innerHTML = `<span class="text-emerald-400 font-bold uppercase">${key}</span><span class="text-emerald-400 font-mono">${formatTime(time)}</span>`;
+                    prayerList.appendChild(row);
+                });
+            }
+
+            if(safeGetChecked('toggleLight')) {
+                lightList.innerHTML = '';
+                Object.entries(data.lights).forEach(([key, time]) => {
+                    const row = document.createElement('div');
+                    row.className = 'list-row';
+                    row.innerHTML = `<span class="text-sky-400 font-bold uppercase">${key}</span><span class="text-sky-400 font-mono">${formatTime(time)}</span>`;
+                    lightList.appendChild(row);
+                });
+            }
+        }
+
+        function updateRings(sn, data) {
+            const getAngle = (t) => (t - sn) * 0.25;
+            const lGroup = document.getElementById('lightOverlay');
+            lGroup.innerHTML = '';
+            
+            if(safeGetChecked('toggleLight')) {
+                const r = 88; 
+                const color = "#38bdf8";
+                const blueColor = "#4f46e5";
+
+                const ss = getAngle(data.lights['Sunset']);
+                const blueDusk = getAngle(data.lights['Blue Dusk']);
+                const civDusk = getAngle(data.lights['Civil Dusk']);
+                
+                const arcGoldenE = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                arcGoldenE.setAttribute("d", describeArc(0, 0, r, ss, blueDusk, 1));
+                arcGoldenE.setAttribute("class", "light-arc");
+                arcGoldenE.setAttribute("stroke", color);
+                arcGoldenE.setAttribute("opacity", "0.4");
+                lGroup.appendChild(arcGoldenE);
+
+                const arcBlueE = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                arcBlueE.setAttribute("d", describeArc(0, 0, r, blueDusk, civDusk, 1));
+                arcBlueE.setAttribute("class", "blue-hour-arc");
+                arcBlueE.setAttribute("stroke", blueColor);
+                lGroup.appendChild(arcBlueE);
+
+                const civDawn = getAngle(data.lights['Civil Dawn']); 
+                const blueDawn = getAngle(data.lights['Blue Dawn']); 
+                const sr = getAngle(data.lights['Sunrise']);
+                
+                const arcBlueM = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                arcBlueM.setAttribute("d", describeArc(0, 0, r, civDawn, blueDawn, 1));
+                arcBlueM.setAttribute("class", "blue-hour-arc");
+                arcBlueM.setAttribute("stroke", blueColor);
+                lGroup.appendChild(arcBlueM);
+
+                const arcGoldenM = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                arcGoldenM.setAttribute("d", describeArc(0, 0, r, blueDawn, sr, 1));
+                arcGoldenM.setAttribute("class", "light-arc");
+                arcGoldenM.setAttribute("stroke", color);
+                arcGoldenM.setAttribute("opacity", "0.4");
+                lGroup.appendChild(arcGoldenM);
+
+                Object.entries(data.lights).forEach(([k, t]) => {
+                    let tickColor = color;
+                    if(k.includes('Blue')) tickColor = blueColor;
+                    drawTick(lGroup, getAngle(t), r, 'light', tickColor, "1");
+                });
+            }
+
+            const pGroup = document.getElementById('prayerOverlay');
+            pGroup.innerHTML = '';
+            
+            if(safeGetChecked('togglePrayer')) {
+                const r = 72; 
+                const color = "#10b981";
+
+                const fajr = getAngle(data.prayers.fajr);
+                const sunrise = getAngle(data.prayers.sunrise);
+                const arcP1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                arcP1.setAttribute("d", describeArc(0, 0, r, fajr, sunrise, 1));
+                arcP1.setAttribute("class", "prayer-arc");
+                arcP1.setAttribute("stroke", color);
+                arcP1.setAttribute("stroke-width", "3");
+                arcP1.setAttribute("fill", "none");
+                arcP1.setAttribute("opacity", "0.6");
+                pGroup.appendChild(arcP1);
+
+                const dhuhr = getAngle(data.prayers.dhuhr); 
+                const isha = getAngle(data.prayers.isha);
+                const arcP2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                arcP2.setAttribute("d", describeArc(0, 0, r, dhuhr, isha, 1));
+                arcP2.setAttribute("class", "prayer-arc");
+                arcP2.setAttribute("stroke", color);
+                arcP2.setAttribute("stroke-width", "3");
+                arcP2.setAttribute("fill", "none");
+                arcP2.setAttribute("opacity", "0.6");
+                pGroup.appendChild(arcP2);
+
+                Object.values(data.prayers).forEach(t => {
+                    drawTick(pGroup, getAngle(t), r, 'prayer', color, "2");
+                });
+            }
+        }
+
+        function getPathPoints(decl) {
+            let d = "";
+            for (let h = -180; h <= 180; h += 5) {
+                const rad = h * DEG2RAD;
+                const sinElevation = Math.sin(currentLat * DEG2RAD) * Math.sin(decl * DEG2RAD) +
+                                     Math.cos(currentLat * DEG2RAD) * Math.cos(decl * DEG2RAD) * Math.cos(rad);
+                const elevation = Math.asin(sinElevation) / DEG2RAD;
+                const r = 30 + (elevation / 90) * 15;
+                const x = r * Math.sin(rad);
+                const y = -r * Math.cos(rad);
+                if (h === -180) d += `M ${x} ${y}`;
+                else d += ` L ${x} ${y}`;
+            }
+            return d + " Z";
+        }
+
+        function calculateAnalemma() {
+            let d = "";
+            for (let day = 0; day <= 365; day += 5) {
+                const decl = 23.45 * Math.sin(DEG2RAD * (360 / 365) * (day + 284));
+                const b = (360 / 365) * (day - 81);
+                const bRad = b * DEG2RAD;
+                const eot = 9.87 * Math.sin(2 * bRad) - 7.53 * Math.cos(bRad) - 1.5 * Math.sin(bRad);
+                const angle = eot * 0.25; 
+                const sinElev = Math.sin(currentLat * DEG2RAD) * Math.sin(decl * DEG2RAD) +
+                                Math.cos(currentLat * DEG2RAD) * Math.cos(decl * DEG2RAD); 
+                const elev = Math.asin(sinElev) / DEG2RAD;
+                const r = 30 + (elev / 90) * 15;
+                const rad = angle * DEG2RAD;
+                const x = r * Math.sin(rad);
+                const y = -r * Math.cos(rad);
+                if (day === 0) d += `M ${x} ${y}`;
+                else d += ` L ${x} ${y}`;
+            }
+            d += " Z";
+            return d;
+        }
+
+        function updateSolarPaths(sn, decl) {
+            if(!safeGetChecked('togglePath')) {
+                document.getElementById('solarPath').setAttribute('d', '');
+                document.getElementById('summerPath').setAttribute('d', '');
+                document.getElementById('winterPath').setAttribute('d', '');
+                document.getElementById('analemmaPath').setAttribute('d', '');
+                return;
+            }
+
+            document.getElementById('solarPath').setAttribute('d', getPathPoints(decl));
+            document.getElementById('summerPath').setAttribute('d', getPathPoints(23.45));
+            document.getElementById('winterPath').setAttribute('d', getPathPoints(-23.45));
+            document.getElementById('analemmaPath').setAttribute('d', calculateAnalemma());
+        }
+
+        function updateRomanOverlay(sunriseAngle, sunsetAngle) {
+            if (!safeGetChecked('toggleRoman')) return;
+
+            const dayGroup = document.getElementById('romanDayGroup');
+            const nightGroup = document.getElementById('romanNightGroup');
+            if(!dayGroup || !nightGroup) return;
+
+            dayGroup.innerHTML = '';
+            nightGroup.innerHTML = '';
+
+            const r = 80; 
+
+            // DAY ARC
+            const dayPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            dayPath.setAttribute("d", describeArc(0, 0, r, sunriseAngle, sunsetAngle, 1));
+            dayPath.setAttribute("class", "roman-arc roman-day");
+            dayPath.setAttribute("stroke", "#fbbf24");
+            dayPath.setAttribute("fill", "none");
+            dayPath.setAttribute("stroke-width", "3");
+            dayPath.setAttribute("opacity", "0.6");
+            dayGroup.appendChild(dayPath);
+            
+            const dayLength = sunsetAngle - sunriseAngle;
+            const dayStep = dayLength / 12;
+            for(let i=1; i<12; i++) {
+                drawTick(dayGroup, sunriseAngle + (i * dayStep), r, "day", "#fbbf24", "2");
+            }
+
+            // NIGHT ARC
+            const nightPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            const nightEndAngle = sunriseAngle + 360;
+            nightPath.setAttribute("d", describeArc(0, 0, r, sunsetAngle, nightEndAngle, 1));
+            nightPath.setAttribute("class", "roman-arc roman-night");
+            nightPath.setAttribute("stroke", "#475569");
+            nightPath.setAttribute("fill", "none");
+            nightPath.setAttribute("stroke-width", "3");
+            nightPath.setAttribute("opacity", "0.4");
+            nightGroup.appendChild(nightPath);
+
+            const nightLength = 360 - dayLength;
+            const nightStep = nightLength / 4;
+            for(let i=1; i<4; i++) {
+                drawTick(nightGroup, sunsetAngle + (i * nightStep), r, "night", "#475569", "3");
+            }
+        }
+        
+        function updateGreekOverlay(sunriseAngle, sunsetAngle) {
+            if (!safeGetChecked('toggleGreek')) return;
+
+            const dayGroup = document.getElementById('greekDayGroup');
+            const nightGroup = document.getElementById('greekNightGroup');
+            if(!dayGroup || !nightGroup) return;
+
+            dayGroup.innerHTML = '';
+            nightGroup.innerHTML = '';
+
+            const r = 76; 
+
+            // GREEK DAY ARC (12 Horai)
+            const dayPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            dayPath.setAttribute("d", describeArc(0, 0, r, sunriseAngle, sunsetAngle, 1));
+            dayPath.setAttribute("class", "ring-arc");
+            dayPath.setAttribute("stroke", "#f97316"); 
+            dayPath.setAttribute("stroke-width", "3");
+            dayPath.setAttribute("opacity", "0.6");
+            dayGroup.appendChild(dayPath);
+            
+            const dayLength = sunsetAngle - sunriseAngle;
+            const dayStep = dayLength / 12;
+            for(let i=1; i<12; i++) {
+                drawTick(dayGroup, sunriseAngle + (i * dayStep), r, "greek-day", "#f97316", "2");
+            }
+
+            // GREEK NIGHT ARC (3 Watches)
+            const nightPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            const nightEndAngle = sunriseAngle + 360;
+            nightPath.setAttribute("d", describeArc(0, 0, r, sunsetAngle, nightEndAngle, 1));
+            nightPath.setAttribute("class", "ring-arc");
+            nightPath.setAttribute("stroke", "#8b5cf6"); 
+            nightPath.setAttribute("stroke-width", "3");
+            nightPath.setAttribute("opacity", "0.5");
+            nightGroup.appendChild(nightPath);
+
+            const nightLength = 360 - dayLength;
+            const nightStep = nightLength / 3; 
+            for(let i=1; i<3; i++) {
+                drawTick(nightGroup, sunsetAngle + (i * nightStep), r, "greek-night", "#8b5cf6", "3");
+            }
+        }
+
+        function updateUVOverlay(uvaAngle, uvbAngle) {
+            const uvGroup = document.getElementById('uvOverlay');
+            if (!uvGroup) return;
+            uvGroup.innerHTML = '';
+            
+            if (!safeGetChecked('toggleUV')) return;
+
+            const r = 84; 
+            
+            if (uvaAngle > 0) {
+                const uvaPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                uvaPath.setAttribute("d", describeArc(0, 0, r, -uvaAngle, uvaAngle, 1));
+                uvaPath.setAttribute("fill", "none");
+                uvaPath.setAttribute("stroke", "#8b5cf6"); 
+                uvaPath.setAttribute("stroke-width", "4");
+                uvaPath.setAttribute("opacity", "0.4");
+                uvGroup.appendChild(uvaPath);
+            }
+
+            if (uvbAngle > 0) {
+                const uvbPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                uvbPath.setAttribute("d", describeArc(0, 0, r, -uvbAngle, uvbAngle, 1));
+                uvbPath.setAttribute("fill", "none");
+                uvbPath.setAttribute("stroke", "#d946ef"); 
+                uvbPath.setAttribute("stroke-width", "8");
+                uvbPath.setAttribute("opacity", "0.9");
+                uvbPath.style.filter = "drop-shadow(0 0 4px #d946ef)";
+                uvGroup.appendChild(uvbPath);
+            }
+        }
+
+        function update() {
+            const now = overrideDate || new Date();
+            const data = getSunData(now);
+            const moon = getMoonData(now);
+            const sn = data.sn;
+            const currentTime = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+
+            // Update Sun Hand
+            const handRotation = (currentTime - sn) * 0.25;
+            const sunHand = document.getElementById('sunHand');
+            sunHand.style.transform = `translateX(-50%) rotate(${handRotation}deg)`;
+            
+            const hourAngleRad = (currentTime - sn) * 0.25 * DEG2RAD;
+            const sinElevation = Math.sin(currentLat * DEG2RAD) * Math.sin(data.decl * DEG2RAD) +
+                                 Math.cos(currentLat * DEG2RAD) * Math.cos(data.decl * DEG2RAD) * Math.cos(hourAngleRad);
+            const elevation = Math.asin(sinElevation) / DEG2RAD;
+
+            const handLen = 30 + (elevation / 90) * 15;
+            sunHand.style.height = `${handLen}%`;
+            
+            // Counter-rotate the Sun/Earth mini orbit so "Summer" points UP on the screen
+            const miniOrbitGroup = document.getElementById('miniOrbitGroup');
+            if (miniOrbitGroup) {
+                miniOrbitGroup.style.transform = `translate(-50%, -50%) rotate(${-handRotation}deg)`;
+            }
+
+            // Atmospheric washout for the SUN (dims at night)
+            let sunIntensity = 1.0;
+            if (elevation > 0) {
+                sunIntensity = 1.0; 
+            } else if (elevation > -12) {
+                sunIntensity = 0.15 + 0.85 * ((12 + elevation) / 12); 
+            } else {
+                sunIntensity = 0.15; 
+            }
+            
+            const sunDisc = document.getElementById('sunDisc');
+            sunDisc.style.transform = `translate(-50%, -50%) scale(${data.sunScale})`;
+            sunDisc.style.background = `rgba(251, 191, 36, ${sunIntensity})`;
+            sunDisc.style.boxShadow = `0 0 3.5vmin rgba(251, 191, 36, ${sunIntensity})`;
+            sunDisc.style.border = `1px solid rgba(251, 191, 36, ${Math.max(0.4, sunIntensity)})`;
+
+            // Update Moon Hand
+            const moonAngleOffset = -(moon.phase * 360); 
+            const moonRotation = handRotation + moonAngleOffset;
+            
+            const moonDecl = data.decl * Math.cos(moon.phase * 2 * Math.PI);
+            
+            const moonHourAngleRad = moonRotation * DEG2RAD;
+            const sinMoonElevation = Math.sin(currentLat * DEG2RAD) * Math.sin(moonDecl * DEG2RAD) +
+                                     Math.cos(currentLat * DEG2RAD) * Math.cos(moonDecl * DEG2RAD) * Math.cos(moonHourAngleRad);
+            const moonElevation = Math.asin(sinMoonElevation) / DEG2RAD;
+            const moonHandLen = 30 + (moonElevation / 90) * 15;
+
+            const moonHand = document.getElementById('moonHand');
+            moonHand.style.transform = `translateX(-50%) rotate(${moonRotation}deg)`;
+            moonHand.style.height = `${moonHandLen}%`;
+            
+            // Generate and inject the SVG Moon
+            const moonMarker = document.getElementById('moonMarker');
+            moonMarker.innerHTML = getMoonSVG(moon.phase);
+            
+            // Counter-rotate the moon itself so the phase drawing is always correctly oriented relative to the user's screen
+            // Apply Dynamic Scale based on Anomalistic Month
+            moonMarker.style.transform = `translate(-50%, -50%) rotate(${-moonRotation}deg) scale(${moon.moonScale})`;
+
+            // Atmospheric washout: Fade the moon when it rotates into the daylight (blue) section of the dial
+            const sinSunElevAtMoon = Math.sin(currentLat * DEG2RAD) * Math.sin(data.decl * DEG2RAD) +
+                                     Math.cos(currentLat * DEG2RAD) * Math.cos(data.decl * DEG2RAD) * Math.cos(moonHourAngleRad);
+            const sunElevAtMoon = Math.asin(sinSunElevAtMoon) / DEG2RAD;
+
+            let moonOpacity = 1.0;
+            if (sunElevAtMoon > 0) {
+                moonOpacity = 0.35; 
+            } else if (sunElevAtMoon > -12) {
+                moonOpacity = 0.35 + 0.65 * ((-sunElevAtMoon) / 12); 
+            }
+            moonMarker.style.opacity = moonOpacity;
+
+            updateSolarPaths(sn, data.decl);
+            updateRomanOverlay(data.sunriseAngle, data.sunsetAngle);
+            updateGreekOverlay(data.sunriseAngle, data.sunsetAngle);
+            updateUVOverlay(data.uvaAngle, data.uvbAngle);
+            updateRings(sn, data);
+            updateLists(data);
+
+            const dialRotation = (720 - sn) * 0.25;
+            document.getElementById('dialOverlay').style.transform = `rotate(${dialRotation}deg)`;
+
+            const earthAngle = ((data.dayOfYear - 172) / 365.25) * 360;
+            const earthRad = (earthAngle - 90) * DEG2RAD;
+            
+            // Main Earth Orbit Track (Outside Sun Paths)
+            const orbitRadius = document.getElementById('clock').offsetWidth * 0.94 / 2;
+            const earthMarker = document.getElementById('earthMarker');
+            earthMarker.style.transform = `translate(${Math.cos(earthRad) * orbitRadius}px, ${Math.sin(earthRad) * orbitRadius}px) translate(-50%, -50%)`;
+
+            // Mini Earth Orbit Track (Around the Sun)
+            const miniOrbitRadius = miniOrbitGroup ? miniOrbitGroup.offsetWidth / 2 : 0;
+            const actualMiniRadius = miniOrbitRadius > 0 ? miniOrbitRadius : (Math.min(window.innerWidth, window.innerHeight) * 0.16) / 2;
+            const miniEarthMarker = document.getElementById('miniEarthMarker');
+            if (miniEarthMarker) {
+                miniEarthMarker.style.transform = `translate(${Math.cos(earthRad) * actualMiniRadius}px, ${Math.sin(earthRad) * actualMiniRadius}px) translate(-50%, -50%)`;
+            }
+
+            const n = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+            const declDay = 23.45 * Math.sin(DEG2RAD * (360 / 365) * (n + 284));
+            const getDayDeg = (alt) => {
+                const val = (Math.sin(alt * DEG2RAD) - Math.sin(currentLat * DEG2RAD) * Math.sin(declDay * DEG2RAD)) / (Math.cos(currentLat * DEG2RAD) * Math.cos(declDay * DEG2RAD));
+                if (isNaN(val)) return 0;
+                return Math.acos(Math.max(-1, Math.min(1, val))) / DEG2RAD;
+            }
+            
+            const d = getDayDeg(-0.833) * 0.25 * 4;
+            const c = getDayDeg(-6);
+            const nt = getDayDeg(-12);
+            const a = getDayDeg(-18);
+            
+            const r = Math.round(2 + (28 * moon.illum));
+            const g = Math.round(6 + (35 * moon.illum));
+            const b = Math.round(23 + (36 * moon.illum));
+            const nightHex = `rgb(${r}, ${g}, ${b})`;
+
+            document.getElementById('sky').style.background = `conic-gradient(from 0deg, 
+                #7dd3fc 0deg, 
+                #7dd3fc ${d}deg, 
+                #fb923c ${c}deg, 
+                #1e1b4b ${nt}deg, 
+                ${nightHex} ${a}deg, 
+                ${nightHex} ${360-a}deg, 
+                #1e1b4b ${360-nt}deg, 
+                #fb923c ${360-c}deg, 
+                #7dd3fc ${360-d}deg, 
+                #7dd3fc 360deg)`;
+
+            // Elegant, stacked date and time rendering
+            const centerDateEl = document.getElementById('centerDate');
+            if (isDraggingTime) {
+                centerDateEl.innerHTML = formatTime(currentTime);
+            } else {
+                const m = now.toLocaleDateString('en-US', { month: 'long' });
+                const dayNum = now.getDate();
+                centerDateEl.innerHTML = `<div style="display: flex; flex-direction: column; align-items: center; line-height: 0.9;">
+                    <span style="font-size: 0.45em; font-weight: 500; letter-spacing: 0.2em; opacity: 0.8; margin-bottom: 0;">${m}</span>
+                    <span style="font-size: 1.2em;">${dayNum}</span>
+                </div>`;
+            }
+
+            document.getElementById('displayLat').innerText = currentLat.toFixed(4);
+            document.getElementById('displayLng').innerText = currentLng.toFixed(4);
+        }
+
+        const clock = document.getElementById('clock');
+        const earthMarker = document.getElementById('earthMarker');
+        const miniEarthMarker = document.getElementById('miniEarthMarker');
+        const dispLat = document.getElementById('displayLat');
+        const dispLng = document.getElementById('displayLng');
+
+        // Feature: Zero-Motion Force Drag Trigger
+        function forceFullUpdate() {
+            const base = overrideDate || new Date();
+            base.setMinutes(base.getMinutes() + 0); 
+            overrideDate = new Date(base);
+            createDial();
+            createOrbitMarkers();
+            update();
+        }
+
+        function initLocDrag(elem, isLat) {
+            const startDrag = (e) => {
+                e.stopPropagation();
+                if(isLat) isDraggingLat = true; else isDraggingLng = true;
+                lastDragX = e.touches ? e.touches[0].clientX : e.clientX;
+                elem.style.color = '#38bdf8';
+            };
+            elem.addEventListener('mousedown', startDrag);
+            elem.addEventListener('touchstart', (e) => { e.preventDefault(); startDrag(e); }, {passive:false});
+        }
+        initLocDrag(dispLat, true);
+        initLocDrag(dispLng, false);
+
+        function startEarthDragCommon(e, isMini) {
+            e.stopPropagation();
+            if (!isMini && document.getElementById('orbitOverlay').classList.contains('hidden-layer')) return;
+
+            if (isMini) isDraggingMiniEarth = true;
+            else isDraggingEarth = true;
+            
+            if(!isMini) document.getElementById('orbitOverlay').classList.add('dragging');
+            
+            const base = overrideDate || new Date();
+            const sn = getSolarNoonMinutes(base);
+            const currentTotalMinutes = base.getHours() * 60 + base.getMinutes();
+            dragSolarOffset = currentTotalMinutes - sn; 
+            
+            if(isMini) onMiniEarthMove(e);
+            else onEarthMove(e);
+        }
+
+        earthMarker.addEventListener('mousedown', (e) => startEarthDragCommon(e, false));
+        earthMarker.addEventListener('touchstart', (e) => { e.preventDefault(); startEarthDragCommon(e, false); }, {passive: false});
+
+        miniEarthMarker.addEventListener('mousedown', (e) => startEarthDragCommon(e, true));
+        miniEarthMarker.addEventListener('touchstart', (e) => { e.preventDefault(); startEarthDragCommon(e, true); }, {passive: false});
+
+        function onEarthMove(e) {
+            if (!isDraggingEarth) return;
+            const rect = clock.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            applyEarthDrag(clientX, clientY, cx, cy);
+        }
+
+        function onMiniEarthMove(e) {
+            if (!isDraggingMiniEarth) return;
+            const group = document.getElementById('miniOrbitGroup');
+            const rect = group.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            applyEarthDrag(clientX, clientY, cx, cy);
+        }
+
+        function applyEarthDrag(clientX, clientY, cx, cy) {
+            let angle = Math.atan2(clientX - cx, -(clientY - cy)) / DEG2RAD;
+            if (angle < 0) angle += 360;
+
+            let dayOfYear = Math.round((angle / 360 * 365.25) + 172);
+            if (dayOfYear > 366) dayOfYear -= 365;
+
+            const base = overrideDate || new Date();
+            const year = base.getFullYear();
+            const newDate = new Date(year, 0, 0); 
+            newDate.setDate(newDate.getDate() + dayOfYear);
+            
+            const newSn = getSolarNoonMinutes(newDate);
+            const newTotalMinutes = newSn + dragSolarOffset;
+            
+            newDate.setHours(0, newTotalMinutes, 0);
+            overrideDate = newDate;
+            update();
+        }
+
+        clock.addEventListener('mousedown', (e) => {
+            if (e.target.closest('#earthMarker') || e.target.closest('#miniEarthMarker')) return;
+            isDraggingTime = true; lastAngle = null; 
+            document.getElementById('clock').classList.add('grabbing');
+            update(); 
+        });
+        clock.addEventListener('touchstart', (e) => { 
+            if (e.target.closest('#earthMarker') || e.target.closest('#miniEarthMarker')) return;
+            e.preventDefault(); isDraggingTime = true; lastAngle = null; 
+            document.getElementById('clock').classList.add('grabbing');
+            update(); 
+        }, {passive: false});
+
+        function onClockMove(e) {
+            if (!isDraggingTime) return;
+            const rect = clock.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+            const x = (e.touches ? e.touches[0].clientX : e.clientX) - cx;
+            const y = (e.touches ? e.touches[0].clientY : e.clientY) - cy;
+            let angle = Math.atan2(x, -y) / DEG2RAD;
+            if (angle < 0) angle += 360;
+
+            if (lastAngle !== null) {
+                let diff = angle - lastAngle;
+                if (diff > 180) diff -= 360;
+                if (diff < -180) diff += 360;
+                
+                const base = overrideDate || new Date();
+                base.setMinutes(base.getMinutes() + diff * 4); 
+                overrideDate = new Date(base);
+                update();
+            }
+            lastAngle = angle;
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            if (isDraggingEarth) onEarthMove(e);
+            if (isDraggingMiniEarth) onMiniEarthMove(e);
+            if (isDraggingTime) onClockMove(e);
+            if (isDraggingLat || isDraggingLng) {
+                const x = e.touches ? e.touches[0].clientX : e.clientX;
+                const delta = (x - lastDragX) * 0.1; 
+                if(isDraggingLat) currentLat = Math.max(-90, Math.min(90, currentLat + delta));
+                else currentLng = (currentLng + delta + 180) % 360 - 180;
+                lastDragX = x;
+                update();
+            }
+        });
+        window.addEventListener('touchmove', (e) => {
+            if (isDraggingEarth) onEarthMove(e);
+            if (isDraggingMiniEarth) onMiniEarthMove(e);
+            if (isDraggingTime) onClockMove(e);
+            if (isDraggingLat || isDraggingLng) {
+                const x = e.touches ? e.touches[0].clientX : e.clientX;
+                const delta = (x - lastDragX) * 0.1;
+                if(isDraggingLat) currentLat = Math.max(-90, Math.min(90, currentLat + delta));
+                else currentLng = (currentLng + delta + 180) % 360 - 180;
+                lastDragX = x;
+                update();
+            }
+        }, {passive: false});
+
+        function stopDrag() {
+            let wasDragging = isDraggingTime;
+            isDraggingTime = false;
+            isDraggingEarth = false;
+            isDraggingMiniEarth = false;
+            isDraggingLat = false;
+            isDraggingLng = false;
+            document.getElementById('displayLat').style.color = '';
+            document.getElementById('displayLng').style.color = '';
+            document.getElementById('clock').classList.remove('grabbing');
+            document.getElementById('orbitOverlay').classList.remove('dragging');
+            if (wasDragging) update(); 
+        }
+        window.addEventListener('mouseup', stopDrag);
+        window.addEventListener('touchend', stopDrag);
+        
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#optionsPanel')) return;
+            if (e.target.closest('#clock')) return;
+            if (e.target.closest('#locationHUD')) return;
+            if (e.target.closest('#miniOrbitGroup')) return;
+            
+            document.getElementById('optionsPanel').classList.toggle('open');
+        });
+
+        function animate() {
+            if (!isDraggingTime && !isDraggingEarth && !isDraggingMiniEarth) {
+                update();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        const resizeObserver = new ResizeObserver(() => {
+            createDial();
+            createOrbitMarkers();
+            update();
+        });
+
+        window.onload = () => {
+            createDial();
+            createOrbitMarkers();
+            updateVisibility(); 
+            updateLocation();
+            
+            if (document.getElementById('clock')) {
+                resizeObserver.observe(document.getElementById('clock'));
+            }
+
+            setTimeout(() => {
+                forceFullUpdate();
+            }, 100);
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    currentLat = position.coords.latitude;
+                    currentLng = position.coords.longitude;
+                    update();
+                }, (error) => {
+                    console.log("Geolocation access denied or failed, using default location.");
+                });
+            }
+            
+            requestAnimationFrame(animate);
+        };
+        window.onresize = () => {
+            createDial();
+            createOrbitMarkers();
+        };
+
+    </script>
+</body>
+</html>

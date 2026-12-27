@@ -1,5 +1,14 @@
 [
   {
+    "name": "Noon Clock",
+    "description": "We can agree when the sun is directly overhead.",
+    "category": "Creative",
+    "icon": "◒",
+    "color": "#e4dfff",
+    "path": "./apps/noon-clock/",
+    "date": "12-26=2026"
+  },  
+  {
     "name": "Color Mood",
     "description": "A tiny palette picker for when your brain needs a color nudge.",
     "category": "Creative",
