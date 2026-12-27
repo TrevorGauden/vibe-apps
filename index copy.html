@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a0a0a">
+    <meta name="description" content="Single-file HTML instruments, simulations, and working tools.">
+    <title>Vibe Apps — single-file tools &amp; simulations</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="Vibe Apps home">
+        <span class="wordmark-icon" aria-hidden="true">◈</span>
+        <span>vibe_apps<span class="wordmark-period">.</span></span>
+      </a>
+      <a class="github-link" href="https://github.com/TrevorGauden/vibe-apps" target="_blank" rel="noreferrer">
+        <span>source</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="live-dot"></span> Zero build · local-first</p>
+          <h1 id="hero-title">Single-file systems.<br><span>Built to run.</span></h1>
+          <p class="hero-description">Emergent simulations, optical &amp; astronomical instruments, and sharp retail utilities. One file each, no cloud lock-in.</p>
+          <a class="submit-link" href="https://github.com/TrevorGauden/vibe-apps" target="_blank" rel="noreferrer">
+            <span class="submit-icon" aria-hidden="true">＋</span>
+            Commit next build
+            <span class="submit-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="art-sparkle sparkle-one">△</span>
+          <span class="art-sparkle sparkle-two">○</span>
+          <div class="art-card card-back"></div>
+          <div class="art-card card-front">
+            <span class="card-mono">INDEX // LOCAL</span>
+            <span class="card-scribble">local order.<br>less entropy<span class="scribble-dot">.</span></span>
+            <span class="card-smile">∅</span>
+          </div>
+          <span class="art-caption">001 // standalone html</span>
+        </div>
+      </section>
+
+      <section class="collection" aria-labelledby="collection-title">
+        <div class="collection-heading">
+          <div>
+            <p class="eyebrow">Directory <span class="heading-line"></span></p>
+            <h2 id="collection-title">Artifacts</h2>
+          </div>
+          <div class="collection-tools">
+            <label class="search-box">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <span class="visually-hidden">Filter apps</span>
+              <input id="search" type="search" placeholder="Filter index..." autocomplete="off">
+              <kbd>/</kbd>
+            </label>
+            <label class="visually-hidden" for="category">Filter by domain</label>
+            <select id="category" class="category-select">
+              <option value="all">All domains</option>
+            </select>
+          </div>
+        </div>
+        <p id="results-count" class="results-count" aria-live="polite"></p>
+        <div id="app-grid" class="app-grid" aria-live="polite"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <span class="empty-doodle" aria-hidden="true">○</span>
+          <p class="empty-title">No matching artifacts.</p>
+          <p>Clear the filter or query another term.</p>
+        </div>
+        <p id="load-error" class="load-error" role="alert" hidden>Index failed to load. Refresh to retry.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a class="wordmark footer-mark" href="./">
+        <span class="wordmark-icon" aria-hidden="true">◈</span>
+        <span>vibe_apps<span class="wordmark-period">.</span></span>
+      </a>
+      <span>Plain HTML · offline-capable</span>
+      <a class="footer-top" href="#hero-title">Top ↑</a>
+    </footer>
+  </body>
+</html>

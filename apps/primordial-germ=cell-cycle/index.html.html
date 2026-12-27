@@ -1,0 +1,2168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>◎</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050711;
+      touch-action: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #stage:active {
+      cursor: grabbing;
+    }
+
+    /* Top-Right Numberless Time-Speed Dial (78x78 px) */
+    #dial-container {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, rgba(16, 24, 48, 0.68), rgba(5, 7, 17, 0.88));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(155, 205, 255, 0.18);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.68), inset 0 0 16px rgba(100, 175, 255, 0.08);
+      z-index: 30;
+      cursor: pointer;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #dial-container:hover {
+      border-color: rgba(255, 209, 102, 0.48);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.74), inset 0 0 20px rgba(255, 159, 28, 0.16);
+    }
+
+    #dial-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+    }
+
+    /* Bottom-Center Minimalist Floating Icon-Only Control Bar */
+    #controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(8, 12, 26, 0.76);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(155, 205, 255, 0.16);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      z-index: 30;
+      opacity: 0.96;
+      transition: opacity 0.45s ease, transform 0.45s ease, border-color 0.3s ease;
+    }
+
+    #controls.idle {
+      opacity: 0;
+      transform: translateX(-50%) translateY(10px);
+      pointer-events: none;
+    }
+
+    #controls:hover,
+    #controls:focus-within {
+      opacity: 1 !important;
+      transform: translateX(-50%) translateY(0) !important;
+      pointer-events: auto !important;
+      border-color: rgba(155, 205, 255, 0.34);
+    }
+
+    .ctrl-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(214, 230, 255, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      outline: none;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(155, 205, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(155, 205, 255, 0.26);
+    }
+
+    .ctrl-btn:active,
+    .ctrl-btn.pressing {
+      transform: scale(0.88);
+      background: rgba(255, 209, 102, 0.22);
+      color: #ffd166;
+      border-color: rgba(255, 209, 102, 0.55);
+      box-shadow: 0 0 14px rgba(255, 159, 28, 0.38);
+    }
+
+    .ctrl-btn.primary {
+      background: rgba(255, 209, 102, 0.15);
+      color: #ffd166;
+      border-color: rgba(255, 209, 102, 0.3);
+    }
+
+    .ctrl-btn.primary:hover {
+      background: rgba(255, 209, 102, 0.26);
+      color: #fff2c2;
+      border-color: rgba(255, 209, 102, 0.55);
+    }
+
+    .ctrl-btn.active-override {
+      background: rgba(255, 159, 28, 0.22);
+      color: #ffd166;
+      border-color: rgba(255, 209, 102, 0.55);
+      box-shadow: 0 0 14px rgba(255, 159, 28, 0.34);
+    }
+
+    .ctrl-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(155, 205, 255, 0.2);
+      margin: 0 4px;
+    }
+
+    .loop-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      color: rgba(214, 230, 255, 0.82);
+      padding: 0 8px 0 4px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    @media (max-width: 600px) {
+/* ... existing code ... -->
+      .ctrl-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+      .loop-timer {
+        font-size: 10.5px;
+        padding: 0 5px 0 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="dial-container">
+    <canvas id="dial-canvas"></canvas>
+  </div>
+
+  <div id="controls">
+    <!-- 1. Backward / Rewind (click steps back, hold rewinds smoothly) -->
+    <button class="ctrl-btn" id="btn-rewind" type="button">
+      <svg viewBox="0 0 24 24">
+        <polyline points="11 17 6 12 11 7"></polyline>
+        <polyline points="18 17 13 12 18 7"></polyline>
+      </svg>
+    </button>
+
+    <!-- 2. Slow Down (speed multiplier -) -->
+    <button class="ctrl-btn" id="btn-slower" type="button">
+      <svg viewBox="0 0 24 24">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+
+    <!-- 3. Play / Pause -->
+    <button class="ctrl-btn primary" id="btn-play" type="button">
+      <svg id="icon-pause" viewBox="0 0 24 24">
+        <line x1="9" y1="6" x2="9" y2="18" stroke-width="2.4"></line>
+        <line x1="15" y1="6" x2="15" y2="18" stroke-width="2.4"></line>
+      </svg>
+      <svg id="icon-play" viewBox="0 0 24 24" style="display:none;">
+        <polygon points="8 5 19 12 8 19 8 5" fill="currentColor" stroke="none"></polygon>
+      </svg>
+    </button>
+
+    <!-- 4. Speed Up (speed multiplier +) -->
+    <button class="ctrl-btn" id="btn-faster" type="button">
+      <svg viewBox="0 0 24 24">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
+
+    <!-- 5. Forward / Fast-Forward (click steps forward, hold fast-forwards smoothly) -->
+    <button class="ctrl-btn" id="btn-forward" type="button">
+      <svg viewBox="0 0 24 24">
+        <polyline points="13 17 18 12 13 7"></polyline>
+        <polyline points="6 17 11 12 6 7"></polyline>
+      </svg>
+    </button>
+
+    <div class="ctrl-divider"></div>
+
+    <!-- 6. Zoom Out -->
+    <button class="ctrl-btn" id="btn-zoom-out" type="button">
+      <svg viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        <line x1="8" y1="11" x2="14" y2="11"></line>
+      </svg>
+    </button>
+
+    <!-- 7. Zoom In -->
+    <button class="ctrl-btn" id="btn-zoom-in" type="button">
+      <svg viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        <line x1="11" y1="8" x2="11" y2="14"></line>
+        <line x1="8" y1="11" x2="14" y2="11"></line>
+      </svg>
+    </button>
+
+    <!-- 8. Reset Camera -->
+    <button class="ctrl-btn" id="btn-reset" type="button">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="6.5"></circle>
+        <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"></circle>
+        <line x1="12" y1="2.5" x2="12" y2="5.5"></line>
+        <line x1="12" y1="18.5" x2="12" y2="21.5"></line>
+        <line x1="2.5" y1="12" x2="5.5" y2="12"></line>
+        <line x1="18.5" y1="12" x2="21.5" y2="12"></line>
+      </svg>
+    </button>
+
+    <div class="ctrl-divider"></div>
+
+    <!-- 9. Compact Monospace Loop Timer (MM:SS / MM:SS) -->
+    <div class="loop-timer" id="loop-timer">00:00 / 01:00</div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ========================================================================
+         1. DOM REFERENCES & UNIFIED MICROMETER (µm) WORLD CONSTANTS
+         ======================================================================== */
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const dialContainer = document.getElementById('dial-container');
+      const dialCanvas = document.getElementById('dial-canvas');
+      const dialCtx = dialCanvas.getContext('2d');
+
+      const controlsEl = document.getElementById('controls');
+      const btnRewind = document.getElementById('btn-rewind');
+      const btnSlower = document.getElementById('btn-slower');
+      const btnPlay = document.getElementById('btn-play');
+      const btnFaster = document.getElementById('btn-faster');
+      const btnForward = document.getElementById('btn-forward');
+      const iconPause = document.getElementById('icon-pause');
+      const iconPlay = document.getElementById('icon-play');
+      const btnZoomOut = document.getElementById('btn-zoom-out');
+      const btnZoomIn = document.getElementById('btn-zoom-in');
+      const btnReset = document.getElementById('btn-reset');
+      const loopTimerEl = document.getElementById('loop-timer');
+
+      // Unified Micrometer Coordinate Anchor:
+      // (0, 0) = Adult Pelvis / Mid-Pelvic Reference; Uterus & Ovaries sit low in the true pelvic cavity
+      const ADULT_H = 1650000;          // 1.65 m adult human height
+      const UTERUS_Y = 28000;           // True pelvic cavity uterus center (well below waist/navel)
+      const AMPULLA_X = 42000;          // Adult right fallopian ampulla (fertilization & ovulation site)
+      const AMPULLA_Y = 6000;
+      const OVARY_X = 52000;            // Adult right ovary center (low in pelvic bowl)
+      const OVARY_Y = 34000;
+      const OVARY_W = 34000;            // 34 mm × 21 mm adult ovary
+      const OVARY_H = 21000;
+
+      // Exact Deterministic Playback & Loop State (60.0s at 1.0x speed)
+      const CYCLE_DURATION = 60;
+      const SPEED_LEVELS = [0.15, 0.3, 0.5, 1.0, 2.0, 4.0, 8.0];
+      let speedIndex = 3;               // Default 1.0x
+      let isPlaying = true;
+      let u = 0.0;                      // Uniform loop phase [0, 1)
+      let animTime = 0.0;               // Continuous animation clock
+
+      // Hold-to-scrub / Hold-to-zoom state
+      let holdDir = 0;                  // -1 = rewinding, +1 = fast-forwarding, 0 = none
+      let holdZoomDir = 0;              // -1 = zoom in, +1 = zoom out, 0 = none
+
+      // Dial State
+      let dialNeedleAngle = 0;
+      let dialSubAngle = 0;
+      let smoothedDialRate = 0;
+
+      // User Camera Override (smoothly layered on top of choreographed camera)
+      let userLog2Zoom = 0.0;
+      let targetUserLog2Zoom = 0.0;
+      let userPanPxX = 0.0;
+      let userPanPxY = 0.0;
+      let targetPanPxX = 0.0;
+      let targetPanPxY = 0.0;
+
+      // Active Camera State
+      let camX = AMPULLA_X;
+      let camY = AMPULLA_Y;
+      let viewWidthUm = 320;
+      let pxPerUm = 1;
+
+      // Viewport Metrics
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      /* ========================================================================
+         2. MATH, SPLINES & DETERMINISTIC PRNG UTILITIES
+         ======================================================================== */
+      const TAU = Math.PI * 2;
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const smootherstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * t * (t * (t * 6 - 15) + 10);
+      };
+      const seg = (val, a, b) => clamp((val - a) / (b - a), 0, 1);
+
+      function seededRandom(seed) {
+        const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+        return x - Math.floor(x);
+      }
+
+      function evalKeys(keys, uVal) {
+        const x = ((uVal % 1) + 1) % 1;
+        if (x <= keys[0][0]) return keys[0][1];
+        for (let i = 0; i < keys.length - 1; i++) {
+          const [u0, v0] = keys[i];
+          const [u1, v1] = keys[i + 1];
+          if (x >= u0 && x <= u1) {
+            return lerp(v0, v1, smootherstep(u0, u1, x));
+          }
+        }
+        return keys[keys.length - 1][1];
+      }
+
+      function cubicBezier(p0, p1, p2, p3, t) {
+        const inv = 1 - t;
+        const a = inv * inv * inv;
+        const b = 3 * inv * inv * t;
+        const c = 3 * inv * t * t;
+        const d = t * t * t;
+        return {
+          x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+          y: a * p0.y + b * p1.y + c * p2.y + d * p3.y
+        };
+      }
+
+      function localToWorld(tf, lx, ly) {
+        return {
+          x: tf.cx + lx * tf.scale,
+          y: tf.cy + ly * tf.scale
+        };
+      }
+
+      /* ========================================================================
+         3. CHOREOGRAPHY CURVES (BIO AGE & LOG2 VIEW WIDTH)
+         ======================================================================== */
+      // Monotonic biological age in days (0 -> 9490 days = 26 years)
+      // Automatically slows during macro zooms, detailed exit, and return migration
+      const BIO_AGE_KEYS = [
+        [0.00, 0.0],
+        [0.06, 0.06],      // Fertilization (~1.4 hours)
+        [0.11, 5.5],       // Cleavage -> Blastocyst descent to uterus
+        [0.15, 6.2],       // Macro Zoom-Out #1 (Mother Gen 0 reveal — time slowed)
+        [0.19, 17.0],      // Implantation & Epiblast PGC specification
+        [0.26, 24.5],      // DETAILED EXIT across embryonic boundary into Yolk Sac + early mitosis
+        [0.32, 30.0],      // Embryo folding & Hindgut formation
+        [0.46, 42.0],      // DETAILED Return Migration + Mitotic Proliferation around Dorsal Aorta
+        [0.52, 56.0],      // Colonized Genital Ridge -> Sculpted Fetus
+        [0.60, 266.0],     // Full-Term "In Human, In Human" Macro Reveal (time slowed)
+        [0.64, 267.0],     // Hold nested full-term reveal
+        [0.82, 9460.0],    // SMOOTH Fetus -> Newborn -> Infant -> Child -> Adolescent -> Adult (~26 yrs)
+        [0.86, 9461.0],    // Dive into Adult Ovary & Dormant Primordial Oocyte (time slowed)
+        [0.94, 9489.0],    // Oocyte Awakening & Graafian Follicle Maturation
+        [1.00, 9490.0]     // Ovulation & Journey back to (+42000, -28000)
+      ];
+
+      // Logarithmic horizontal viewport width: log2(viewWidthUm)
+      // Exact loop match at u=0.00 and u=1.00: log2(320)
+      const LOG2_VIEW_KEYS = [
+        [0.00, Math.log2(320)],       // Fertilization closeup (120 µm egg + 55 µm sperm)
+        [0.06, Math.log2(280)],       // Pronuclei fusion
+        [0.10, Math.log2(420)],       // Morula / Blastocyst
+        [0.135, Math.log2(1950000)],  // MACRO ZOOM-OUT #1: Full 1.65 m Mother (Gen 0)
+        [0.165, Math.log2(1800)],     // Dive back into implanted embryonic disc + yolk sac
+        [0.20, Math.log2(950)],       // Close-up: PGCs breaching & exiting embryonic boundary!
+        [0.25, Math.log2(1300)],      // PGCs multiplying in extraembryonic yolk sac wall
+        [0.31, Math.log2(6800)],      // 5,500 µm Carnegie Stage 13–14 curved embryo
+        [0.36, Math.log2(680)],       // Zoom in: PGCs exiting hindgut wall
+        [0.41, Math.log2(560)],       // Climbing dorsal mesentery & bifurcating around pulsing dorsal aorta
+        [0.455, Math.log2(520)],      // Colonizing genital ridge
+        [0.50, Math.log2(18000)],     // Pull-back: colonized genital ridge in embryo abdomen
+        [0.55, Math.log2(180000)],    // Growing sculpted translucent fetus
+        [0.60, Math.log2(2050000)],   // MACRO ZOOM-OUT #2: "In Human, In Human" (2.05 m)
+        [0.64, Math.log2(2000000)],   // Hold full-term nested view
+        [0.82, Math.log2(1950000)],   // Smooth continuous Fetus -> Newborn -> Child -> Adolescent -> Adult
+        [0.85, Math.log2(42000)],     // Adult right ovary
+        [0.87, Math.log2(240)],       // Dormant 35 µm primordial oocyte in ovarian cortex
+        [0.915, Math.log2(1800)],     // Expanding fluid antrum & Graafian follicle
+        [0.945, Math.log2(420)],      // Mature 120 µm oocyte + first polar body
+        [0.975, Math.log2(32000)],    // Ovulation & waving fimbriae sweep along fallopian tube
+        [1.00, Math.log2(320)]        // Exact match with u = 0.00!
+      ];
+
+      function getBioAge(uVal) {
+        return evalKeys(BIO_AGE_KEYS, uVal);
+      }
+
+      function getBioRate(uVal) {
+        const eps = 0.0005;
+        const a0 = getBioAge(Math.max(0, uVal - eps));
+        const a1 = getBioAge(Math.min(0.9999, uVal + eps));
+        return Math.max(0, (a1 - a0) / (2 * eps));
+      }
+
+      /* ========================================================================
+         4. PRE-GENERATED DETERMINISTIC BIOLOGICAL DATASETS
+         ======================================================================== */
+      const DEPTH_MOTES = Array.from({ length: 70 }, (_, i) => ({
+        octave: Math.floor(i / 10),
+        angle: seededRandom(i * 3.1) * TAU,
+        dist: 0.15 + seededRandom(i * 7.3) * 0.85,
+        r: 1.2 + seededRandom(i * 11.9) * 3.8,
+        phase: seededRandom(i * 17.7) * TAU,
+        alpha: 0.04 + seededRandom(i * 23.3) * 0.09
+      }));
+
+      const CUMULUS = Array.from({ length: 32 }, (_, i) => {
+        const a = (i / 32) * TAU + (seededRandom(i * 4.1) - 0.5) * 0.14;
+        const ring = i % 2 === 0 ? 1.0 : 1.22;
+        return {
+          angle: a,
+          distUm: 84 * ring + (seededRandom(i * 7.9) - 0.5) * 9,
+          rUm: 7.2 + seededRandom(i * 13.3) * 4.2,
+          seed: i * 2.1
+        };
+      });
+
+      const SPERMS = Array.from({ length: 20 }, (_, i) => {
+        const isWinner = i === 0;
+        const angle = isWinner ? Math.PI * 0.82 : (i / 20) * TAU + 0.19;
+        return {
+          isWinner,
+          angle,
+          startDistUm: isWinner ? 210 : 185 + seededRandom(i * 5.3) * 155,
+          speed: isWinner ? 1.0 : 0.55 + seededRandom(i * 9.7) * 0.42,
+          phase: seededRandom(i * 15.1) * TAU
+        };
+      });
+
+      const BLASTOMERES = Array.from({ length: 32 }, (_, i) => {
+        if (i === 0) return { x: 0, y: 0 };
+        const ring = i < 4 ? 0.5 : i < 12 ? 0.72 : 0.92;
+        const a = (i * 2.399963) + 0.3;
+        return { x: Math.cos(a) * ring, y: Math.sin(a) * ring };
+      });
+
+      // Deterministic Mitotic Cohort: 36 founders -> 220 visible streaming PGCs!
+      // Tightly channeled along the anatomical corridor, multiplying en route with visible hourglass splits.
+      const FOUNDER_COUNT = 36;
+      const TOTAL_COHORT = 220;
+      const COHORT_PGCS = [];
+      for (let i = 0; i < TOTAL_COHORT; i++) {
+        const isFounder = i < FOUNDER_COUNT;
+        const parentIdx = isFounder ? -1 : Math.floor(seededRandom(i * 4.7) * Math.min(i, 90));
+        // Founders appear at specification (u=0.165); daughters bud off deterministically during exit & return (u=0.21..0.44)
+        const birthU = isFounder
+          ? 0.165
+          : 0.21 + Math.pow(seededRandom(i * 9.3), 0.85) * 0.235;
+        const side = isFounder
+          ? (i % 2 === 0 ? 1 : -1)
+          : COHORT_PGCS[parentIdx].side;
+        COHORT_PGCS.push({
+          isFounder,
+          parentIdx,
+          birthU,
+          side,
+          // Tightly channeled corridor offsets (small lateral spread, staggered along stream)
+          du: (seededRandom(i * 5.7) - 0.5) * 0.036,
+          corridorLat: (seededRandom(i * 11.3) - 0.5) * 44,
+          corridorLong: (seededRandom(i * 17.9) - 0.5) * 32,
+          splitAngle: seededRandom(i * 21.1) * TAU,
+          seed: i * 3.1 + 2.0
+        });
+      }
+
+      const CORTEX_FOLLICLES = Array.from({ length: 24 }, (_, i) => {
+        const a = (i / 24) * TAU + seededRandom(i * 2.9) * 0.25;
+        const d = 115 + seededRandom(i * 8.7) * 760;
+        return {
+          dx: Math.cos(a) * d,
+          dy: Math.sin(a) * d,
+          r: 15.5 + seededRandom(i * 14.3) * 3.5,
+          seed: i * 4.3
+        };
+      });
+
+      /* ========================================================================
+         5. UNIFIED CONTINUOUS WORLD MODEL (GEN 0, GEN 1, INTERNAL LANDMARKS)
+         ======================================================================== */
+      function getFallopianTubePoint(tf, s) {
+        const p0 = { x: AMPULLA_X, y: AMPULLA_Y };
+        const p1 = { x: 30000, y: -4000 };
+        const p2 = { x: 14000, y: 12000 };
+        const p3 = { x: 0, y: UTERUS_Y };
+        const pt = cubicBezier(p0, p1, p2, p3, s);
+        return localToWorld(tf, pt.x, pt.y);
+      }
+
+      /**
+       * Computes continuous transforms for Gen 0 (Mother) and Gen 1 (Daughter).
+       * `dev ∈ [0, 1]` drives the continuous allometric human figure from
+       * curled term fetus (0.0) -> newborn (0.25) -> child (0.5) -> adolescent (0.75) -> adult (1.0).
+       */
+      function computeGenerations(uVal) {
+        // Gen 0 (Mother) gently dissolves/steps back as Daughter grows from newborn to child
+        const gen0Fade = smootherstep(0.64, 0.74, uVal);
+        const gen0 = {
+          cx: -gen0Fade * 540000,
+          cy: -gen0Fade * 40000,
+          scale: 1.0,
+          dev: 1.0,
+          pregnancy: smootherstep(0.22, 0.62, uVal) * (1 - smootherstep(0.64, 0.72, uVal) * 0.45),
+          alpha: 1.0 - smootherstep(0.65, 0.74, uVal),
+          ruptureFade: 1.0 - smootherstep(0.0, 0.11, uVal)
+        };
+
+        // Gen 1 (Daughter) height in µm:
+        // 1,600 µm disc -> 5,500 µm Carnegie 13-14 embryo -> 480,000 µm full-term fetus -> 1,650,000 µm adult
+        let gen1H = 1600;
+        if (uVal < 0.22) {
+          gen1H = 1600;
+        } else if (uVal < 0.31) {
+          gen1H = Math.pow(10, lerp(Math.log10(1600), Math.log10(5500), smootherstep(0.22, 0.31, uVal)));
+        } else if (uVal < 0.46) {
+          gen1H = Math.pow(10, lerp(Math.log10(5500), Math.log10(8500), smootherstep(0.31, 0.46, uVal)));
+        } else if (uVal < 0.51) {
+          gen1H = Math.pow(10, lerp(Math.log10(8500), Math.log10(28000), smootherstep(0.46, 0.51, uVal)));
+        } else if (uVal < 0.60) {
+          gen1H = Math.pow(10, lerp(Math.log10(28000), Math.log10(480000), smootherstep(0.51, 0.60, uVal)));
+        } else if (uVal < 0.82) {
+          // Smooth continuous growth: 0.48 m fetus -> 0.65 m newborn -> 1.05 m child -> 1.45 m teen -> 1.65 m adult
+          const g = smootherstep(0.63, 0.82, uVal);
+          gen1H = lerp(480000, ADULT_H, g);
+        } else {
+          gen1H = ADULT_H;
+        }
+
+        const wombY = gen0.cy - gen0.pregnancy * 115000;
+        const toCanon = smootherstep(0.64, 0.78, uVal);
+        const birthDrop = Math.sin(seg(uVal, 0.64, 0.72) * Math.PI) * 90000;
+
+        // Continuous allometric developmental parameter dev ∈ [0, 1]
+        // 0.0 = term fetus (u <= 0.63), 0.25 = newborn (u=0.68), 0.5 = child (u=0.73), 0.75 = adolescent (u=0.775), 1.0 = adult (u >= 0.82)
+        const dev = smootherstep(0.63, 0.82, uVal);
+
+        const gen1 = {
+          cx: lerp(gen0.cx, 0, toCanon),
+          cy: lerp(wombY, 0, toCanon) + birthDrop,
+          scale: gen1H / ADULT_H,
+          dev,
+          pregnancy: 0,
+          alpha: smootherstep(0.16, 0.22, uVal),
+          fetusAlpha: smootherstep(0.47, 0.53, uVal),
+          ruptureFade: smootherstep(0.94, 0.97, uVal)
+        };
+
+        return { gen0, gen1, gen1H };
+      }
+
+      /**
+       * Computes exact internal anatomical landmarks for the PGC exit & return migration
+       * inside Gen 1 during u ∈ [0.16, 0.52] in true micrometer proportions.
+       * Genital ridges sit in the lower-mid abdominal / lumbar retroperitoneal region
+       * (clearly below the embryonic heart/thorax and liver).
+       */
+      function getMigrationLandmarks(gen1) {
+        const ex = gen1.cx;
+        const ey = gen1.cy;
+
+        // Embryonic disc boundary point where PGCs visibly breach & exit
+        const exitGate = { x: ex + 260, y: ey + 340 };
+
+        // Secondary Yolk Sac (~2,200 µm diameter, clearly separated outside the embryonic rim)
+        const yolkR = 1100;
+        const yolkCx = ex + 980;
+        const yolkCy = ey + 1180;
+        const yolkWall = { x: ex + 640, y: ey + 1020 };
+
+        // Internal Homing Corridor (~1,150 µm total path) in lower-mid abdomen:
+        // Hindgut -> Dorsal Mesentery -> Pulsing 240 µm Dorsal Aorta -> Paired Genital Ridges (below heart/thorax)
+        const hindgut = { x: ex + 120, y: ey + 960 };
+        const mesenteryMid = { x: ex + 100, y: ey + 720 };
+        const aorta = { x: ex + 95, y: ey + 500, r: 120 };
+
+        const rightRidge = { x: ex + 310, y: ey + 340 };
+        const leftRidge = { x: ex - 120, y: ey + 340 };
+
+        return { ex, ey, exitGate, yolkR, yolkCx, yolkCy, yolkWall, hindgut, mesenteryMid, aorta, rightRidge, leftRidge };
+      }
+
+      function evalExitPath(lm, s) {
+        return cubicBezier(
+          { x: lm.ex - 40, y: lm.ey - 20 },
+          { x: lm.ex + 130, y: lm.ey + 120 },
+          { x: lm.exitGate.x + 150, y: lm.exitGate.y + 240 },
+          lm.yolkWall,
+          s
+        );
+      }
+
+      function evalReturnMigrationPath(lm, s, side = 1) {
+        const ridge = side > 0 ? lm.rightRidge : lm.leftRidge;
+        if (s < 0.28) {
+          const t = smootherstep(0.0, 0.28, s);
+          return cubicBezier(
+            lm.yolkWall,
+            { x: lm.yolkWall.x - 160, y: lm.yolkWall.y - 40 },
+            { x: lm.hindgut.x + 120, y: lm.hindgut.y + 40 },
+            lm.hindgut,
+            t
+          );
+        } else if (s < 0.62) {
+          const t = smootherstep(0.28, 0.62, s);
+          return cubicBezier(
+            lm.hindgut,
+            { x: lm.hindgut.x - 10, y: lm.hindgut.y - 120 },
+            { x: lm.mesenteryMid.x, y: lm.mesenteryMid.y - 60 },
+            { x: lm.aorta.x + side * 45, y: lm.aorta.y + lm.aorta.r + 35 },
+            t
+          );
+        } else {
+          const t = smootherstep(0.62, 1.0, s);
+          const p0 = { x: lm.aorta.x + side * 45, y: lm.aorta.y + lm.aorta.r + 35 };
+          const p1 = { x: lm.aorta.x + side * (lm.aorta.r + 120), y: lm.aorta.y + 40 };
+          const p2 = { x: lm.aorta.x + side * (lm.aorta.r + 135), y: lm.aorta.y - 130 };
+          return cubicBezier(p0, p1, p2, ridge, t);
+        }
+      }
+
+      /**
+       * Computes the EXACT C1-continuous world position (x, y) and physical radius (rUm)
+       * of THE ONE tracked golden lineage cell across the entire loop [0, 1).
+       */
+      function getTrackedCellState(uVal, gens) {
+        const { gen0, gen1 } = gens;
+        const lm = getMigrationLandmarks(gen1);
+        // True pelvic ovary position: sits low in the fetal pelvic bowl and stays low through child -> adult
+        const fetalPelvicDrop = (1 - smootherstep(0.0, 0.48, gen1.dev)) * 88000;
+        const gen1Ovary = localToWorld(gen1, OVARY_X, OVARY_Y + fetalPelvicDrop);
+
+        let x = AMPULLA_X;
+        let y = AMPULLA_Y;
+        let rUm = 60;
+        let follicleRUm = 0;
+
+        if (uVal < 0.06) {
+          x = AMPULLA_X;
+          y = AMPULLA_Y;
+          rUm = 60;
+        } else if (uVal < 0.12) {
+          const s = smootherstep(0.06, 0.12, uVal);
+          const pt = getFallopianTubePoint(gen0, s);
+          x = pt.x;
+          y = pt.y;
+          rUm = lerp(60, 11, s);
+        } else if (uVal < 0.18) {
+          x = gen1.cx - 40;
+          y = gen1.cy - 20;
+          rUm = lerp(11, 9, smootherstep(0.15, 0.18, uVal));
+        } else if (uVal < 0.26) {
+          // DETAILED EXIT across embryonic boundary into extraembryonic yolk sac wall
+          const s = smootherstep(0.18, 0.26, uVal);
+          const pt = evalExitPath(lm, s);
+          x = pt.x;
+          y = pt.y;
+          rUm = 9;
+        } else if (uVal < 0.46) {
+          // DETAILED RETURN MIGRATION: Yolk Sac -> Hindgut -> Mesentery -> Around Dorsal Aorta -> Genital Ridge
+          const s = seg(uVal, 0.26, 0.46);
+          const pt = evalReturnMigrationPath(lm, s, 1);
+          x = pt.x;
+          y = pt.y;
+          rUm = 9;
+        } else if (uVal < 0.56) {
+          // Smooth anatomical ovarian descent from lumbar genital ridge down into the true pelvic cavity
+          const s = smootherstep(0.46, 0.56, uVal);
+          x = lerp(lm.rightRidge.x, gen1Ovary.x, s);
+          y = lerp(lm.rightRidge.y, gen1Ovary.y, s);
+          rUm = lerp(9, 17.5, smootherstep(0.46, 0.52, uVal));
+          follicleRUm = lerp(11, 22, smootherstep(0.46, 0.52, uVal));
+        } else if (uVal < 0.87) {
+          x = gen1Ovary.x;
+          y = gen1Ovary.y;
+          rUm = 17.5;
+          follicleRUm = 22;
+        } else if (uVal < 0.945) {
+          const s = smootherstep(0.87, 0.945, uVal);
+          rUm = lerp(17.5, 60, s);
+          follicleRUm = Math.pow(10, lerp(Math.log10(22), Math.log10(950), s));
+          x = gen1Ovary.x - s * 2800;
+          y = gen1Ovary.y - s * 5200;
+        } else {
+          const s = smootherstep(0.945, 1.00, uVal);
+          const p0 = { x: gen1Ovary.x - 2800, y: gen1Ovary.y - 5200 };
+          const p1 = { x: 54000, y: 12000 };
+          const p2 = { x: 48000, y: 2000 };
+          const p3 = { x: AMPULLA_X, y: AMPULLA_Y };
+          const pt = cubicBezier(p0, p1, p2, p3, s);
+          x = pt.x;
+          y = pt.y;
+          rUm = 60;
+          follicleRUm = 950;
+        }
+
+        return { x, y, rUm, follicleRUm, lm };
+      }
+
+      /* ========================================================================
+         6. SCREEN PROJECTION & MICROSCOPY CELL RENDERING
+         ======================================================================== */
+      function wx(umX) {
+        return width * 0.5 + userPanPxX + (umX - camX) * pxPerUm;
+      }
+
+      function wy(umY) {
+        return height * 0.5 + userPanPxY + (umY - camY) * pxPerUm;
+      }
+
+      function traceOrganicPath(cx, cy, rPx, wobbleAmp, phase, seed, segs = 22) {
+        const pts = [];
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * TAU;
+          const m = Math.sin(a * 3 + phase + seed) * 0.55 + Math.cos(a * 5 - phase * 0.7 + seed) * 0.3;
+          const r = rPx * (1 + wobbleAmp * m);
+          pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+        }
+        ctx.beginPath();
+        const last = pts[segs - 1];
+        const first = pts[0];
+        ctx.moveTo((last.x + first.x) * 0.5, (last.y + first.y) * 0.5);
+        for (let i = 0; i < segs; i++) {
+          const curr = pts[i];
+          const next = pts[(i + 1) % segs];
+          ctx.quadraticCurveTo(curr.x, curr.y, (curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
+        }
+        ctx.closePath();
+      }
+
+      function drawCell(cx, cy, rPx, palette, alpha, phase, seed, showNucleus = true, amoeboid = 0, dirAngle = 0) {
+        if (alpha <= 0.005 || rPx < 0.5) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        if (palette === 'gold' && rPx > 1.6) {
+          const halo = ctx.createRadialGradient(cx, cy, rPx * 0.15, cx, cy, rPx * 2.6);
+          halo.addColorStop(0, 'rgba(255, 209, 102, 0.4)');
+          halo.addColorStop(0.5, 'rgba(255, 159, 28, 0.16)');
+          halo.addColorStop(1, 'rgba(255, 159, 28, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rPx * 2.6, 0, TAU);
+          ctx.fill();
+        }
+
+        // Dynamic amoeboid pseudopodia & trailing filopodia during active exit/migration
+        if (amoeboid > 0.2 && rPx > 3.5) {
+          ctx.strokeStyle = palette === 'gold' ? 'rgba(255, 218, 120, 0.78)' : 'rgba(255, 226, 165, 0.48)';
+          ctx.lineWidth = Math.max(0.8, rPx * 0.14);
+          ctx.lineCap = 'round';
+          for (let f = -2; f <= 2; f++) {
+            const fa = dirAngle + f * 0.34 + Math.sin(animTime * 4.8 + seed + f) * 0.2;
+            const flen = rPx * (1.4 + amoeboid * 0.72 * (0.5 + 0.5 * Math.sin(animTime * 5.4 + f * 1.7 + seed)));
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(fa) * rPx * 0.65, cy + Math.sin(fa) * rPx * 0.65);
+            ctx.lineTo(cx + Math.cos(fa) * flen, cy + Math.sin(fa) * flen);
+            ctx.stroke();
+          }
+          // Subtle trailing uropod / filopodium behind crawling PGC
+          const tailA = dirAngle + Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(tailA) * rPx * 0.7, cy + Math.sin(tailA) * rPx * 0.7);
+          ctx.lineTo(cx + Math.cos(tailA) * rPx * 1.75, cy + Math.sin(tailA) * rPx * 1.75);
+          ctx.stroke();
+        }
+
+        const wobble = 0.03 + amoeboid * 0.16;
+        if (rPx > 3.2) {
+          traceOrganicPath(cx, cy, rPx, wobble, phase, seed, 20);
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, rPx, 0, TAU);
+        }
+
+        const grad = ctx.createRadialGradient(cx - rPx * 0.22, cy - rPx * 0.22, rPx * 0.05, cx, cy, rPx);
+        if (palette === 'gold') {
+          grad.addColorStop(0, 'rgba(255, 245, 195, 0.85)');
+          grad.addColorStop(0.55, 'rgba(255, 204, 82, 0.52)');
+          grad.addColorStop(1, 'rgba(255, 159, 28, 0.92)');
+        } else if (palette === 'paleGold') {
+          grad.addColorStop(0, 'rgba(255, 244, 212, 0.56)');
+          grad.addColorStop(0.65, 'rgba(245, 210, 138, 0.34)');
+          grad.addColorStop(1, 'rgba(235, 185, 98, 0.7)');
+        } else {
+          grad.addColorStop(0, 'rgba(135, 215, 248, 0.26)');
+          grad.addColorStop(0.7, 'rgba(62, 132, 208, 0.14)');
+          grad.addColorStop(1, 'rgba(98, 182, 240, 0.48)');
+        }
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = palette === 'gold'
+          ? 'rgba(255, 226, 132, 0.95)'
+          : palette === 'paleGold'
+            ? 'rgba(255, 226, 160, 0.65)'
+            : 'rgba(138, 210, 252, 0.5)';
+        ctx.lineWidth = Math.max(0.75, Math.min(2.2, rPx * 0.055));
+        ctx.stroke();
+
+        if (showNucleus && rPx > 4.6) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, rPx * 0.4, 0, TAU);
+          ctx.fillStyle = palette === 'gold'
+            ? 'rgba(255, 250, 220, 0.68)'
+            : palette === 'paleGold'
+              ? 'rgba(255, 245, 215, 0.4)'
+              : 'rgba(175, 228, 255, 0.26)';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      /* ========================================================================
+         7. MULTI-OCTAVE LOGARITHMIC DEPTH MOTES
+         ======================================================================== */
+      function drawLogDepthMotes() {
+        const log10View = Math.log10(viewWidthUm);
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const maxDim = Math.max(width, height);
+
+        ctx.save();
+        for (let i = 0; i < DEPTH_MOTES.length; i++) {
+          const m = DEPTH_MOTES[i];
+          const diff = m.octave - (log10View - 2.0);
+          const vis = Math.exp(-diff * diff * 1.15);
+          if (vis < 0.02) continue;
+
+          const scaleFactor = Math.pow(10, m.octave - (log10View - 2.0));
+          const rad = m.dist * maxDim * 0.48 * Math.pow(scaleFactor, 0.42);
+          const a = m.angle + Math.sin(animTime * 0.18 + m.phase) * 0.08;
+          const mx = cx + Math.cos(a) * rad;
+          const my = cy + Math.sin(a) * rad;
+
+          const g = ctx.createRadialGradient(mx, my, 0, mx, my, m.r * 2.6);
+          g.addColorStop(0, `rgba(115, 195, 255, ${m.alpha * vis})`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(mx, my, m.r * 2.6, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      /* ========================================================================
+         8. CONTINUOUS PARAMETRIC ALLOMETRIC HUMAN FIGURE (FETUS -> CHILD -> ADULT)
+         ======================================================================== */
+      /**
+       * Renders a single continuous human figure driven by `dev ∈ [0, 1]`:
+       * - dev = 0.00: curled term fetus (head-to-body 1:3.5, C-curved spine, flexed limbs, amniotic sac)
+       * - dev = 0.25: uncurling newborn/infant (1:4.2)
+       * - dev = 0.50: toddler/young child (1:5.5, upright posture)
+       * - dev = 0.75: adolescent (1:6.8)
+       * - dev = 1.00: adult woman (1:7.6, mature shoulder/waist/hip contour)
+       */
+      function drawHumanBody(tf, isMother) {
+        const visAlpha = isMother ? tf.alpha : tf.alpha * tf.fetusAlpha;
+        if (visAlpha <= 0.005) return;
+        const hPx = ADULT_H * tf.scale * pxPerUm;
+        if (hPx < 3) return;
+
+        const cx = wx(tf.cx);
+        const cy = wy(tf.cy);
+        const s = (ADULT_H * tf.scale * pxPerUm) / 1650; // 1 unit = 1 mm at adult height
+        const dev = isMother ? 1.0 : tf.dev;
+        const curl = 1.0 - smootherstep(0.0, 0.48, dev); // 1.0 = fetal C-curl -> 0.0 = fully upright
+
+        ctx.save();
+        ctx.globalAlpha = visAlpha;
+
+        if (hPx < 18000) {
+          ctx.save();
+          ctx.translate(cx, cy);
+
+          // 1. Translucent Amniotic Sac & Umbilical Cord (gently dissolves as newborn emerges, dev 0.0 -> 0.28)
+          if (!isMother && dev < 0.30) {
+            const sacA = (1 - smootherstep(0.05, 0.28, dev)) * visAlpha;
+            ctx.save();
+            ctx.globalAlpha = sacA;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 580 * s, 700 * s, 0, 0, TAU);
+            const sacGrad = ctx.createRadialGradient(0, 0, 120 * s, 0, 0, 700 * s);
+            sacGrad.addColorStop(0, 'rgba(80, 145, 225, 0.04)');
+            sacGrad.addColorStop(0.85, 'rgba(105, 175, 245, 0.08)');
+            sacGrad.addColorStop(1, 'rgba(155, 215, 255, 0.22)');
+            ctx.fillStyle = sacGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(155, 215, 255, 0.28)';
+            ctx.lineWidth = Math.max(1, 2.2 * s);
+            ctx.stroke();
+
+            // Spiraling umbilical cord
+            ctx.beginPath();
+            ctx.moveTo(85 * s, 95 * s);
+            ctx.bezierCurveTo(260 * s, 150 * s, 380 * s, -40 * s, 440 * s, -220 * s);
+            ctx.strokeStyle = 'rgba(185, 220, 255, 0.36)';
+            ctx.lineWidth = Math.max(1.2, 14 * s);
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 2. Allometric Proportions (smoothly interpolated from fetus -> child -> adult)
+          // Head-to-body ratio: 1:3.5 (headR=210) -> 1:5.5 (headR=135) -> 1:7.6 (headR=82)
+          const headR = lerp(205, 82, Math.pow(dev, 0.72));
+          const headX = curl * 38;
+          const headY = lerp(-430, -680, dev);
+          const neckY = headY + headR * 0.92;
+
+          // Torso & Hip Maturation (child is slender; adult woman has gentle waist & hip curves; mother has pregnancy bulge)
+          const maturity = smootherstep(0.55, 1.0, dev);
+          const shoulderW = lerp(145, 168, dev);
+          const waistW = lerp(128, 114, maturity) + tf.pregnancy * 68;
+          const hipW = lerp(132, 182, maturity) + tf.pregnancy * 32;
+          const pelvisY = lerp(240, 60, dev);
+          const footY = lerp(420, 866, smootherstep(0.0, 0.88, dev));
+          const spineBackX = -lerp(130, 195, curl);
+
+          // Head
+          ctx.beginPath();
+          ctx.ellipse(headX * s, headY * s, headR * 0.86 * s, headR * s, curl * 0.18, 0, TAU);
+          ctx.fillStyle = isMother ? 'rgba(72, 138, 218, 0.08)' : 'rgba(98, 178, 248, 0.11)';
+          ctx.fill();
+          ctx.strokeStyle = isMother ? 'rgba(130, 200, 255, 0.35)' : 'rgba(165, 222, 255, 0.5)';
+          ctx.lineWidth = Math.max(1.0, Math.min(2.8, 2.5 * s));
+          ctx.stroke();
+
+          // Delicate fetal closed eyelid (fades out as infant uncurls)
+          if (curl > 0.15) {
+            ctx.strokeStyle = `rgba(195, 232, 255, ${0.48 * curl})`;
+            ctx.lineWidth = Math.max(0.8, 1.8 * s);
+            ctx.beginPath();
+            ctx.arc((headX + headR * 0.42) * s, (headY + headR * 0.05) * s, headR * 0.15 * s, 0.25, Math.PI - 0.35);
+            ctx.stroke();
+          }
+
+          // Continuous Torso + Pelvis + Legs Contour (smoothly uncurls from fetal tuck to standing legs)
+          const kneeX = curl * 165;
+          const kneeY = lerp(pelvisY + 110, (pelvisY + footY) * 0.52, 1 - curl);
+          const footX = lerp(45, 52, 1 - curl);
+
+          ctx.beginPath();
+          // Start at left neck
+          ctx.moveTo((headX - 36) * s, neckY * s);
+          // Left shoulder -> curved back (in fetal curl) or left waist (when upright)
+          ctx.bezierCurveTo(
+            -shoulderW * s, (neckY + 35) * s,
+            (spineBackX - curl * 45) * s, lerp(-180, -290, 1 - curl) * s,
+            -waistW * s, lerp(40, -140, 1 - curl) * s
+          );
+          // Left hip -> outer left leg -> left foot
+          ctx.bezierCurveTo(
+            -hipW * s, pelvisY * s,
+            lerp(-140, -120, 1 - curl) * s, kneeY * s,
+            lerp(-35, -80, 1 - curl) * s, footY * s
+          );
+          ctx.lineTo(lerp(15, -22, 1 - curl) * s, footY * s);
+          // Inner legs / crotch
+          ctx.lineTo(-10 * s, (pelvisY + 85) * s);
+          ctx.lineTo(10 * s, (pelvisY + 85) * s);
+          // Right foot (tucked forward when curled, straight down when upright)
+          ctx.lineTo((footX - 30) * s, footY * s);
+          ctx.lineTo((footX + 28) * s, footY * s);
+          // Outer right leg -> flexed knee -> right hip
+          ctx.bezierCurveTo(
+            (hipW * 0.65 + kneeX) * s, kneeY * s,
+            (hipW + curl * 35) * s, pelvisY * s,
+            (waistW + curl * 45) * s, lerp(40, -140, 1 - curl) * s
+          );
+          // Right chest -> right shoulder -> right neck
+          ctx.bezierCurveTo(
+            (shoulderW + curl * 15) * s, lerp(-180, -290, 1 - curl) * s,
+            shoulderW * s, (neckY + 35) * s,
+            (headX + 36) * s, neckY * s
+          );
+          ctx.closePath();
+
+          const bodyGrad = ctx.createRadialGradient(0, -60 * s, 15 * s, 0, -60 * s, 640 * s);
+          bodyGrad.addColorStop(0, 'rgba(105, 185, 250, 0.13)');
+          bodyGrad.addColorStop(0.7, 'rgba(45, 90, 160, 0.065)');
+          bodyGrad.addColorStop(1, 'rgba(18, 36, 78, 0.02)');
+          ctx.fillStyle = bodyGrad;
+          ctx.fill();
+          ctx.strokeStyle = isMother ? 'rgba(130, 200, 255, 0.35)' : 'rgba(165, 222, 255, 0.5)';
+          ctx.stroke();
+
+          // Continuous Articulated Arm (bent toward face in fetus -> relaxed at side in child/adult)
+          if (!isMother) {
+            const shX = lerp(-20, 138, 1 - curl) * s;
+            const shY = lerp(neckY + 55, neckY + 48, 1 - curl) * s;
+            const elX = lerp(75, 168, 1 - curl) * s;
+            const elY = lerp(-20, -110, 1 - curl) * s;
+            const haX = lerp(155, 178, 1 - curl) * s;
+            const haY = lerp(-150, 65, 1 - curl) * s;
+            ctx.strokeStyle = 'rgba(165, 222, 255, 0.44)';
+            ctx.lineWidth = Math.max(1.2, lerp(28, 22, dev) * s);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(elX, elY);
+            ctx.lineTo(haX, haY);
+            ctx.stroke();
+          }
+
+          // Subtle beating heart (especially luminous in fetus & child)
+          const hb = 1 + Math.sin(animTime * 6.5) * 0.12;
+          const heartA = lerp(0.65, 0.16, dev);
+          const hGrad = ctx.createRadialGradient(18 * s, lerp(-110, -340, dev) * s, 2 * s, 18 * s, lerp(-110, -340, dev) * s, 44 * s * hb);
+          hGrad.addColorStop(0, `rgba(255, 105, 145, ${heartA})`);
+          hGrad.addColorStop(1, 'rgba(225, 65, 110, 0)');
+          ctx.fillStyle = hGrad;
+          ctx.beginPath();
+          ctx.arc(18 * s, lerp(-110, -340, dev) * s, 44 * s * hb, 0, TAU);
+          ctx.fill();
+
+          // Translucent ribcage & pelvic contour
+          ctx.strokeStyle = 'rgba(135, 200, 255, 0.13)';
+          ctx.lineWidth = Math.max(0.8, 1.5 * s);
+          ctx.beginPath();
+          ctx.ellipse(0, lerp(-120, -370, dev) * s, lerp(85, 102, dev) * s, lerp(95, 130, dev) * s, 0, 0, TAU);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(0, lerp(110, 12, dev) * s, lerp(95, 135, dev) * s, lerp(52, 72, dev) * s, 0, 0, TAU);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        // 3. Internal Reproductive Anatomy (Uterus, Fallopian Tubes + Fimbriae, Ovaries)
+        // Positioned low in the true pelvic cavity, flanking the developing/adult uterus
+        const reproAlpha = isMother ? 1.0 : smootherstep(0.15, 0.55, dev);
+        if (reproAlpha > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = visAlpha * reproAlpha;
+
+          const pelvicDrop = isMother ? 0 : curl * 88000;
+          const uW = lerp(52000, 260000, tf.pregnancy) * tf.scale * pxPerUm;
+          const uH = lerp(75000, 380000, tf.pregnancy) * tf.scale * pxPerUm;
+          const uCy = wy(tf.cy + (UTERUS_Y + pelvicDrop - tf.pregnancy * 115000) * tf.scale);
+
+          if (uH > 2.5 && uH < 22000) {
+            ctx.beginPath();
+            ctx.ellipse(cx, uCy, uW * 0.5, uH * 0.5, 0, 0, TAU);
+            const uGrad = ctx.createRadialGradient(cx, uCy, uW * 0.05, cx, uCy, uH * 0.55);
+            uGrad.addColorStop(0, 'rgba(220, 115, 168, 0.13)');
+            uGrad.addColorStop(0.78, 'rgba(145, 72, 138, 0.08)');
+            uGrad.addColorStop(1, 'rgba(230, 150, 200, 0.25)');
+            ctx.fillStyle = uGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(230, 160, 205, 0.4)';
+            ctx.lineWidth = Math.max(0.9, Math.min(2.8, uW * 0.025));
+            ctx.stroke();
+          }
+
+          // Fallopian Tubes + Waving Fimbriae (arching from pelvic uterus to pelvic ovaries)
+          const tubePx = 9000 * tf.scale * pxPerUm;
+          if (tubePx > 0.7 && tubePx < 3500) {
+            for (const side of [1, -1]) {
+              const p0 = localToWorld(tf, side * 14000, UTERUS_Y - 12000 + pelvicDrop);
+              const p1 = localToWorld(tf, side * 30000, -4000 + pelvicDrop);
+              const p2 = localToWorld(tf, side * 48000, 4000 + pelvicDrop);
+              const p3 = localToWorld(tf, side * 54000, 22000 + pelvicDrop);
+
+              ctx.beginPath();
+              ctx.moveTo(wx(p0.x), wy(p0.y));
+              ctx.bezierCurveTo(wx(p1.x), wy(p1.y), wx(p2.x), wy(p2.y), wx(p3.x), wy(p3.y));
+              ctx.strokeStyle = 'rgba(190, 150, 220, 0.16)';
+              ctx.lineWidth = Math.max(1.2, tubePx);
+              ctx.lineCap = 'round';
+              ctx.stroke();
+
+              ctx.strokeStyle = 'rgba(210, 175, 240, 0.34)';
+              ctx.lineWidth = Math.max(0.8, tubePx * 0.09);
+              ctx.stroke();
+
+              if (tubePx > 5) {
+                ctx.strokeStyle = 'rgba(220, 185, 245, 0.44)';
+                ctx.lineWidth = Math.max(0.8, tubePx * 0.12);
+                for (let f = -2; f <= 2; f++) {
+                  const wave = Math.sin(animTime * 2.8 + f * 0.9) * 0.2;
+                  const ang = Math.PI * 0.52 + f * 0.26 + wave;
+                  ctx.beginPath();
+                  ctx.moveTo(wx(p3.x), wy(p3.y));
+                  ctx.lineTo(
+                    wx(p3.x) + Math.cos(ang) * tubePx * 1.15,
+                    wy(p3.y) + Math.sin(ang) * tubePx * 1.15
+                  );
+                  ctx.stroke();
+                }
+              }
+            }
+          }
+
+          // Right & Left Ovaries (low in true pelvic cavity)
+          const ovScale = Math.pow(tf.scale, 0.72);
+          const ovW = Math.max(1800, OVARY_W * ovScale) * pxPerUm;
+          const ovH = Math.max(1100, OVARY_H * ovScale) * pxPerUm;
+          if (ovW > 1.5 && ovW < 22000) {
+            for (const side of [1, -1]) {
+              const ovPos = localToWorld(tf, side * OVARY_X, OVARY_Y + pelvicDrop);
+              const ox = wx(ovPos.x);
+              const oy = wy(ovPos.y);
+              ctx.beginPath();
+              ctx.ellipse(ox, oy, ovW * 0.5, ovH * 0.5, side * -0.15, 0, TAU);
+              const ovGrad = ctx.createRadialGradient(ox, oy, ovW * 0.08, ox, oy, ovW * 0.55);
+              ovGrad.addColorStop(0, 'rgba(135, 178, 240, 0.17)');
+              ovGrad.addColorStop(1, 'rgba(180, 132, 215, 0.25)');
+              ctx.fillStyle = ovGrad;
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(180, 205, 250, 0.44)';
+              ctx.lineWidth = Math.max(0.9, Math.min(2.4, ovW * 0.025));
+              ctx.stroke();
+
+              if (side === 1 && tf.ruptureFade > 0.02 && ovW > 12) {
+                ctx.beginPath();
+                ctx.arc(ox - ovW * 0.1, oy - ovH * 0.25, ovW * 0.14, 0, TAU);
+                ctx.strokeStyle = `rgba(255, 200, 115, ${0.42 * tf.ruptureFade})`;
+                ctx.lineWidth = Math.max(1, ovW * 0.022);
+                ctx.stroke();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      /* ========================================================================
+         9. DETAILED EXIT BOUNDARY, CARNEGIE EMBRYO, HOMING CORRIDOR & MITOTIC COHORT
+         ======================================================================== */
+      function drawEmbryoAndMigrationCorridor(gens, cell) {
+        if (u < 0.15 || u > 0.52) return;
+        const alpha = smootherstep(0.15, 0.18, u) * (1 - smootherstep(0.48, 0.52, u));
+        if (alpha <= 0.005) return;
+
+        const lm = cell.lm;
+        const ex = wx(lm.ex);
+        const ey = wy(lm.ey);
+        const yolkCx = wx(lm.yolkCx);
+        const yolkCy = wy(lm.yolkCy);
+        const yolkRPx = lm.yolkR * pxPerUm;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // 1. Secondary Veined Translucent Yolk Sac (~2,200 µm diameter)
+        if (yolkRPx > 2.5 && yolkRPx < 8000) {
+          const yolkAlpha = 1 - smootherstep(0.40, 0.49, u);
+          if (yolkAlpha > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = alpha * yolkAlpha;
+            ctx.beginPath();
+            ctx.arc(yolkCx, yolkCy, yolkRPx, 0, TAU);
+            const yGrad = ctx.createRadialGradient(yolkCx, yolkCy, yolkRPx * 0.1, yolkCx, yolkCy, yolkRPx);
+            yGrad.addColorStop(0, 'rgba(72, 155, 220, 0.06)');
+            yGrad.addColorStop(0.8, 'rgba(55, 118, 195, 0.12)');
+            yGrad.addColorStop(1, 'rgba(130, 210, 255, 0.38)');
+            ctx.fillStyle = yGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(135, 212, 255, 0.46)';
+            ctx.lineWidth = Math.max(1.2, 2.2);
+            ctx.stroke();
+
+            if (yolkRPx > 25) {
+              ctx.strokeStyle = 'rgba(230, 105, 138, 0.22)';
+              ctx.lineWidth = Math.max(0.7, yolkRPx * 0.014);
+              for (let v = 0; v < 7; v++) {
+                const a = (v / 7) * TAU + 0.4;
+                ctx.beginPath();
+                ctx.moveTo(yolkCx - yolkRPx * 0.35, yolkCy - yolkRPx * 0.35);
+                ctx.quadraticCurveTo(
+                  yolkCx + Math.cos(a) * yolkRPx * 0.45,
+                  yolkCy + Math.sin(a) * yolkRPx * 0.45,
+                  yolkCx + Math.cos(a + 0.3) * yolkRPx * 0.88,
+                  yolkCy + Math.sin(a + 0.3) * yolkRPx * 0.88
+                );
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+        }
+
+        // 2. LAYERED EMBRYONIC DISC & BRIGHT BASEMENT-MEMBRANE EXIT BOUNDARY (u 0.16 -> 0.29)
+        const discAlpha = smootherstep(0.16, 0.185, u) * (1 - smootherstep(0.255, 0.29, u));
+        if (discAlpha > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = alpha * discAlpha;
+          const discR = 390 * pxPerUm;
+
+          // Epiblast / Hypoblast layered embryonic disc
+          ctx.beginPath();
+          ctx.ellipse(ex - 40 * pxPerUm, ey - 30 * pxPerUm, discR * 1.15, discR * 0.82, -0.35, 0, TAU);
+          const dGrad = ctx.createRadialGradient(ex - 40 * pxPerUm, ey - 30 * pxPerUm, discR * 0.1, ex - 40 * pxPerUm, ey - 30 * pxPerUm, discR * 1.15);
+          dGrad.addColorStop(0, 'rgba(130, 195, 255, 0.24)');
+          dGrad.addColorStop(0.78, 'rgba(80, 140, 220, 0.14)');
+          dGrad.addColorStop(1, 'rgba(195, 235, 255, 0.52)');
+          ctx.fillStyle = dGrad;
+          ctx.fill();
+
+          // Distinct bright embryonic-disc basement membrane rim (clearly shows cells breaching & exiting!)
+          ctx.strokeStyle = 'rgba(195, 235, 255, 0.78)';
+          ctx.lineWidth = Math.max(1.5, 4.5 * pxPerUm);
+          ctx.stroke();
+
+          // Primitive streak midline groove inside embryonic disc
+          ctx.strokeStyle = 'rgba(220, 240, 255, 0.48)';
+          ctx.lineWidth = Math.max(1.0, 2.5 * pxPerUm);
+          ctx.beginPath();
+          ctx.moveTo(ex - 260 * pxPerUm, ey - 180 * pxPerUm);
+          ctx.lineTo(ex + 160 * pxPerUm, ey + 150 * pxPerUm);
+          ctx.stroke();
+
+          // Subtle outward breach ripple at the posterior embryonic rim as PGCs squeeze out
+          if (u >= 0.18 && u <= 0.25) {
+            const gx = wx(lm.exitGate.x);
+            const gy = wy(lm.exitGate.y);
+            const rp = (animTime * 0.8) % 1;
+            ctx.strokeStyle = `rgba(255, 209, 102, ${(1 - rp) * 0.35})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(gx, gy, (18 + rp * 95) * pxPerUm, -0.4, 1.8);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+
+        // 3. Carnegie Stage 13–14 Curved Embryo (~5,500 µm) with Somites, Optic Cup & Beating Heart
+        const embAlpha = smootherstep(0.24, 0.30, u) * (1 - smootherstep(0.47, 0.52, u));
+        if (embAlpha > 0.01 && 5500 * pxPerUm > 4) {
+          const eS = (gens.gen1H / 5500) * pxPerUm;
+          const hb = 1 + Math.sin(animTime * 7.2) * 0.16;
+
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.globalAlpha = alpha * embAlpha;
+
+          ctx.beginPath();
+          ctx.moveTo(-250 * eS, -2100 * eS);
+          ctx.bezierCurveTo(950 * eS, -2150 * eS, 1450 * eS, -1250 * eS, 920 * eS, -450 * eS);
+          ctx.bezierCurveTo(1350 * eS, 50 * eS, 1280 * eS, 920 * eS, 520 * eS, 1480 * eS);
+          ctx.bezierCurveTo(150 * eS, 2150 * eS, -950 * eS, 2200 * eS, -1350 * eS, 1380 * eS);
+          ctx.bezierCurveTo(-1850 * eS, 380 * eS, -1720 * eS, -1350 * eS, -250 * eS, -2100 * eS);
+          ctx.closePath();
+
+          const eGrad = ctx.createRadialGradient(-200 * eS, -200 * eS, 120 * eS, 0, 0, 2400 * eS);
+          eGrad.addColorStop(0, 'rgba(108, 182, 245, 0.15)');
+          eGrad.addColorStop(0.75, 'rgba(56, 112, 195, 0.09)');
+          eGrad.addColorStop(1, 'rgba(148, 215, 255, 0.28)');
+          ctx.fillStyle = eGrad;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(155, 218, 255, 0.45)';
+          ctx.lineWidth = Math.max(1.0, 2.0);
+          ctx.stroke();
+
+          // Optic cup & somites
+          ctx.fillStyle = 'rgba(15, 28, 52, 0.72)';
+          ctx.beginPath();
+          ctx.arc(680 * eS, -1240 * eS, Math.max(1.5, 135 * eS), 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(165, 220, 255, 0.5)';
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(145, 212, 255, 0.24)';
+          for (let sm = 0; sm < 14; sm++) {
+            const t = sm / 13;
+            const ang = lerp(-2.35, 1.95, t);
+            ctx.beginPath();
+            ctx.ellipse((-260 + Math.cos(ang) * 1240) * eS, (80 + Math.sin(ang) * 1650) * eS, Math.max(1.2, 110 * eS), Math.max(1.0, 68 * eS), ang + Math.PI * 0.5, 0, TAU);
+            ctx.fill();
+          }
+
+          // Beating translucent embryonic heart
+          const heartG = ctx.createRadialGradient(780 * eS, -120 * eS, 20 * eS, 780 * eS, -120 * eS, 460 * eS * hb);
+          heartG.addColorStop(0, 'rgba(255, 95, 135, 0.65)');
+          heartG.addColorStop(0.55, 'rgba(225, 55, 98, 0.24)');
+          heartG.addColorStop(1, 'rgba(225, 55, 98, 0)');
+          ctx.fillStyle = heartG;
+          ctx.beginPath();
+          ctx.arc(780 * eS, -120 * eS, 460 * eS * hb, 0, TAU);
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        // 4. HIGH-DETAIL INTERNAL HOMING CORRIDOR (u 0.30 -> 0.48):
+        // Hindgut -> Fibrous Dorsal Mesentery -> Pulsing 240 µm Dorsal Aorta -> Paired Genital Ridges
+        const corrAlpha = smootherstep(0.30, 0.34, u) * (1 - smootherstep(0.46, 0.50, u));
+        if (corrAlpha > 0.01 && pxPerUm > 0.08) {
+          ctx.save();
+          ctx.globalAlpha = alpha * corrAlpha;
+
+          const hx = wx(lm.hindgut.x);
+          const hy = wy(lm.hindgut.y);
+          const ax = wx(lm.aorta.x);
+          const ay = wy(lm.aorta.y);
+          const arPx = lm.aorta.r * pxPerUm;
+          const rx = wx(lm.rightRidge.x);
+          const ry = wy(lm.rightRidge.y);
+          const lx = wx(lm.leftRidge.x);
+          const ly = wy(lm.leftRidge.y);
+
+          // Fibrous Dorsal Mesentery corridor
+          ctx.strokeStyle = 'rgba(135, 208, 250, 0.24)';
+          ctx.lineWidth = Math.max(0.8, 1.5);
+          for (let f = -3; f <= 3; f++) {
+            const ox = f * 18 * pxPerUm;
+            ctx.beginPath();
+            ctx.moveTo(hx + ox, hy);
+            ctx.quadraticCurveTo(ax + ox * 0.7, (hy + ay) * 0.5, ax + ox * 1.1, ay + arPx);
+            ctx.stroke();
+          }
+
+          // Hindgut Epithelial Wall
+          const hgR = 95 * pxPerUm;
+          ctx.beginPath();
+          ctx.arc(hx, hy + hgR * 0.35, hgR, 0, TAU);
+          ctx.fillStyle = 'rgba(72, 150, 215, 0.14)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(140, 215, 255, 0.5)';
+          ctx.lineWidth = Math.max(1.2, 8 * pxPerUm);
+          ctx.stroke();
+
+          // Paired Genital Ridges + Subtle Chemotactic Rings
+          for (const [gx, gy] of [[rx, ry], [lx, ly]]) {
+            const wavePhase = (animTime * 0.55) % 1;
+            const waveR = (45 + wavePhase * 260) * pxPerUm;
+            ctx.strokeStyle = `rgba(255, 209, 102, ${(1 - wavePhase) * 0.22})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(gx, gy, waveR, 0, TAU);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(gx, gy, 105 * pxPerUm, 72 * pxPerUm, gx > ax ? -0.35 : 0.35, 0, TAU);
+            const gGrad = ctx.createRadialGradient(gx, gy, 10 * pxPerUm, gx, gy, 110 * pxPerUm);
+            gGrad.addColorStop(0, 'rgba(255, 205, 110, 0.18)');
+            gGrad.addColorStop(0.7, 'rgba(135, 175, 240, 0.16)');
+            gGrad.addColorStop(1, 'rgba(170, 215, 255, 0.36)');
+            ctx.fillStyle = gGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(175, 220, 255, 0.45)';
+            ctx.lineWidth = Math.max(1, 1.8);
+            ctx.stroke();
+          }
+
+          // Pulsing 240 µm Crimson Dorsal Aorta
+          const pulse = 1 + Math.sin(animTime * 7.2) * 0.085;
+          const aGrad = ctx.createRadialGradient(ax, ay, arPx * 0.15, ax, ay, arPx * 1.45 * pulse);
+          aGrad.addColorStop(0, 'rgba(255, 92, 132, 0.6)');
+          aGrad.addColorStop(0.65, 'rgba(215, 48, 92, 0.38)');
+          aGrad.addColorStop(0.85, 'rgba(255, 145, 172, 0.56)');
+          aGrad.addColorStop(1, 'rgba(215, 48, 92, 0)');
+          ctx.fillStyle = aGrad;
+          ctx.beginPath();
+          ctx.arc(ax, ay, arPx * 1.45 * pulse, 0, TAU);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 150, 178, 0.74)';
+          ctx.lineWidth = Math.max(1.2, 6 * pxPerUm);
+          ctx.beginPath();
+          ctx.arc(ax, ay, arPx * pulse, 0, TAU);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        // 5. DETERMINISTIC MITOTIC STREAMING COHORT (~36 founders -> ~220 channeled PGCs!)
+        if (u >= 0.165 && u <= 0.48 && cell.rUm * pxPerUm > 0.7) {
+          const compR = Math.max(1.2, 8.6 * pxPerUm);
+          const isCrawling = (u >= 0.18 && u <= 0.26) || (u >= 0.32 && u <= 0.46) ? 0.92 : 0.18;
+
+          for (let i = 0; i < COHORT_PGCS.length; i++) {
+            const cp = COHORT_PGCS[i];
+            if (u < cp.birthU) continue;
+
+            // Smooth mitotic budding/pinching animation right after birthU
+            const ageSinceBirth = u - cp.birthU;
+            const splitProgress = cp.isFounder ? 1.0 : smootherstep(0.0, 0.012, ageSinceBirth);
+
+            const effU = u + cp.du;
+            let px, py, dirA = 0.8;
+            if (effU < 0.26) {
+              const s = clamp(seg(effU, 0.18, 0.26), 0, 1);
+              const pt = evalExitPath(lm, s);
+              const ptN = evalExitPath(lm, Math.min(1, s + 0.02));
+              dirA = Math.atan2(ptN.y - pt.y, ptN.x - pt.x);
+              px = pt.x + cp.corridorLat * splitProgress;
+              py = pt.y + cp.corridorLong * splitProgress;
+            } else {
+              const s = clamp(seg(effU, 0.26, 0.46), 0, 1);
+              const pt = evalReturnMigrationPath(lm, s, cp.side);
+              const ptN = evalReturnMigrationPath(lm, Math.min(1, s + 0.02), cp.side);
+              dirA = Math.atan2(ptN.y - pt.y, ptN.x - pt.x);
+              px = pt.x + cp.corridorLat * 0.72 * splitProgress;
+              py = pt.y + cp.corridorLong * 0.72 * splitProgress;
+            }
+
+            // During active mitotic split, draw a subtle pinching hourglass bridge to sister position
+            if (!cp.isFounder && splitProgress < 0.95 && compR > 2.5) {
+              const bx = wx(px - Math.cos(cp.splitAngle) * 14 * (1 - splitProgress));
+              const by = wy(py - Math.sin(cp.splitAngle) * 14 * (1 - splitProgress));
+              ctx.strokeStyle = `rgba(255, 224, 150, ${(1 - splitProgress) * 0.65 * alpha})`;
+              ctx.lineWidth = Math.max(1, compR * 0.45 * (1 - splitProgress));
+              ctx.beginPath();
+              ctx.moveTo(wx(px), wy(py));
+              ctx.lineTo(bx, by);
+              ctx.stroke();
+            }
+
+            drawCell(
+              wx(px), wy(py),
+              compR * lerp(0.65, 1.0, splitProgress),
+              'paleGold',
+              alpha * 0.66 * lerp(0.5, 1.0, splitProgress),
+              animTime * 2.2 + i,
+              cp.seed,
+              compR > 4.2,
+              isCrawling,
+              dirA
+            );
+          }
+        }
+
+        ctx.restore();
+      }
+
+      /* ========================================================================
+         10. MICROSCOPIC GERMLINE, FERTILIZATION, FOLLICULOGENESIS & BEACON
+         ======================================================================== */
+      function drawMicroscopicWorld(gens, cell) {
+        const cx = wx(cell.x);
+        const cy = wy(cell.y);
+        const cellRPx = cell.rUm * pxPerUm;
+
+        // 1. Analytical Fading Golden Path Trail during Exit, Return Migration & Ovulation
+        if ((u >= 0.18 && u <= 0.47) || u >= 0.945) {
+          const trailSpan = u >= 0.945 ? 0.045 : 0.055;
+          const steps = 20;
+          ctx.save();
+          for (let i = 1; i <= steps; i++) {
+            const prevU = u - (i / steps) * trailSpan;
+            if (prevU < 0.18 && u < 0.55) break;
+            if (prevU < 0.945 && u >= 0.945) break;
+            const prevGens = computeGenerations(prevU);
+            const prevCell = getTrackedCellState(prevU, prevGens);
+            const fade = (1 - i / steps) * 0.52;
+            ctx.fillStyle = `rgba(255, 209, 102, ${fade})`;
+            ctx.beginPath();
+            ctx.arc(wx(prevCell.x), wy(prevCell.y), Math.max(1.2, Math.min(4.8, cellRPx * 0.34 * (1 - i / steps))), 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 2. Fertilization & Ovulated Mature Egg (u < 0.07 or u > 0.94)
+        if (u < 0.07 || u > 0.94) {
+          const alpha = u < 0.07 ? (1 - smootherstep(0.052, 0.07, u)) : smootherstep(0.94, 0.958, u);
+          if (alpha > 0.01 && cellRPx > 1.2) {
+            const fertU = u < 0.07 ? seg(u, 0.0, 0.06) : 0;
+
+            if (cellRPx > 7) {
+              const spread = u < 0.07 ? lerp(1.0, 1.24, smoothstep(0.42, 1.0, fertU)) : 1.0;
+              for (let i = 0; i < CUMULUS.length; i++) {
+                const c = CUMULUS[i];
+                drawCell(
+                  cx + Math.cos(c.angle) * c.distUm * spread * pxPerUm,
+                  cy + Math.sin(c.angle) * c.distUm * spread * pxPerUm,
+                  c.rUm * pxPerUm, 'cool', alpha * 0.52, animTime * 0.8, c.seed, true
+                );
+              }
+            }
+
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.85;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 72.5 * pxPerUm, 0, TAU);
+            ctx.strokeStyle = 'rgba(160, 218, 255, 0.44)';
+            ctx.lineWidth = Math.max(1, 13 * pxPerUm);
+            ctx.stroke();
+            ctx.restore();
+
+            if (u < 0.07 && fertU > 0.44 && fertU < 0.76) {
+              const cw = seg(fertU, 0.44, 0.76);
+              ctx.save();
+              ctx.strokeStyle = `rgba(255, 220, 115, ${(1 - cw) * 0.75 * alpha})`;
+              ctx.lineWidth = Math.max(1.5, 4 * pxPerUm);
+              ctx.beginPath();
+              ctx.arc(cx, cy, lerp(60, 110, cw) * pxPerUm, 0, TAU);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            if ((u < 0.06 || u > 0.975) && cellRPx > 8) {
+              const approach = u > 0.975 ? seg(u, 0.975, 1.00) : 1.0;
+              for (let i = 0; i < SPERMS.length; i++) {
+                const sp = SPERMS[i];
+                const distUm = u > 0.975
+                  ? lerp(sp.startDistUm + 150, sp.startDistUm, approach)
+                  : sp.isWinner
+                    ? lerp(sp.startDistUm, 48, smoothstep(0.0, 0.44, fertU))
+                    : lerp(sp.startDistUm, 80 + (i % 3) * 8, smoothstep(0.0, 0.72, fertU * sp.speed));
+                const spAlpha = alpha * (u > 0.975 ? approach : (sp.isWinner ? (1 - smoothstep(0.43, 0.50, fertU)) : (1 - smoothstep(0.65, 0.95, fertU)) * 0.75));
+                if (spAlpha > 0.01) {
+                  const sx = cx + Math.cos(sp.angle) * distUm * pxPerUm;
+                  const sy = cy + Math.sin(sp.angle) * distUm * pxPerUm;
+                  ctx.save();
+                  ctx.translate(sx, sy);
+                  ctx.rotate(sp.angle + Math.PI);
+                  ctx.globalAlpha = spAlpha;
+                  ctx.beginPath();
+                  ctx.moveTo(-2.5 * pxPerUm, 0);
+                  for (let s = 1; s <= 10; s++) {
+                    ctx.lineTo((-2.5 - s * 4.8) * pxPerUm, Math.sin(animTime * 16 + sp.phase - s * 0.75) * (0.7 + s * 0.24) * pxPerUm);
+                  }
+                  ctx.strokeStyle = 'rgba(155, 222, 255, 0.76)';
+                  ctx.lineWidth = Math.max(0.8, 0.9 * pxPerUm);
+                  ctx.stroke();
+                  ctx.fillStyle = '#c2eeff';
+                  ctx.beginPath();
+                  ctx.ellipse(0, 0, Math.max(1.5, 2.5 * pxPerUm), Math.max(1.0, 1.5 * pxPerUm), 0, 0, TAU);
+                  ctx.fill();
+                  ctx.restore();
+                }
+              }
+            }
+
+            drawCell(cx, cy, cellRPx, 'gold', alpha, animTime * 0.6, 1.0, false);
+
+            if (cellRPx > 10) {
+              const pU = u < 0.07 ? smootherstep(0.45, 0.95, fertU) : 0;
+              const spin = pU * Math.PI * 1.2;
+              const sep = lerp(22, 0, pU) * pxPerUm;
+              drawCell(cx + Math.cos(spin) * sep * 0.45, cy + Math.sin(spin) * sep * 0.45, 18 * pxPerUm, 'gold', alpha * 0.92, animTime, 3.1, true);
+              if (u < 0.07 && fertU > 0.43 && pU < 0.98) {
+                drawCell(cx - Math.cos(spin) * sep, cy - Math.sin(spin) * sep, 15 * pxPerUm, 'cool', alpha * (1 - pU * 0.85), -animTime, 7.2, true);
+              }
+            }
+          }
+        }
+
+        // 3. Cleavage -> Morula -> Blastocyst (u 0.055 -> 0.18)
+        if (u >= 0.055 && u < 0.18) {
+          const alpha = smootherstep(0.055, 0.07, u) * (1 - smootherstep(0.16, 0.18, u));
+          const cU = seg(u, 0.06, 0.12);
+          const zonaR = lerp(72.5, 88, smootherstep(0.095, 0.12, u)) * pxPerUm;
+          if (alpha > 0.01 && zonaR > 1.5) {
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.72;
+            ctx.beginPath();
+            ctx.arc(cx, cy, zonaR, 0, TAU);
+            ctx.strokeStyle = 'rgba(155, 215, 255, 0.42)';
+            ctx.lineWidth = Math.max(1, 8.5 * pxPerUm);
+            ctx.stroke();
+            ctx.restore();
+
+            const count = cU < 0.2 ? 2 : cU < 0.4 ? 4 : cU < 0.6 ? 8 : cU < 0.8 ? 16 : 32;
+            const bR = (cU < 0.2 ? 34 : cU < 0.4 ? 25 : cU < 0.6 ? 18 : cU < 0.8 ? 13 : 10) * pxPerUm;
+            const spread = (cU < 0.2 ? 24 : cU < 0.4 ? 26 : cU < 0.6 ? 38 : 54) * pxPerUm;
+            for (let i = count - 1; i >= 1; i--) {
+              const m = BLASTOMERES[i];
+              drawCell(cx + m.x * spread, cy + m.y * spread, bR, 'cool', alpha * 0.86, animTime + i, i * 2.1, true);
+            }
+            drawCell(cx, cy, bR * 1.06, 'gold', alpha, animTime, 1.0, true);
+          }
+        }
+
+        // 4. THE ONE Golden Amoeboid PGC during Exit & Return Migration (u 0.16 -> 0.48)
+        if (u >= 0.16 && u < 0.48) {
+          const alpha = smootherstep(0.16, 0.18, u) * (1 - smootherstep(0.46, 0.48, u));
+          const isCrawling = (u >= 0.18 && u <= 0.26) || (u >= 0.32 && u <= 0.46) ? 1.0 : 0.2;
+          const nextCell = getTrackedCellState(Math.min(0.479, u + 0.004), gens);
+          const dirA = Math.atan2(nextCell.y - cell.y, nextCell.x - cell.x);
+          drawCell(cx, cy, Math.max(1.5, cellRPx), 'gold', alpha, animTime * 2.6, 9.0, true, isCrawling, dirA);
+        }
+
+        // 5. Primordial Oocyte (35 µm) -> Graafian Follicle (u 0.47 -> 0.955)
+        if (u >= 0.47 && u < 0.955) {
+          const alpha = smootherstep(0.47, 0.50, u) * (1 - smootherstep(0.94, 0.955, u));
+          const folRPx = cell.follicleRUm * pxPerUm;
+          if (alpha > 0.01 && folRPx > 1.2) {
+            if (pxPerUm > 0.14 && u >= 0.82 && u < 0.92) {
+              for (let i = 0; i < CORTEX_FOLLICLES.length; i++) {
+                const nf = CORTEX_FOLLICLES[i];
+                drawCell(cx + nf.dx * pxPerUm, cy + nf.dy * pxPerUm, nf.r * pxPerUm, 'cool', alpha * 0.42, animTime * 0.3, nf.seed, true);
+              }
+            }
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.arc(cx, cy, folRPx, 0, TAU);
+            const fGrad = ctx.createRadialGradient(cx, cy, folRPx * 0.12, cx, cy, folRPx);
+            fGrad.addColorStop(0, 'rgba(95, 200, 255, 0.18)');
+            fGrad.addColorStop(0.74, 'rgba(50, 122, 210, 0.12)');
+            fGrad.addColorStop(1, 'rgba(138, 212, 255, 0.38)');
+            ctx.fillStyle = fGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(148, 220, 255, 0.56)';
+            ctx.lineWidth = Math.max(1, Math.min(3.5, folRPx * 0.035));
+            ctx.stroke();
+            ctx.restore();
+
+            drawCell(cx, cy, Math.max(1.6, cellRPx), 'gold', alpha, animTime * 0.65, 1.0, true);
+
+            if (u > 0.92 && cellRPx > 10) {
+              const pbAlpha = smootherstep(0.92, 0.94, u) * alpha;
+              drawCell(cx + cellRPx * 0.82, cy - cellRPx * 0.62, 6 * pxPerUm, 'cool', pbAlpha, animTime, 4.0, false);
+            }
+          }
+        }
+
+        // 6. Scale-Invariant Golden Pinpoint & Pulsing Reticle Beacon (when cellRPx < 5.5 px)
+        if (cellRPx < 5.5) {
+          const beaconAlpha = 1.0 - smootherstep(1.5, 5.5, cellRPx);
+          const pulse = 1 + Math.sin(animTime * 3.0) * 0.16;
+          ctx.save();
+          ctx.globalAlpha = beaconAlpha;
+
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 20 * pulse);
+          g.addColorStop(0, 'rgba(255, 238, 155, 0.96)');
+          g.addColorStop(0.24, 'rgba(255, 185, 65, 0.46)');
+          g.addColorStop(1, 'rgba(255, 159, 28, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 20 * pulse, 0, TAU);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.72)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 8.5 * pulse, 0, TAU);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.28)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 15 * pulse, 0, TAU);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      }
+
+      /* ========================================================================
+         11. MAIN UNIFIED RENDER LOOP
+         ======================================================================== */
+      function renderScene() {
+        const bg = ctx.createRadialGradient(width * 0.5, height * 0.5, 20, width * 0.5, height * 0.5, Math.max(width, height) * 0.82);
+        bg.addColorStop(0, '#0a1228');
+        bg.addColorStop(0.55, '#050711');
+        bg.addColorStop(1, '#020308');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        const gens = computeGenerations(u);
+        const cell = getTrackedCellState(u, gens);
+
+        userLog2Zoom = lerp(userLog2Zoom, targetUserLog2Zoom, 0.14);
+        userPanPxX = lerp(userPanPxX, targetPanPxX, 0.14);
+        userPanPxY = lerp(userPanPxY, targetPanPxY, 0.14);
+
+        const isOverrideActive = Math.abs(targetUserLog2Zoom) > 0.05 || Math.abs(targetPanPxX) > 4 || Math.abs(targetPanPxY) > 4;
+        btnReset.classList.toggle('active-override', isOverrideActive);
+
+        const guidedLog2 = evalKeys(LOG2_VIEW_KEYS, u);
+        const finalLog2 = clamp(guidedLog2 + userLog2Zoom, Math.log2(100), Math.log2(3000000));
+        viewWidthUm = Math.pow(2, finalLog2);
+        pxPerUm = width / viewWidthUm;
+
+        const focusBlend = smootherstep(Math.log2(160000), Math.log2(950000), finalLog2);
+        const activeBody = u < 0.65 ? gens.gen0 : gens.gen1;
+        camX = lerp(cell.x, activeBody.cx, focusBlend);
+        camY = lerp(cell.y, activeBody.cy + 30000, focusBlend);
+
+        drawLogDepthMotes();
+
+        if (gens.gen0.alpha > 0.005) {
+          drawHumanBody(gens.gen0, true);
+        }
+
+        if (gens.gen1.alpha > 0.005) {
+          drawHumanBody(gens.gen1, false);
+        }
+
+        drawEmbryoAndMigrationCorridor(gens, cell);
+        drawMicroscopicWorld(gens, cell);
+      }
+
+      /* ========================================================================
+         12. NUMBERLESS TIME-SPEED DIAL (TOP-RIGHT, 78x78 px)
+         ======================================================================== */
+      function renderDial(normRate) {
+        const size = dialCanvas.width / dpr;
+        const cx = size * 0.5;
+        const cy = size * 0.5;
+        const R = size * 0.43;
+
+        dialCtx.save();
+        dialCtx.clearRect(0, 0, size, size);
+
+        dialCtx.strokeStyle = 'rgba(155, 205, 255, 0.16)';
+        dialCtx.lineWidth = 1;
+        dialCtx.beginPath();
+        dialCtx.arc(cx, cy, R, 0, TAU);
+        dialCtx.stroke();
+
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * TAU - Math.PI * 0.5;
+          dialCtx.strokeStyle = 'rgba(185, 222, 255, 0.34)';
+          dialCtx.lineWidth = 1.1;
+          dialCtx.beginPath();
+          dialCtx.moveTo(cx + Math.cos(a) * R * 0.84, cy + Math.sin(a) * R * 0.84);
+          dialCtx.lineTo(cx + Math.cos(a) * R * 0.98, cy + Math.sin(a) * R * 0.98);
+          dialCtx.stroke();
+        }
+
+        const startA = -Math.PI * 0.5;
+        const endA = startA + u * TAU;
+        dialCtx.strokeStyle = 'rgba(255, 209, 102, 0.85)';
+        dialCtx.lineWidth = 2.0;
+        dialCtx.lineCap = 'round';
+        dialCtx.beginPath();
+        dialCtx.arc(cx, cy, R, startA, endA);
+        dialCtx.stroke();
+
+        dialCtx.fillStyle = '#ffd166';
+        dialCtx.beginPath();
+        dialCtx.arc(cx + Math.cos(endA) * R, cy + Math.sin(endA) * R, 2.7, 0, TAU);
+        dialCtx.fill();
+
+        if (normRate > 0.32 || holdDir !== 0) {
+          const blurSpan = holdDir !== 0 ? 1.4 : clamp((normRate - 0.32) * 2.6, 0, 2.1);
+          const dirSign = holdDir < 0 ? -1 : 1;
+          dialCtx.strokeStyle = `rgba(255, 204, 92, ${holdDir !== 0 ? 0.34 : clamp((normRate - 0.32) * 0.45, 0, 0.32)})`;
+          dialCtx.lineWidth = 4.0;
+          dialCtx.beginPath();
+          if (dirSign > 0) {
+            dialCtx.arc(cx, cy, R * 0.68, dialSubAngle - Math.PI * 0.5 - blurSpan, dialSubAngle - Math.PI * 0.5);
+          } else {
+            dialCtx.arc(cx, cy, R * 0.68, dialSubAngle - Math.PI * 0.5, dialSubAngle - Math.PI * 0.5 + blurSpan);
+          }
+          dialCtx.stroke();
+        }
+
+        drawDialHand(cx, cy, R * 0.46, dialNeedleAngle, 'rgba(145, 212, 255, 0.9)', 1.8, 1.8);
+        drawDialHand(cx, cy, R * 0.72, dialSubAngle, 'rgba(255, 209, 102, 0.96)', 1.2, 1.8);
+
+        dialCtx.fillStyle = '#ffffff';
+        dialCtx.beginPath();
+        dialCtx.arc(cx, cy, 2.0, 0, TAU);
+        dialCtx.fill();
+
+        dialCtx.restore();
+      }
+
+      function drawDialHand(cx, cy, len, angle, color, lw, tipR) {
+        const a = angle - Math.PI * 0.5;
+        const ex = cx + Math.cos(a) * len;
+        const ey = cy + Math.sin(a) * len;
+        dialCtx.strokeStyle = color;
+        dialCtx.lineWidth = lw;
+        dialCtx.lineCap = 'round';
+        dialCtx.beginPath();
+        dialCtx.moveTo(cx, cy);
+        dialCtx.lineTo(ex, ey);
+        dialCtx.stroke();
+        dialCtx.fillStyle = color;
+        dialCtx.beginPath();
+        dialCtx.arc(ex, ey, tipR, 0, TAU);
+        dialCtx.fill();
+      }
+
+      /* ========================================================================
+         13. ANIMATION LOOP & ROCK-SOLID INTERACTIVE CONTROLS
+         ======================================================================== */
+      let lastTs = 0;
+      let lastTimerText = '';
+
+      function formatMMSS(totalSec) {
+        const sec = Math.max(0, Math.floor(totalSec));
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      const TOTAL_TIME_STR = formatMMSS(CYCLE_DURATION);
+
+      function updateLoopTimer() {
+        const currentSec = (u % 1) * CYCLE_DURATION;
+        const text = `${formatMMSS(currentSec)} / ${TOTAL_TIME_STR}`;
+        if (text !== lastTimerText) {
+          lastTimerText = text;
+          loopTimerEl.textContent = text;
+        }
+      }
+
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min((ts - lastTs) / 1000, 0.05);
+        lastTs = ts;
+
+        const userSpeed = SPEED_LEVELS[speedIndex];
+        const rawBioRate = getBioRate(u);
+        const targetNormRate = clamp(Math.log10(1 + rawBioRate * 0.12) / 3.8, 0, 1);
+        smoothedDialRate = lerp(smoothedDialRate, targetNormRate, 0.12);
+
+        // Continuous press-and-hold rewind / fast-forward (works both playing and paused!)
+        if (holdDir !== 0) {
+          const scrubStep = holdDir * 0.11 * dt;
+          u = (u + scrubStep + 1.0) % 1.0;
+          animTime += dt * 1.1;
+          dialSubAngle += holdDir * 14.0 * dt;
+          dialNeedleAngle += holdDir * 2.2 * dt;
+        } else if (isPlaying) {
+          animTime += dt * Math.max(0.35, userSpeed * 0.85);
+          u = (u + (dt * userSpeed) / CYCLE_DURATION) % 1.0;
+
+          const handSpeed = (0.06 + Math.pow(smoothedDialRate, 2.15) * 20.0) * userSpeed;
+          dialSubAngle += handSpeed * dt * 1.45;
+          dialNeedleAngle += handSpeed * dt * 0.18;
+        }
+
+        // Continuous press-and-hold zoom
+        if (holdZoomDir !== 0) {
+          targetUserLog2Zoom = clamp(targetUserLog2Zoom + holdZoomDir * 2.8 * dt, -12, 12);
+        }
+
+        updateLoopTimer();
+        renderScene();
+        renderDial(smoothedDialRate);
+        requestAnimationFrame(animate);
+      }
+
+      function togglePlay() {
+        isPlaying = !isPlaying;
+        iconPause.style.display = isPlaying ? 'block' : 'none';
+        iconPlay.style.display = isPlaying ? 'none' : 'block';
+      }
+
+      // CRITICAL: Prevent canvas pan/zoom handlers from intercepting UI button or dial events
+      const stopEvents = ['pointerdown', 'mousedown', 'touchstart', 'click'];
+      for (const ev of stopEvents) {
+        controlsEl.addEventListener(ev, (e) => e.stopPropagation());
+        dialContainer.addEventListener(ev, (e) => e.stopPropagation());
+      }
+
+      // Helper for click-to-step + press-and-hold continuous action
+      function bindHoldButton(btn, onStep, onHoldStart, onHoldEnd) {
+        let holdTimer = null;
+        let held = false;
+
+        const start = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          held = false;
+          btn.classList.add('pressing');
+          holdTimer = setTimeout(() => {
+            held = true;
+            onHoldStart();
+          }, 180);
+        };
+
+        const end = (e) => {
+          e.stopPropagation();
+          btn.classList.remove('pressing');
+          if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+          }
+          if (held) {
+            onHoldEnd();
+          } else {
+            onStep();
+          }
+          held = false;
+        };
+
+        const cancel = () => {
+          btn.classList.remove('pressing');
+          if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+          }
+          if (held) onHoldEnd();
+          held = false;
+        };
+
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', end);
+        btn.addEventListener('pointerleave', cancel);
+        btn.addEventListener('pointercancel', cancel);
+      }
+
+      // Backward / Rewind button
+      bindHoldButton(
+        btnRewind,
+        () => {
+          u = (u - 0.04 + 1.0) % 1.0;
+          dialSubAngle -= 1.2;
+          dialNeedleAngle -= 0.25;
+        },
+        () => { holdDir = -1; },
+        () => { holdDir = 0; }
+      );
+
+      // Forward / Fast-Forward button
+      bindHoldButton(
+        btnForward,
+        () => {
+          u = (u + 0.04) % 1.0;
+          dialSubAngle += 1.2;
+          dialNeedleAngle += 0.25;
+        },
+        () => { holdDir = 1; },
+        () => { holdDir = 0; }
+      );
+
+      // Zoom Out button
+      bindHoldButton(
+        btnZoomOut,
+        () => { targetUserLog2Zoom = clamp(targetUserLog2Zoom + 1.1, -12, 12); },
+        () => { holdZoomDir = 1; },
+        () => { holdZoomDir = 0; }
+      );
+
+      // Zoom In button
+      bindHoldButton(
+        btnZoomIn,
+        () => { targetUserLog2Zoom = clamp(targetUserLog2Zoom - 1.1, -12, 12); },
+        () => { holdZoomDir = -1; },
+        () => { holdZoomDir = 0; }
+      );
+
+      btnPlay.addEventListener('click', togglePlay);
+      btnSlower.addEventListener('click', () => { speedIndex = Math.max(0, speedIndex - 1); });
+      btnFaster.addEventListener('click', () => { speedIndex = Math.min(SPEED_LEVELS.length - 1, speedIndex + 1); });
+      btnReset.addEventListener('click', () => {
+        targetUserLog2Zoom = 0.0;
+        targetPanPxX = 0.0;
+        targetPanPxY = 0.0;
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlay();
+        } else if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          holdDir = -1;
+        } else if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          holdDir = 1;
+        } else if (e.code === 'ArrowUp') {
+          e.preventDefault();
+          speedIndex = Math.min(SPEED_LEVELS.length - 1, speedIndex + 1);
+        } else if (e.code === 'ArrowDown') {
+          e.preventDefault();
+          speedIndex = Math.max(0, speedIndex - 1);
+        } else if (e.key === '+' || e.key === '=') {
+          targetUserLog2Zoom = clamp(targetUserLog2Zoom - 0.85, -12, 12);
+        } else if (e.key === '-' || e.key === '_') {
+          targetUserLog2Zoom = clamp(targetUserLog2Zoom + 0.85, -12, 12);
+        } else if (e.key === '0' || e.key === 'r' || e.key === 'R') {
+          targetUserLog2Zoom = 0.0;
+          targetPanPxX = 0.0;
+          targetPanPxY = 0.0;
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+          holdDir = 0;
+        }
+      });
+
+      // Click & Drag on Top-Right Dial to Scrub Cycle
+      let isScrubbingDial = false;
+      let prevDialU = 0;
+      function scrubDial(clientX, clientY) {
+        const r = dialContainer.getBoundingClientRect();
+        let a = Math.atan2(clientY - (r.top + r.height * 0.5), clientX - (r.left + r.width * 0.5)) + Math.PI * 0.5;
+        if (a < 0) a += TAU;
+        const nextU = clamp(a / TAU, 0, 0.9999);
+        const du = nextU - prevDialU;
+        if (Math.abs(du) < 0.5) {
+          dialSubAngle += du * 18;
+          dialNeedleAngle += du * 3;
+        }
+        prevDialU = nextU;
+        u = nextU;
+      }
+
+      dialContainer.addEventListener('pointerdown', (e) => {
+        isScrubbingDial = true;
+        prevDialU = u;
+        dialContainer.setPointerCapture(e.pointerId);
+        scrubDial(e.clientX, e.clientY);
+      });
+      dialContainer.addEventListener('pointermove', (e) => { if (isScrubbingDial) scrubDial(e.clientX, e.clientY); });
+      dialContainer.addEventListener('pointerup', () => { isScrubbingDial = false; });
+
+      // Wheel Zoom (works even while paused across 100 µm to 3,000,000 µm)
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetUserLog2Zoom = clamp(targetUserLog2Zoom + (e.deltaY > 0 ? 0.35 : -0.35), -12, 12);
+      }, { passive: false });
+
+      // Pointer Drag Pan & Pinch Zoom on Canvas
+      const pointers = new Map();
+      let lastPinch = null;
+      let isPanning = false;
+      let panStartX = 0, panStartY = 0;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          isPanning = true;
+          panStartX = e.clientX - targetPanPxX;
+          panStartY = e.clientY - targetPanPxY;
+        } else if (pointers.size === 2) {
+          isPanning = false;
+          const pts = Array.from(pointers.values());
+          lastPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      // Auto-hide controls (including loop timer) after 2.5s of inactivity
+      let idleTimer = null;
+      let isHoveringControls = false;
+
+      function scheduleAutoHide() {
+        clearTimeout(idleTimer);
+        if (isHoveringControls || holdDir !== 0 || holdZoomDir !== 0) return;
+        idleTimer = setTimeout(() => {
+          if (!isHoveringControls && holdDir === 0 && holdZoomDir === 0) {
+            controlsEl.classList.add('idle');
+          }
+        }, 2500);
+      }
+
+      function wakeControls() {
+        controlsEl.classList.remove('idle');
+        scheduleAutoHide();
+      }
+
+      controlsEl.addEventListener('pointerenter', () => {
+        isHoveringControls = true;
+        clearTimeout(idleTimer);
+        controlsEl.classList.remove('idle');
+      });
+      controlsEl.addEventListener('pointerleave', () => {
+        isHoveringControls = false;
+        scheduleAutoHide();
+      });
+
+      window.addEventListener('pointermove', wakeControls);
+      window.addEventListener('pointerdown', wakeControls);
+      window.addEventListener('touchstart', wakeControls, { passive: true });
+      window.addEventListener('keydown', wakeControls);
+      scheduleAutoHide();
+
+      /* ========================================================================
+         14. HIGH-DPI RESPONSIVE RESIZE HANDLER
+         ======================================================================== */
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const r = dialContainer.getBoundingClientRect();
+        dialCanvas.width = Math.floor(r.width * dpr);
+        dialCanvas.height = Math.floor(r.height * dpr);
+        dialCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize);
+      window.onload = () => {
+        resize();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

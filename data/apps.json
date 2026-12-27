@@ -7,6 +7,14 @@
     "color": "#e4dfff",
     "path": "./apps/noon-clock/",
     "date": "12-26=2026"
+  },  {
+    "name": "Primordial Germ Cell Cycle",
+    "description": "Human perpetuation.",
+    "category": "Creative",
+    "icon": "◒",
+    "color": "#e4dfff",
+    "path": "./apps/primordial-germ-cell-cycle/",
+    "date": "12-26=2026"
   },  
   {
     "name": "Color Mood",
